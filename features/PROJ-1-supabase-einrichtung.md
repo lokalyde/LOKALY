@@ -1,6 +1,6 @@
 # PROJ-1: Supabase-Einrichtung
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-12-07
 **Last Updated:** 2026-12-07
 
@@ -88,10 +88,10 @@ Gilt für Web-App (Next.js) und native App (Expo): beide nutzen dieselbe Umgebun
 
 ## Open Questions
 - [ ] Genaue Löschfrist für Gewerbenachweise abgelehnter Händler (vorläufig 30 Tage) mit Datenschutz-Berater abstimmen
-- [ ] Welcher E-Mail-Dienst mit EU-Servern? → `/architecture`
+- [ ] Brevo-Konditionen (kostenloses Kontingent, Auftragsverarbeitungsvertrag) vor Einrichtung prüfen
+- [ ] Prüfen, ob `.env.local` noch alte Schlüssel (anon) enthält → beim Umsetzen durch neue ersetzen
 - [ ] Aktuellen Preis des Supabase-Pro-Tarifs vor Abschluss auf supabase.com/pricing prüfen (Annahme: rund 25 $/Monat)
 - [ ] Soll das Testprojekt später ebenfalls in die LOKALY-Organisation umziehen?
-- [ ] Maximale Dateigröße und erlaubte Formate für Fotos und Gewerbenachweise → `/architecture` bzw. PROJ-5/PROJ-10
 
 ## Decision Log
 
@@ -112,12 +112,105 @@ Gilt für Web-App (Next.js) und native App (Expo): beide nutzen dieselbe Umgebun
 <!-- Added by /architecture -->
 | Decision | Rationale | Date |
 |----------|-----------|------|
+| Ein Repository für Web (`src/`), App (`mobile/`) und Datenbank (`supabase/`) | Gemeinsame Änderungen bleiben synchron; ein Ort für Claude und Gründer | 2026-12-07 |
+| Datenstruktur nur über nummerierte Migrationen im Repository | Test- und Live-Projekt garantiert identisch; Änderungen nachvollziehbar und wiederholbar | 2026-12-07 |
+| Neue Supabase-Schlüssel (publishable/secret) statt anon/service_role | Alte Schlüssel laufen laut Supabase Ende 2026 aus; neue sind einzeln austauschbar und der geheime Schlüssel funktioniert nicht im Browser | 2026-12-07 |
+| Zwei Storage-Buckets: öffentlich (Medien) und privat (Gewerbenachweise), mit Format- und Größenlimit je Bucket | Vertraulichkeit per Grundeinstellung; falsche Dateien werden schon von der Ablage abgelehnt | 2026-12-07 |
+| Fotos: JPG/PNG/WebP/HEIC, max. 10 MB; Nachweise: PDF/JPG/PNG, max. 10 MB | Deckt Handyfotos (inkl. iPhone-HEIC) und gescannte Dokumente ab; 10 MB reicht für Handykameras ohne Speicher zu verschwenden | 2026-12-07 |
+| Regionen als eigene Tabelle | Weitere Regionen ohne Umbau (PROJ-40) | 2026-12-07 |
+| Täglicher Aufräum-Job in Supabase (Cron + Hintergrund-Funktion) mit Löschprotokoll | Fristen werden zuverlässig ohne manuelles Eingreifen eingehalten; Protokoll belegt DSGVO-konforme Löschung | 2026-12-07 |
+| Beispieldaten-Befehl mit Live-Sperre | Verhindert versehentliches Befüllen des Live-Projekts mit Testdaten | 2026-12-07 |
+| Umgebungs-Kennzeichen (Test/Live) als Einstellung in Web und App | Steuert Test-Hinweis und Live-Sperre | 2026-12-07 |
+| E-Mail-Versand Live über Brevo (EU) per SMTP-Anbindung an Supabase | EU-Unternehmen mit EU-Servern (DSGVO), kostenloser Einstieg, deutsche Oberfläche, später auch für Bestell-Mails nutzbar | 2026-12-07 |
+| `@supabase/ssr` für die Web-App | Offiziell empfohlene Anbindung für Next.js mit Server-Rendering; Voraussetzung für Anmeldung in PROJ-2 | 2026-12-07 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Überblick
+PROJ-1 hat fast keine sichtbare Oberfläche. Es schafft vier Dinge: (1) eine saubere Projektstruktur für Web, App und Datenbank, (2) die Verbindung zu Supabase mit den neuen Zugangsschlüsseln, (3) die Grundbausteine in der Datenbank (Sicherheit, Regionen, Dateiablagen, Aufräum-Job) und (4) die Beispieldaten-Mechanik.
+
+### A) Projektstruktur (ein Repository für alles)
+```
+LOKALY/
++-- src/            Web-App (Next.js) – wie bisher
++-- mobile/         Native App (Expo) – wird in PROJ-3 angelegt
++-- supabase/       Datenbank-„Bauplan“
+|   +-- migrations/   Jede Änderung an der Datenstruktur als nummerierter Schritt
+|   +-- seed/         Beispieldaten (nur Testprojekt)
+|   +-- functions/    Hintergrund-Aufgaben (z. B. Aufräum-Job)
++-- assets/         Logos und Schrift (gemeinsam für Web und App)
++-- docs/, features/
+```
+Warum ein Repository: Web, App und Datenbank-Bauplan ändern sich oft gemeinsam. So bleiben sie immer zueinander passend, und Claude sieht alles auf einen Blick.
+
+### B) Sichtbare Bausteine (Web; App folgt in PROJ-3)
+```
+Jede Seite
++-- Test-Hinweis (schmales Band oben: „Testumgebung – keine echten Bestellungen“)
+|     nur sichtbar, wenn die Umgebung „Test“ ist
++-- Konfigurationsfehler-Seite
+      erscheint statt eines Absturzes, wenn eine Zugangsangabe fehlt,
+      und nennt, welche Angabe fehlt
+```
+
+### C) Datenmodell (in Alltagssprache)
+
+**Regionen** — jede Region hat:
+- eindeutige Kennung
+- Name (z. B. „Lübeck“, „Ostholstein“)
+- Kurzname für Adressen/Filter (z. B. „luebeck“)
+- aktiv ja/nein (inaktive Regionen sind vorbereitet, aber unsichtbar)
+- Reihenfolge für die Anzeige
+
+Start-Einträge: Lübeck, Ostholstein. Händler (PROJ-5) werden später einer Region zugeordnet.
+
+**Dateiablagen** (zwei getrennte „Schränke“):
+| Ablage | Inhalt | Wer darf lesen | Erlaubte Dateien |
+|---|---|---|---|
+| Öffentliche Medien | Produkt-, Laden-, Logo-Fotos | alle, auch ohne Anmeldung | JPG, PNG, WebP, HEIC (iPhone), max. 10 MB |
+| Vertrauliche Nachweise | Gewerbescheine | nur der jeweilige Händler + LOKALY-Admins | PDF, JPG, PNG, max. 10 MB |
+
+Wer hochladen darf, regeln die jeweiligen Features (PROJ-5, PROJ-7, PROJ-10). Die Ablage selbst lehnt falsche Formate und zu große Dateien schon ab.
+
+**Löschprotokoll für Gewerbenachweise** — bei jeder automatischen Löschung wird festgehalten: welcher Händler, wann gelöscht, Grund (Kontoschließung oder 30 Tage nach Ablehnung). Der Nachweis selbst ist danach weg, das Protokoll bleibt als Beleg für die DSGVO-konforme Löschung.
+
+**Umgebungs-Kennzeichen** — Web und App wissen, ob sie mit „Test“ oder „Live“ verbunden sind. Davon hängen der Test-Hinweis und die Sperre für Beispieldaten ab.
+
+### D) Abläufe
+- **Datenstruktur ändern:** Jede Änderung wird als neuer Schritt in `supabase/migrations/` gespeichert, zuerst im Testprojekt angewendet und vor dem Start in genau derselben Reihenfolge ins Live-Projekt übertragen. So sind beide garantiert gleich aufgebaut.
+- **Beispieldaten:** Ein Befehl lädt bzw. setzt die Beispieldaten zurück. Er prüft vorher, mit welchem Projekt er verbunden ist, und bricht beim Live-Projekt ab. Die Beispieldaten wachsen mit: Jedes spätere Feature ergänzt seinen Teil (Händler, Produkte, Bestellungen).
+- **Aufräum-Job:** Läuft einmal täglich automatisch in Supabase, löscht Gewerbenachweise, deren Frist abgelaufen ist, und schreibt das Löschprotokoll. Die fachlichen Auslöser (Konto geschlossen, Ablehnung) setzen PROJ-2 bzw. PROJ-6; PROJ-1 baut den Job und die Regel.
+- **Sicherheit:** Für jede Tabelle ist der Zugriff gesperrt, bis eine ausdrückliche Regel ihn erlaubt. Nach PROJ-1 und nach jedem weiteren Feature wird die Sicherheitsprüfung von Supabase ausgeführt.
+
+### E) Zugangsschlüssel
+| Schlüssel | Wo | Darf in den Code? |
+|---|---|---|
+| Projekt-Adresse | Web + App | ja (öffentlich) |
+| Öffentlicher Schlüssel (neu: „publishable key“) | Web + App | ja – er erlaubt nur, was die Sicherheitsregeln freigeben |
+| Geheimer Schlüssel (neu: „secret key“) | nur auf dem Server (Web-Server, Hintergrund-Aufgaben) | **nein** – nur in geschützten Einstellungen, nie im Repository oder in der App |
+
+Die alten Schlüssel („anon“/„service_role“) werden ersetzt, da Supabase sie Ende 2026 abschaltet.
+
+### F) E-Mail-Versand (nur Live)
+- **Empfehlung: Brevo** (französisches Unternehmen, Server in der EU, deutschsprachige Oberfläche, kostenloser Einstiegstarif). Supabase verschickt seine Anmelde-E-Mails dann über Brevo mit Absender `noreply@lokaly.de`.
+- Einrichtung beim Start: Brevo-Konto anlegen, Domain `lokaly.de` per DNS-Einträgen bestätigen (SPF, DKIM, DMARC — sorgen dafür, dass Mails nicht als Spam gelten), Zugangsdaten in Supabase hinterlegen.
+- Testprojekt: eingebauter Supabase-Versand genügt.
+- Später nutzbar für Bestell-E-Mails (PROJ-18) und ggf. Newsletter.
+
+### G) Pakete
+| Paket | Zweck |
+|---|---|
+| `@supabase/ssr` | Supabase-Verbindung für die Web-App, die auf dem Server und im Browser funktioniert (nötig für Anmeldung ab PROJ-2) |
+| `supabase` (Entwicklungswerkzeug) | Supabase-Kommandozeile: Migrationen anwenden, Beispieldaten laden, Hintergrund-Aufgaben veröffentlichen |
+
+`@supabase/supabase-js` ist bereits installiert. Pakete für die App folgen in PROJ-3.
+
+### H) Manuelle Schritte für den Gründer
+- Jetzt: Testprojekt im Supabase-Dashboard in „LOKALY Test“ umbenennen; neue Zugangsschlüssel erzeugen (Claude erklärt die Klicks).
+- Vor dem Start: LOKALY-Organisation und Live-Projekt anlegen (Pro-Tarif), Brevo einrichten, DNS-Einträge setzen.
 
 ## QA Test Results
 _To be added by /qa_
