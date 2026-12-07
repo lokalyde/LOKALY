@@ -1,0 +1,11 @@
+/* Lokaly Sans – Web-Einbindung
+   Ligaturen (ff fi fff ffi) sind über "liga" standardmäßig aktiv. */
+@font-face { font-family: "Lokaly Sans"; src: url("LokalySans-Regular.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Lokaly Sans"; src: url("LokalySans-Medium.woff") format("woff"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Lokaly Sans"; src: url("LokalySans-SemiBold.woff") format("woff"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Lokaly Sans"; src: url("LokalySans-Bold.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Lokaly Sans"; src: url("LokalySans-Black.woff") format("woff"); font-weight: 900; font-style: normal; font-display: swap; }
+
+:root { --font-lokaly: "Lokaly Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+body  { font-family: var(--font-lokaly); }
+/* Ligaturen bei Bedarf abschalten: font-variant-ligatures: none; */
