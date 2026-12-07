@@ -17,7 +17,7 @@
 
 | ID | Feature | Beschreibung | Prio | Abhängigkeiten | Status | Spec | Created |
 |----|---------|--------------|------|----------------|--------|------|---------|
-| PROJ-1 | Supabase-Einrichtung | Datenbank-Grundgerüst, Speicher, Umgebungsvariablen, Grundschema | P0 | – | Roadmap | – | 2026-12-07 |
+| PROJ-1 | Supabase-Einrichtung | Datenbank-Grundgerüst, Speicher, Umgebungsvariablen, Grundschema | P0 | – | Planned | [Spec](PROJ-1-supabase-einrichtung.md) | 2026-12-07 |
 | PROJ-2 | Anmeldung und Rollen | Registrierung/Login, Rollen Kunde, Händler, Admin | P0 | PROJ-1 | Roadmap | – | 2026-12-07 |
 | PROJ-3 | Expo-App-Grundgerüst | Native App: Navigation, Design-System (Lokaly Sans, Tealy), Anmeldung | P0 | PROJ-2 | Roadmap | – | 2026-12-07 |
 | PROJ-4 | Admin-Panel: Grundgerüst | Eigener Web-Bereich nur für Admins, Navigation, Startübersicht | P0 | PROJ-2 | Roadmap | – | 2026-12-07 |
