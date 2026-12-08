@@ -238,11 +238,12 @@ Die alten Schlüssel („anon“/„service_role“) werden ersetzt, da Supabase
 - `npm run verify:supabase` mit den echten Einstellungen: 11/11 Prüfungen bestanden (Schlüssel passen zu „LOKALY Test“, Besucher lesen nur aktive Regionen, Löschdaten und Nachweise gesperrt, Buckets korrekt)
 - Aufräum-Job Ende-zu-Ende: fällige Datei gelöscht, fehlende Datei als `file_was_missing` protokolliert, nicht fällige Frist unangetastet; Aufruf ohne/mit falschem Code → 401, GET → 405
 - Ablage lehnt nicht erlaubte Formate ab (Textdatei abgewiesen)
+- Security Advisor: keine Hinweise; Performance Advisor: nur „ungenutzter Index“ (Info, normal bei neuer Tabelle)
 - `npm run build` erfolgreich
 
 ### Offen
-- [ ] Migration `20261208120500_advisor_fixes` (pg_net in Schema `extensions`, zwei Leseregeln für Regionen zusammengefasst) ist geschrieben und freigegeben, aber **noch nicht eingespielt** – die Ausführung wurde von der Supabase-Verbindung abgelehnt. Danach Datei auf die vergebene Version umbenennen.
-- [ ] Testdaten aus dem Aufräum-Test entfernen (1 Frist, 2 Protokolleinträge, Owner `00000000-0000-4000-8000-00000000c1e4`) – Löschung ebenfalls abgelehnt
+- [x] Migration `20261208120500_advisor_fixes` (pg_net in Schema `extensions`, Leseregeln für Regionen zusammengefasst) – vom Gründer im SQL-Editor ausgeführt und im Migrationsverlauf vermerkt (2026-12-08), weil Claudes Supabase-Zugang DROP/DELETE automatisch ablehnt. Danach: Security Advisor ohne Hinweise, verify 11/11, Aufräum-Job läuft.
+- [x] Testdaten aus dem Aufräum-Test entfernt (2026-12-08)
 - [ ] `.env.local.example` um die neuen Einträge ergänzen (für Claude gesperrt, siehe `supabase/README.md`)
 - [ ] Alte Schlüssel (anon/service_role) im Dashboard deaktivieren, sobald alles getestet ist
 - [ ] Sichtbarer Test-Hinweis und Konfigurationsfehler-Seite → `/frontend`

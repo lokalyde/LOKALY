@@ -23,6 +23,7 @@ create extension if not exists pg_net with schema extensions;
 
 drop policy if exists "Everyone can read active regions" on public.regions;
 drop policy if exists "Admins can read all regions" on public.regions;
+drop policy if exists "Read regions: active for everyone, all for admins" on public.regions;
 
 create policy "Read regions: active for everyone, all for admins"
   on public.regions for select
