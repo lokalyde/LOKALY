@@ -34,7 +34,7 @@ function GoogleIcon() {
   )
 }
 
-/** PROJ-2: "Mit Apple/Google anmelden" – same buttons on sign-in and sign-up (an account is created on first use). */
+/** PROJ-2: "Mit Google/Apple anmelden" as square icon buttons – an account is created on first use. */
 export function OAuthButtons({ next }: OAuthButtonsProps) {
   const [pending, setPending] = React.useState<Provider | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -57,6 +57,7 @@ export function OAuthButtons({ next }: OAuthButtonsProps) {
     }
   }
 
+  const iconButton = 'h-14 w-14 rounded-sm border-mist bg-snow p-0 hover:bg-paper [&_svg]:size-6'
   return (
     <div className="space-y-3">
       {error && (
@@ -64,27 +65,30 @@ export function OAuthButtons({ next }: OAuthButtonsProps) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <Button
-        type="button"
-        size="form"
-        className="bg-black text-white hover:bg-black/85"
-        disabled={pending !== null}
-        onClick={() => signIn('apple')}
-      >
-        {pending === 'apple' ? <Loader2 className="animate-spin" aria-hidden="true" /> : <AppleIcon />}
-        Mit Apple anmelden
-      </Button>
-      <Button
-        type="button"
-        size="form"
-        variant="outline"
-        className="border-mist bg-snow hover:bg-paper"
-        disabled={pending !== null}
-        onClick={() => signIn('google')}
-      >
-        {pending === 'google' ? <Loader2 className="animate-spin" aria-hidden="true" /> : <GoogleIcon />}
-        Mit Google anmelden
-      </Button>
+      <div className="flex justify-center gap-4">
+        <Button
+          type="button"
+          variant="outline"
+          className={iconButton}
+          disabled={pending !== null}
+          onClick={() => signIn('google')}
+          aria-label="Mit Google anmelden"
+          title="Mit Google anmelden"
+        >
+          {pending === 'google' ? <Loader2 className="animate-spin" aria-hidden="true" /> : <GoogleIcon />}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className={`${iconButton} text-black`}
+          disabled={pending !== null}
+          onClick={() => signIn('apple')}
+          aria-label="Mit Apple anmelden"
+          title="Mit Apple anmelden"
+        >
+          {pending === 'apple' ? <Loader2 className="animate-spin" aria-hidden="true" /> : <AppleIcon />}
+        </Button>
+      </div>
     </div>
   )
 }
@@ -92,7 +96,7 @@ export function OAuthButtons({ next }: OAuthButtonsProps) {
 /** Divider "oder" between social and e-mail sign-in. */
 export function OrDivider() {
   return (
-    <div className="flex items-center gap-3 text-xs text-pebble" role="separator" aria-label="oder">
+    <div className="flex items-center gap-4 text-sm text-ink" role="separator" aria-label="oder">
       <Separator className="flex-1 bg-linen" />
       <span aria-hidden="true">oder</span>
       <Separator className="flex-1 bg-linen" />

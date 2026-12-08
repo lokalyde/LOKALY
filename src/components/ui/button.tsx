@@ -25,8 +25,8 @@ const buttonVariants = cva(
         default: "h-10 px-4 py-2",
         sm: "h-9 rounded-sm px-3",
         lg: "h-11 rounded-sm px-8",
-        // LOKALY: full-width, thumb-friendly buttons in forms (44px)
-        form: "h-11 w-full px-4 text-sm",
+        // LOKALY: full-width, thumb-friendly buttons in sign-in forms (48px, 16px label)
+        form: "h-12 w-full px-4 text-base",
         icon: "h-10 w-10",
       },
     },

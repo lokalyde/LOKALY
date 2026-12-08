@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 
 interface AuthCardProps {
@@ -7,19 +8,23 @@ interface AuthCardProps {
   footer?: React.ReactNode
 }
 
-/** PROJ-2: White card on the Paper canvas used by every sign-in page. */
+/**
+ * PROJ-2: Floating sign-in card: logo on top, centered title, soft shadow,
+ * large rounded corners (as approved by the founder, 2026-12-08).
+ */
 export function AuthCard({ title, description, children, footer }: AuthCardProps) {
   return (
-    <Card className="w-full rounded-lg border-none shadow-none">
-      <CardHeader className="space-y-2 p-6 pb-4 md:p-8 md:pb-4">
+    <Card className="w-full rounded-[20px] border-none bg-snow shadow-[0_6px_28px_rgba(0,0,0,0.14)]">
+      <CardHeader className="items-center space-y-3 px-6 pb-6 pt-10 text-center sm:px-10">
+        <Image src="/brand/lokaly-teal.svg" alt="" width={104} height={23} aria-hidden="true" />
         <CardTitle>
-          <h1 className="text-[22px] font-medium leading-[1.18] tracking-[-0.02em] text-ink">{title}</h1>
+          <h1 className="pt-2 text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink sm:text-[28px]">{title}</h1>
         </CardTitle>
-        {description && <CardDescription className="text-sm text-pebble">{description}</CardDescription>}
+        {description && <CardDescription className="max-w-sm text-sm text-pebble">{description}</CardDescription>}
       </CardHeader>
-      <CardContent className="space-y-5 p-6 pt-0 md:px-8">{children}</CardContent>
+      <CardContent className="space-y-5 px-6 pb-10 sm:px-10">{children}</CardContent>
       {footer && (
-        <CardFooter className="flex flex-col items-start gap-2 border-t border-linen p-6 text-sm text-pebble md:px-8">
+        <CardFooter className="-mt-4 flex flex-col items-center gap-2 px-6 pb-10 text-center text-sm text-pebble sm:px-10">
           {footer}
         </CardFooter>
       )}

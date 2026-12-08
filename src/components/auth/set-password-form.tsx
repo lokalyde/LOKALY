@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { PasswordInput } from '@/components/auth/password-input'
+import { bigInput } from '@/components/auth/styles'
 import { authErrorMessage } from '@/lib/auth/errors'
 import { PASSWORD_MIN, setPasswordSchema } from '@/lib/auth/schemas'
 import { createClient } from '@/lib/supabase/client'
@@ -45,9 +46,9 @@ export function SetPasswordForm() {
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Neues Passwort</FormLabel>
+              <FormLabel className="sr-only">Neues Passwort</FormLabel>
               <FormControl>
-                <PasswordInput autoComplete="new-password" autoFocus {...field} />
+                <PasswordInput autoComplete="new-password" autoFocus placeholder="Neues Passwort" className={bigInput} {...field} />
               </FormControl>
               <FormDescription className="text-xs">Mindestens {PASSWORD_MIN} Zeichen.</FormDescription>
               <FormMessage />

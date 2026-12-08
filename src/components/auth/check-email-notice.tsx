@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { MailCheck } from 'lucide-react'
 import { ResendConfirmationButton } from '@/components/auth/resend-confirmation-button'
-import { PENDING_EMAIL_KEY } from '@/components/auth/signup-form'
+import { PENDING_EMAIL_KEY } from '@/lib/auth/constants'
 
 /** PROJ-2: "Fast geschafft" – shows the address just typed in (kept only in this browser tab). */
 export function CheckEmailNotice({ next }: { next?: string | null }) {

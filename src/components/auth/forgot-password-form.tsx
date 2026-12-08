@@ -8,6 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
+import { bigInput } from '@/components/auth/styles'
 import { authErrorMessage } from '@/lib/auth/errors'
 import { emailOnlySchema } from '@/lib/auth/schemas'
 import { createClient } from '@/lib/supabase/client'
@@ -59,9 +60,9 @@ export function ForgotPasswordForm() {
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>E-Mail</FormLabel>
+              <FormLabel className="sr-only">E-Mail-Adresse</FormLabel>
               <FormControl>
-                <Input type="email" autoComplete="email" inputMode="email" {...field} />
+                <Input type="email" autoComplete="email" inputMode="email" placeholder="E-Mail-Adresse" className={bigInput} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>

@@ -119,6 +119,7 @@ PROJ-2 baut die Grundlage für Web **und** App (Konten, Rollen, Regeln) sowie al
 | Passwort mindestens 8 Zeichen, keine weiteren Zwangsregeln | Länge schützt mehr als Sonderzeichen-Regeln; weniger Frust | 2026-12-08 |
 | Angemeldet bleiben bis zum Abmelden; kein „Angemeldet bleiben“-Häkchen | Marktplatz-Standard, vor allem am Handy | 2026-12-08 |
 | Meldungen verraten nie, ob eine E-Mail schon registriert ist | Schutz vor dem Ausspähen von Kundenadressen | 2026-12-08 |
+| Ein gemeinsamer Einstieg „Anmelden oder registrieren“ (E-Mail zuerst), Optik nach Vorlage des Gründers | Einfacher Einstieg wie bei bekannten Plattformen; zweiter Schritt ist für alle gleich, damit nichts verraten wird | 2026-12-08 |
 
 ### Technical Decisions
 | Decision | Rationale | Date |
@@ -253,9 +254,15 @@ Keine neuen. Genutzt werden `@supabase/ssr`, `@supabase/supabase-js`, `react-hoo
 - `vitest.config.ts`: Ordner `tests/` (Playwright) von Vitest ausgeschlossen – vorher lief `npm test` dort fälschlich mit.
 - PROJ-1-E2E-Test „kein geheimer Schlüssel“ prüft jetzt auf echte Schlüsselwerte: Seit es Anmelde-Formulare gibt, enthält der Browser-Code den *Namen* `SUPABASE_SECRET_KEY` (Prüfregel) und die Präfix-Prüfung von supabase-js – beides harmlos.
 
+### Anpassung nach Feedback des Gründers (2026-12-08)
+- **Optik nach Vorlage (Screenshot):** weiße Seite (Platzhalter für ein späteres Hintergrundbild), zentrierte Karte mit Schatten und 20 px Rundung, Logo oben, zentrierte Überschrift, große Eingabefelder (56 px) mit Platzhalter, Hauptknopf 48 px in Tealy (kein Verlauf – Design-System), „oder“-Trenner, Google/Apple als quadratische Symbol-Knöpfe.
+- **Ein Einstieg „Anmelden oder registrieren“** (`auth-flow.tsx`): erst E-Mail → „Weiter“; danach für alle derselbe Schritt „Mit Passwort anmelden“ mit „Neu bei LOKALY? Konto anlegen“. Es wird nie geprüft, ob die Adresse registriert ist (keine Ausspähung von Konten). `/registrieren` springt nach der E-Mail direkt zu „Konto anlegen“.
+- **Kopfzeile:** Logo links; rechts runde Knöpfe (48 px, Paper): Konto (abgemeldet → Anmelden, angemeldet → Anfangsbuchstabe, führt zu den Kontoeinstellungen) und Menü (Anmelden/Registrieren bzw. Kontoeinstellungen/Abmelden). „Händler werden“ kommt mit PROJ-5/23 dazu.
+- Kein Telefon-Login (laut Spec nur E-Mail).
+
 ### Getestet
 - 26 neue Unit-Tests (Rücksprung-Sicherung, Prüfregeln, Fehlertexte, Rollen/Vorname) – gesamt 46/46
-- Browser-Durchlauf in Chrome mit zwei vorübergehenden Testkonten (danach gelöscht), 21/21: falsches Passwort neutral gemeldet; Anmelden, Kopfzeile mit Vorname; Vorname/Passwort ändern (falsches altes Passwort abgelehnt, neues funktioniert); Zwei-Faktor einschalten; Abmelden; danach Code-Pflicht inkl. Sperre der Kontoseiten und falschem Code; Admin ohne zweiten Faktor wird zur Einrichtung gezwungen, danach frei; Admin kann Zwei-Faktor nicht ausschalten und sich nicht löschen; 375/768/1440 px ohne seitliches Scrollen
+- Browser-Durchlauf in Chrome mit zwei vorübergehenden Testkonten (danach gelöscht), 25/25 (nach Design-Anpassung; zusätzlich: leere E-Mail, Schritt 2 gleich für alle, Wechsel zu „Konto anlegen“, Pflichtfelder): falsches Passwort neutral gemeldet; Anmelden, Kopfzeile mit Vorname; Vorname/Passwort ändern (falsches altes Passwort abgelehnt, neues funktioniert); Zwei-Faktor einschalten; Abmelden; danach Code-Pflicht inkl. Sperre der Kontoseiten und falschem Code; Admin ohne zweiten Faktor wird zur Einrichtung gezwungen, danach frei; Admin kann Zwei-Faktor nicht ausschalten und sich nicht löschen; 375/768/1440 px ohne seitliches Scrollen
 - Weiterleitungen geprüft (geschützte Seiten, abgebrochenes Apple/Google, ungültige Links, fremde Rücksprung-Ziele)
 - PROJ-1-E2E weiterhin 14/14, `npm run build` erfolgreich
 - Nicht getestet (braucht Backend/Einrichtung): echte E-Mails, Apple/Google, Konto löschen
