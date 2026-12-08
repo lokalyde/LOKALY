@@ -2,7 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { CircleUserRound } from 'lucide-react'
 import { MainMenu } from '@/components/main-menu'
-import { firstNameFromMetadata } from '@/lib/auth/roles'
+import { getOwnFirstName } from '@/lib/auth/profile'
 import { createClient } from '@/lib/supabase/server'
 
 const circle =
@@ -16,7 +16,7 @@ export async function SiteHeader() {
   const supabase = await createClient()
   const { data } = await supabase.auth.getClaims()
   const claims = data?.claims
-  const firstName = claims ? firstNameFromMetadata(claims.user_metadata as Record<string, unknown>) : null
+  const firstName = claims ? await getOwnFirstName(supabase, claims.sub) : null
 
   return (
     <header className="border-b border-linen bg-snow">

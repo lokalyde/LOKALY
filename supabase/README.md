@@ -15,6 +15,7 @@ Bauplan der Datenbank. Gilt für das Testprojekt **„LOKALY Test“** (`qtmkqdo
 | Befehl | Zweck |
 |---|---|
 | `npm run verify:supabase` | Prüft `.env.local`, die Verbindung und die Sicherheitsregeln. Gibt keine Schlüssel aus. |
+| `npm run admin -- grant <email> [admin\|merchant]` | Rolle vergeben (Standard: admin). Zeigt Projekt und fragt nach „ja“. Auch `revoke`, `reset-2fa` (Handy verloren), `show`. Live: `node --env-file=.env.live scripts/admin.mjs …` |
 | `npm run seed:test` | Setzt die Beispieldaten im Testprojekt zurück. Bricht ab, wenn nicht `NEXT_PUBLIC_APP_ENV=test` **und** ein bekanntes Testprojekt eingestellt ist (`scripts/lib/seed-guard.mjs`). |
 
 ## Einstellungen (`.env.local`)
@@ -49,6 +50,51 @@ Die alten Schlüssel (`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role`) werden ni
 - Löschen einplanen: Zeile in `trade_document_retention` (Grund `account_closed` → `delete_after = now()`, `rejected` → `now() + 30 Tage`). Reicht ein Händler innerhalb der Frist neu ein, die Zeile wieder löschen.
 - Jede Löschung landet in `trade_document_deletion_log` (bleibt dauerhaft als DSGVO-Beleg).
 - Von Hand auslösen (SQL-Editor): dieselbe `net.http_post`-Anweisung wie im Cron-Job ausführen, Ergebnis in `net._http_response`.
+
+## Anmeldung einrichten (PROJ-2, einmalig pro Projekt)
+
+Alles im Supabase-Dashboard des jeweiligen Projekts. Geheimnisse (Brevo-Schlüssel, Google-/Apple-Secret) **nur dort eintragen, nie in den Chat oder ins Repository**.
+
+**1. Adressen** – Authentication → URL Configuration
+- Site URL: Test `http://localhost:3000` · Live `https://lokaly.de`
+- Redirect URLs: Test `http://localhost:3000/**` (fürs Handy im WLAN zusätzlich `http://<Rechner-IP>:3000/**`) · Live `https://lokaly.de/**`
+
+**2. Anmelde-Optionen** – Authentication → Sign In / Providers → Email
+- „Confirm email“ an, „Secure email change“ an, Mindestlänge Passwort 8
+- Authentication → Multi-Factor: „Authenticator app (TOTP)“ an
+
+**3. E-Mail-Vorlagen** – Authentication → Emails → Templates. Jeweils Betreff eintragen und den Inhalt der Datei komplett einfügen:
+
+| Vorlage | Betreff | Datei |
+|---|---|---|
+| Confirm sign up | Bitte bestätige deine E-Mail-Adresse | `templates/confirmation.html` |
+| Reset password | Neues Passwort für LOKALY | `templates/recovery.html` |
+| Change email address | Neue E-Mail-Adresse bestätigen | `templates/email_change.html` |
+
+Die Links zeigen auf `{{ .SiteURL }}/auth/bestaetigen` und funktionieren dadurch auf jedem Gerät.
+
+**4. Versand über Brevo** (Supabase selbst schickt nur 2 Mails pro Stunde)
+- Brevo: Konto anlegen → Senders, Domains → Domain `lokaly.de` authentifizieren (die angezeigten DNS-Einträge beim Domain-Anbieter eintragen) → Absender `noreply@lokaly.de` anlegen → SMTP & API → SMTP-Schlüssel erzeugen
+- Supabase: Authentication → Emails → SMTP Settings → „Enable custom SMTP“: Host `smtp-relay.brevo.com`, Port `587`, Benutzer = Brevo-SMTP-Login, Passwort = SMTP-Schlüssel, Absender `noreply@lokaly.de`, Name `LOKALY`
+- Authentication → Rate Limits: „Emails sent per hour“ z. B. auf 30 setzen
+
+**5. Mit Google anmelden** (kostenlos)
+- [console.cloud.google.com](https://console.cloud.google.com) → neues Projekt „LOKALY“ → APIs & Services → OAuth consent screen (Extern, Name LOKALY, Support-Adresse) → Credentials → OAuth client ID → Typ „Web application“
+- Authorized JavaScript origins: `http://localhost:3000` (Live: `https://lokaly.de`)
+- Authorized redirect URI: `https://<projekt-id>.supabase.co/auth/v1/callback` (Test: `https://qtmkqdovskvviccecucg.supabase.co/auth/v1/callback`)
+- Client ID und Secret in Supabase → Sign In / Providers → Google eintragen und aktivieren
+
+**6. Mit Apple anmelden** (braucht das Apple-Entwicklerkonto, 99 €/Jahr)
+- developer.apple.com → Identifiers: App ID mit „Sign in with Apple“ → Services ID (z. B. `de.lokaly.web`) mit Return URL `https://<projekt-id>.supabase.co/auth/v1/callback` → Keys: Schlüssel mit „Sign in with Apple“ erzeugen, `.p8` herunterladen
+- Daraus das Client Secret erzeugen (Anleitung: [Supabase – Login with Apple](https://supabase.com/docs/guides/auth/social-login/auth-apple)) und mit der Services ID in Supabase → Providers → Apple eintragen
+- ⚠️ Das Secret läuft **spätestens nach 6 Monaten** ab → Kalender-Erinnerung setzen und neu erzeugen
+
+**7. Ersten Admin ernennen** – nach der eigenen Registrierung: `npm run admin -- grant <deine-adresse>`. Beim nächsten Anmelden richtest du die Zwei-Faktor-App ein (Pflicht für Admins).
+
+**Gut zu wissen**
+- Admin-Rechte in der Datenbank gelten nur mit Rolle **und** Zwei-Faktor-Code (`private.is_admin()`).
+- Eine entzogene Rolle wirkt spätestens nach 1 Stunde (beim Erneuern der Anmeldung); Sitzungen sofort beenden bietet Supabase per Befehl nicht an.
+- Gelöschte Konten: Profil verschwindet sofort, Gewerbenachweise werden zur sofortigen Löschung eingeplant und vom täglichen Aufräum-Job entfernt.
 
 ## Testprojekt wurde pausiert
 

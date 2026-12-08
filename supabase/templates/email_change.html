@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Neue E-Mail-Adresse bestätigen</title></head>
+  <body style="margin:0;padding:0;background:#f7f7f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#222222;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f7f7;padding:32px 16px;">
+      <tr><td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:20px;padding:40px 32px;">
+          <tr><td style="font-size:22px;font-weight:700;letter-spacing:-0.02em;color:#00626d;padding-bottom:24px;">LOKALY</td></tr>
+          <tr><td style="font-size:22px;font-weight:700;line-height:1.3;padding-bottom:16px;">Neue E-Mail-Adresse bestätigen</td></tr>
+          <tr><td style="font-size:16px;line-height:1.5;padding-bottom:24px;">Hallo,<br /><br />für dein LOKALY-Konto soll die E-Mail-Adresse von <strong>{{ .Email }}</strong> auf <strong>{{ .NewEmail }}</strong> geändert werden. Bitte bestätige die Änderung.</td></tr>
+          <tr><td style="padding-bottom:24px;">
+            <a href="{{ .SiteURL }}/auth/bestaetigen?token_hash={{ .TokenHash }}&type=email_change" style="display:inline-block;background:#00626d;color:#ffffff;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:8px;">Änderung bestätigen</a>
+          </td></tr>
+          <tr><td style="font-size:13px;line-height:1.5;color:#6a6a6a;padding-bottom:16px;">Der Knopf funktioniert nicht? Kopiere diesen Link in deinen Browser:<br /><a href="{{ .SiteURL }}/auth/bestaetigen?token_hash={{ .TokenHash }}&type=email_change" style="color:#6a6a6a;word-break:break-all;">{{ .SiteURL }}/auth/bestaetigen?token_hash={{ .TokenHash }}&type=email_change</a></td></tr>
+          <tr><td style="font-size:13px;line-height:1.5;color:#6a6a6a;border-top:1px solid #ebebeb;padding-top:16px;">Du hast das nicht veranlasst? Dann klicke nicht auf den Link und ändere zur Sicherheit dein Passwort.</td></tr>
+        </table>
+        <p style="font-size:12px;color:#6a6a6a;margin:16px 0 0;">LOKALY · Der Marktplatz für lokale Hersteller in Lübeck und Ostholstein</p>
+      </td></tr>
+    </table>
+  </body>
+</html>

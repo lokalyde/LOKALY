@@ -8,10 +8,10 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { authErrorMessage } from '@/lib/auth/errors'
+import { saveFirstName } from '@/lib/auth/actions'
+import { GENERIC_ERROR } from '@/lib/auth/errors'
 import { safeNext } from '@/lib/auth/redirect'
 import { firstNameOnlySchema } from '@/lib/auth/schemas'
-import { createClient } from '@/lib/supabase/client'
 
 type Values = { firstName: string }
 
@@ -25,7 +25,7 @@ interface FirstNameFormProps {
 /**
  * PROJ-2: Saves the first name. Used once after Apple/Google sign-in (if no name
  * was supplied) and in the account settings.
- * Frontend stores it on the account; /backend moves it into the profile table.
+ * Stored in the own profile (public.profiles) through a server action.
  */
 export function FirstNameForm({ next, defaultValue = '', submitLabel = 'Speichern' }: FirstNameFormProps) {
   const [error, setError] = React.useState<string | null>(null)
@@ -35,9 +35,9 @@ export function FirstNameForm({ next, defaultValue = '', submitLabel = 'Speicher
   async function onSubmit({ firstName }: Values) {
     setError(null)
     setSaved(false)
-    const { error } = await createClient().auth.updateUser({ data: { first_name: firstName } })
-    if (error) {
-      setError(authErrorMessage(error))
+    const result = await saveFirstName({ firstName }).catch(() => null)
+    if (!result?.ok) {
+      setError(result && !result.ok ? result.error : GENERIC_ERROR)
       return
     }
     if (next !== undefined) {

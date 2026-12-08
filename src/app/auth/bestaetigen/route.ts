@@ -8,7 +8,7 @@ const ALLOWED_TYPES: EmailOtpType[] = ['signup', 'email', 'recovery', 'email_cha
 /**
  * PROJ-2: Target of the links in our German e-mails (…/auth/bestaetigen?token_hash=…&type=…).
  * Works on any device – unlike ?code= links it does not need the browser that started the flow.
- * The e-mail templates are switched to this address in /backend.
+ * The German e-mail templates in supabase/templates/ link here.
  */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl

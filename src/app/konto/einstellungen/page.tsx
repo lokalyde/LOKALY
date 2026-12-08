@@ -7,7 +7,8 @@ import { MfaSettings } from '@/components/account/mfa-settings'
 import { SettingsSection } from '@/components/account/settings-section'
 import { FirstNameForm } from '@/components/auth/first-name-form'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { firstNameFromMetadata, isAdmin } from '@/lib/auth/roles'
+import { getOwnFirstName } from '@/lib/auth/profile'
+import { isAdmin } from '@/lib/auth/roles'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata: Metadata = { title: 'Kontoeinstellungen · LOKALY' }
@@ -23,6 +24,7 @@ export default async function AccountSettingsPage({ searchParams }: { searchPara
 
   const { data: claimsData } = await supabase.auth.getClaims()
   const admin = isAdmin(claimsData?.claims)
+  const firstName = await getOwnFirstName(supabase, user.id)
   const factor = user.factors?.find((f) => f.factor_type === 'totp' && f.status === 'verified') ?? null
   const providers = Array.from(new Set((user.identities ?? []).map((i) => i.provider)))
   const hasPassword = providers.includes('email')
@@ -38,7 +40,7 @@ export default async function AccountSettingsPage({ searchParams }: { searchPara
       )}
 
       <SettingsSection title="Persönliches">
-        <FirstNameForm defaultValue={firstNameFromMetadata(user.user_metadata) ?? ''} />
+        <FirstNameForm defaultValue={firstName ?? ''} />
       </SettingsSection>
 
       <SettingsSection title="E-Mail-Adresse" description="An diese Adresse schicken wir Bestellbestätigungen und Abholcodes.">

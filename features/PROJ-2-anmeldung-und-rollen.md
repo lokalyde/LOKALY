@@ -268,12 +268,37 @@ Keine neuen. Genutzt werden `@supabase/ssr`, `@supabase/supabase-js`, `react-hoo
 - Nicht getestet (braucht Backend/Einrichtung): echte E-Mails, Apple/Google, Konto löschen
 
 ### Offen für /backend
-- [ ] Profil-Tabelle (Vorname) inkl. automatischer Anlage und Übernahme aus `user_metadata`; Formular darauf umstellen
-- [ ] Admin-Prüfung `private.is_admin()` auf `app_metadata.roles` **und** `aal2` umstellen
-- [ ] Konto löschen (Server): Admin-Sperre, Nachweise zur Löschung einplanen, Konto löschen; bei Apple/Google-Konten frische Anmeldung verlangen
-- [ ] Admin-Befehle: ernennen, entziehen (inkl. Sitzungen beenden), Zwei-Faktor zurücksetzen
-- [ ] Deutsche E-Mail-Vorlagen mit Links auf `/auth/bestaetigen`, Brevo als Versand im Testprojekt
+- [x] Profil-Tabelle (Vorname) inkl. automatischer Anlage und Übernahme aus `user_metadata`; Formular darauf umstellen
+- [x] Admin-Prüfung `private.is_admin()` auf `app_metadata.roles` **und** `aal2` umstellen
+- [x] Konto löschen (Server): Admin-Sperre, Nachweise zur Löschung einplanen, Konto löschen; bei Apple/Google-Konten frische Anmeldung verlangen
+- [x] Admin-Befehle: ernennen, entziehen, Zwei-Faktor zurücksetzen (Sitzungen sofort beenden: nicht möglich, siehe Backend-Notizen)
+- [x] Deutsche E-Mail-Vorlagen mit Links auf `/auth/bestaetigen` (Eintragen + Brevo: Gründer, Anleitung in `supabase/README.md`)
 - [ ] Apple/Google im Dashboard einrichten (Gründer), erlaubte Rücksprung-Adressen eintragen
+
+## Implementation Notes (Backend, 2026-12-08)
+
+### Gebaut
+- **Migration** `supabase/migrations/20261208122227_profiles_and_roles.sql` (vom Gründer freigegeben):
+  - Tabelle `public.profiles` (id → Konto, löscht sich mit; `first_name` 1–50 Zeichen oder leer; Zeitstempel). RLS: eigenes Profil lesen, nur `first_name` ändern; Admins lesen alle. Kein Anlegen/Löschen über die API.
+  - Trigger `on_auth_user_created` → `private.handle_new_user()` legt das Profil bei der Registrierung an; Vorname aus dem Formular, sonst `given_name`, sonst erstes Wort von `full_name`/`name` (Apple/Google). Bestehende Konten nachgetragen (es gab keine).
+  - `private.is_admin()` = `app_metadata.roles` enthält `admin` **und** Anmeldung mit Zwei-Faktor-Code (`aal2`). Gilt für alle bestehenden Admin-Regeln (Regionen, Gewerbenachweise, Lösch-Planung/-Protokoll).
+- **Vorname** kommt jetzt überall aus dem Profil (`src/lib/auth/profile.ts`): Kopfzeile, Kontoeinstellungen, `/auth/callback` (fehlt der Name, wird er aus den Apple/Google-Daten ergänzt oder einmal abgefragt). Speichern über die Server-Funktion `saveFirstName` (Zod-Prüfung auf dem Server).
+- **Konto löschen** (`deleteAccount` in `src/lib/auth/actions.ts`): Admin-Sperre (Rollen aus dem Konto, nicht aus dem Browser); Bestätigung per Passwort (Wegwerf-Anmeldung) bzw. bei reinen Apple/Google-Konten Anmeldung in den letzten 10 Minuten; Platzhalter für „offene Bestellungen“ (PROJ-16); Gewerbenachweise unter `trade-documents/<id>/` werden mit Grund `account_closed` zur sofortigen Löschung eingeplant; Konto löschen (Profil per Kaskade); Anmelde-Cookies entfernen.
+- **Admin-Befehle** `npm run admin -- grant|revoke|reset-2fa|show <email> [admin|merchant]` (`scripts/admin.mjs`, Hilfsfunktionen + 7 Unit-Tests in `scripts/lib/admin-commands*.mjs`). Zeigt Projekt und Umgebung, fragt vor jeder Änderung nach „ja“.
+- **E-Mail-Vorlagen** (deutsch, LOKALY-Optik) in `supabase/templates/`: Registrierung, Passwort zurücksetzen, E-Mail ändern – Links auf `/auth/bestaetigen?token_hash=…&type=…`.
+- **Einrichtungsanleitung** für Dashboard, Brevo, Google, Apple und ersten Admin: `supabase/README.md` → „Anmeldung einrichten“.
+
+### Abweichungen / Hinweise
+- **Rolle entziehen beendet Sitzungen nicht sofort:** Die Supabase-Admin-Schnittstelle kann Sitzungen nur mit dem Token der Person beenden. Die Rolle verschwindet beim nächsten Erneuern der Anmeldung (spätestens nach 1 Stunde). Admin-Rechte in der Datenbank brauchen zusätzlich den Zwei-Faktor-Code.
+- **Nach dem Bestätigungs-Link** landet man auf `/?willkommen=1`; das ursprüngliche Ziel (`?weiter=`) geht über die E-Mail nicht mit.
+- **Gewerbenachweise** werden „sofort“ eingeplant; tatsächlich entfernt sie der tägliche Aufräum-Job (PROJ-1).
+- Keine eigenen API-Routen nötig: alles läuft über Server-Funktionen und die Datenbank-Regeln.
+
+### Getestet (Testprojekt, vorübergehende Konten, danach gelöscht)
+- Datenbank direkt: Vornamen-Ableitung (7 Fälle), Admin-Prüfung (aal2 ja; aal1, Rolle als Text, alte `role`-Angabe, Händler, selbst gesetzte `user_metadata` → nein)
+- Live 35/35: Profil automatisch mit richtigem Vornamen; Kunde sieht/ändert nur eigenes Profil; zu lange/leere Vornamen, Anlegen, andere Spalten, Löschen abgelehnt; Besucher sehen nichts; selbst gesetzte Rolle wirkungslos; Admin ohne Code keine Rechte, mit Code alle Profile; Admin-Befehle (show, Abbruch ohne „ja“, grant/revoke, reset-2fa, unbekannte Adresse); Vorname in Einstellungen speichern + Kopfzeile; Konto löschen (falsches Passwort abgelehnt, danach gelöscht, Profil weg, Nachweis eingeplant, abgemeldet)
+- Frontend-Durchlauf erneut 25/25, Unit-Tests 53/53, `npm run build` erfolgreich, Supabase-Advisor: keine neuen Hinweise
+- Nicht getestet (braucht Einrichtung durch den Gründer): echter E-Mail-Versand, Apple/Google, Löschen eines reinen Apple/Google-Kontos
 
 ## QA Test Results
 _To be added by /qa_

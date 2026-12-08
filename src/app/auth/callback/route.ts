@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { getOwnFirstName } from '@/lib/auth/profile'
 import { firstNameFromMetadata } from '@/lib/auth/roles'
 import { safeNext } from '@/lib/auth/redirect'
 import { createClient } from '@/lib/supabase/server'
@@ -23,11 +24,15 @@ export async function GET(request: NextRequest) {
   const { data, error } = await supabase.auth.exchangeCodeForSession(code)
   if (error || !data.user) return go('/auth/fehler')
 
-  const meta = data.user.user_metadata ?? {}
-  if (!meta.first_name) {
-    const derived = firstNameFromMetadata(meta)
-    if (!derived) return go(`/willkommen/vorname?weiter=${encodeURIComponent(next)}`)
-    await supabase.auth.updateUser({ data: { first_name: derived } })
+  // The profile is created on sign-up (database trigger) with the name from
+  // the form or from Apple/Google. If none was known, take it from the latest
+  // sign-in data, or ask once.
+  if (!(await getOwnFirstName(supabase, data.user.id))) {
+    const derived = firstNameFromMetadata(data.user.user_metadata)
+    const { data: saved } = derived
+      ? await supabase.from('profiles').update({ first_name: derived }).eq('id', data.user.id).select('id')
+      : { data: null }
+    if (!saved?.length) return go(`/willkommen/vorname?weiter=${encodeURIComponent(next)}`)
   }
 
   return go(next)
