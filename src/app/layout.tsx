@@ -43,8 +43,11 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         {config.ok ? (
           <>
-            <EnvironmentBanner appEnv={config.env.appEnv} />
-            <SiteHeader />
+            {/* Banner and header stick together, so the header never shifts while scrolling */}
+            <div className="sticky top-0 z-40">
+              <EnvironmentBanner appEnv={config.env.appEnv} />
+              <SiteHeader />
+            </div>
             {children}
           </>
         ) : (
