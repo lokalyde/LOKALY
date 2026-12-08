@@ -13,9 +13,9 @@
       Tealy #00626d ist verbindlich; das Teal-Logo wurde darauf angepasst.
   - Die UI-Sprache ist Deutsch. Englische Beispiel-Labels unten (z. B. "All, Products,
     Makers, Shops", "Start selling", "What/Where/How") sind sinngemäß zu übersetzen.
-  - Hinweis zu Buttons: Die Radius-Tabelle nennt 9999px für Buttons, die Komponenten
-    "Ghost Outline Button" und "Filled Inverse Button" nennen 8px. Vor dem ersten
-    UI-Bau mit dem Projektinhaber klären.
+  - Buttons: ENTSCHIEDEN (2026-12-08, Projektinhaber) → Text-Buttons haben 8px Radius
+    (wie Eingabefelder). 9999px bleibt nur für Suchleiste, Badges, Avatare und runde
+    Icon-Knöpfe. Die Angabe „buttons: 9999px“ in der Radius-Tabelle gilt nicht.
 -->
 
 # LOKALY — Style Reference

@@ -1,6 +1,6 @@
 # PROJ-2: Anmeldung und Rollen
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-08
 **Last Updated:** 2026-12-08
 
@@ -232,6 +232,41 @@ Keine neuen. Genutzt werden `@supabase/ssr`, `@supabase/supabase-js`, `react-hoo
 2. Google-Cloud-Projekt anlegen und „Mit Google anmelden“ einrichten (kostenlos).
 3. Die erzeugten Angaben im Supabase-Dashboard eintragen (nicht in den Chat).
 4. Im Supabase-Dashboard: erlaubte Rücksprung-Adressen (localhost, später lokaly.de) eintragen.
+
+## Implementation Notes (Frontend, 2026-12-08)
+
+### Gebaut
+- **Seiten (Web):** `/anmelden`, `/anmelden/code`, `/registrieren`, `/registrieren/fast-geschafft`, `/passwort-vergessen`, `/passwort-neu`, `/willkommen/vorname`, `/konto/einstellungen`, `/konto/zwei-faktor-einrichten`, `/auth/fehler`
+- **Unsichtbare Stationen:** `/auth/callback` (Apple/Google und Links mit `?code=`; leitet ohne Vornamen zur einmaligen Frage, übernimmt sonst den Namen von Apple/Google), `/auth/bestaetigen` (Links mit `token_hash`, gerätunabhängig – wird aktiv, sobald die E-Mail-Vorlagen im Backend umgestellt sind)
+- **Türsteher** `src/proxy.ts` → `src/lib/supabase/proxy.ts`: hält die Anmeldung frisch, schützt `/konto/…`, erzwingt nach Passwort-Anmeldung mit Zwei-Faktor die Code-Seite, schickt Admins ohne zweiten Faktor zur Pflicht-Einrichtung, leitet Angemeldete von Anmelde-/Registrier-Seiten weg. Bei fehlenden Einstellungen greift weiter die PROJ-1-Fehlerseite.
+- **Kopfzeile** `site-header.tsx` mit Logo und „Anmelden“ bzw. Konto-Menü (Vorname, Kontoeinstellungen, Abmelden – nur dieses Gerät)
+- **Bausteine** in `src/components/auth/` und `src/components/account/`: Apple/Google-Knöpfe, Passwortfeld mit „anzeigen“, Code-Feld (Zifferntastatur, Autofill), Zwei-Faktor einrichten/ausschalten, E-Mail ändern, Passwort ändern, Konto-löschen-Dialog
+- **Logik** in `src/lib/auth/`: Prüfregeln (Zod, deutsch, gemeinsam für Browser und Server), deutsche Fehlertexte ohne Verrats-Meldungen, Rollen aus `app_metadata.roles`, sichere Rücksprung-Ziele (`?weiter=` nur innerhalb der Seite)
+- **Server-Funktionen** `src/lib/auth/actions.ts`: Abmelden; Passwort ändern (prüft altes Passwort mit einer Wegwerf-Anmeldung, meldet danach andere Geräte ab)
+- **Design:** Buttons und Felder 8 px (Entscheidung des Gründers, in `docs/design-system.md` festgehalten), Button-Varianten `brand` (Tealy, eine Hauptaktion pro Fläche) und Größe `form` (44 px, volle Breite)
+
+### Abweichungen / Hinweise
+- Vorname wird vorerst im Konto (`user_metadata.first_name`) gespeichert; das Profil mit eigener Tabelle folgt im Backend und übernimmt ihn.
+- „Konto löschen“: Dialog fertig, die Server-Funktion meldet vorerst „wird gerade fertiggestellt“ (Löschlogik im Backend).
+- Bestätigungs- und Passwort-Links laufen bis zur Umstellung der Vorlagen über `/auth/callback` (funktioniert nur im selben Browser, in dem man sich registriert hat).
+- Link „Datenschutzerklärung“ zeigt auf `/datenschutz` – die Seite entsteht in PROJ-26.
+- `vitest.config.ts`: Ordner `tests/` (Playwright) von Vitest ausgeschlossen – vorher lief `npm test` dort fälschlich mit.
+- PROJ-1-E2E-Test „kein geheimer Schlüssel“ prüft jetzt auf echte Schlüsselwerte: Seit es Anmelde-Formulare gibt, enthält der Browser-Code den *Namen* `SUPABASE_SECRET_KEY` (Prüfregel) und die Präfix-Prüfung von supabase-js – beides harmlos.
+
+### Getestet
+- 26 neue Unit-Tests (Rücksprung-Sicherung, Prüfregeln, Fehlertexte, Rollen/Vorname) – gesamt 46/46
+- Browser-Durchlauf in Chrome mit zwei vorübergehenden Testkonten (danach gelöscht), 21/21: falsches Passwort neutral gemeldet; Anmelden, Kopfzeile mit Vorname; Vorname/Passwort ändern (falsches altes Passwort abgelehnt, neues funktioniert); Zwei-Faktor einschalten; Abmelden; danach Code-Pflicht inkl. Sperre der Kontoseiten und falschem Code; Admin ohne zweiten Faktor wird zur Einrichtung gezwungen, danach frei; Admin kann Zwei-Faktor nicht ausschalten und sich nicht löschen; 375/768/1440 px ohne seitliches Scrollen
+- Weiterleitungen geprüft (geschützte Seiten, abgebrochenes Apple/Google, ungültige Links, fremde Rücksprung-Ziele)
+- PROJ-1-E2E weiterhin 14/14, `npm run build` erfolgreich
+- Nicht getestet (braucht Backend/Einrichtung): echte E-Mails, Apple/Google, Konto löschen
+
+### Offen für /backend
+- [ ] Profil-Tabelle (Vorname) inkl. automatischer Anlage und Übernahme aus `user_metadata`; Formular darauf umstellen
+- [ ] Admin-Prüfung `private.is_admin()` auf `app_metadata.roles` **und** `aal2` umstellen
+- [ ] Konto löschen (Server): Admin-Sperre, Nachweise zur Löschung einplanen, Konto löschen; bei Apple/Google-Konten frische Anmeldung verlangen
+- [ ] Admin-Befehle: ernennen, entziehen (inkl. Sitzungen beenden), Zwei-Faktor zurücksetzen
+- [ ] Deutsche E-Mail-Vorlagen mit Links auf `/auth/bestaetigen`, Brevo als Versand im Testprojekt
+- [ ] Apple/Google im Dashboard einrichten (Gründer), erlaubte Rücksprung-Adressen eintragen
 
 ## QA Test Results
 _To be added by /qa_

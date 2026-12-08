@@ -60,7 +60,9 @@ test.describe('Testumgebung im Browser', () => {
       const type = res.headers()['content-type'] ?? ''
       if (!/javascript|html|json/.test(type)) return
       const body = await res.text().catch(() => '')
-      if (/sb_secret_|SUPABASE_SECRET_KEY/.test(body)) leaks.push(res.url())
+      // Looks for actual key VALUES. The setting's name and the "sb_secret_" prefix check
+      // inside supabase-js are harmless and appear in the browser code since PROJ-2.
+      if (/sb_secret_[A-Za-z0-9_-]{8,}/.test(body)) leaks.push(res.url())
     })
     await page.goto('/')
     await page.waitForLoadState('networkidle')

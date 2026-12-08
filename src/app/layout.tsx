@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import localFont from 'next/font/local'
 import { ConfigError } from '@/components/config-error'
 import { EnvironmentBanner } from '@/components/environment-banner'
+import { SiteHeader } from '@/components/site-header'
 import { checkPublicEnv } from '@/lib/env'
 import './globals.css'
 
@@ -43,6 +44,7 @@ export default function RootLayout({
         {config.ok ? (
           <>
             <EnvironmentBanner appEnv={config.env.appEnv} />
+            <SiteHeader />
             {children}
           </>
         ) : (
