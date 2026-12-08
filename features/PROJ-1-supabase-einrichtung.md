@@ -287,7 +287,7 @@ Methode: Datenbank-Abfragen (nur lesend), Zugriffstests mit vier vorübergehende
 - [x] Alle Strukturänderungen liegen als Migrationsdateien im Repository und stimmen mit dem Verlauf im Testprojekt überein (6/6)
 
 #### AC-Sicherheit als Grundeinstellung
-- [ ] BUG-1: Lesen/Ändern ist für neue Tabellen gesperrt, aber Besucher und angemeldete Nutzer erhalten automatisch weiterhin die Nebenrechte TRUNCATE, REFERENCES und TRIGGER (siehe unten)
+- [x] Neue Tabellen sind für Besucher und angemeldete Nutzer komplett gesperrt (BUG-1 behoben 2026-12-08; geprüft mit Probetabelle: keine Rechte)
 - [x] Besucher erhält ohne Anmeldung nur die aktiven Regionen; Lösch-Planung, Löschprotokoll, Token-Prüfung und Bereich `private` sind nicht erreichbar
 - [x] Security Advisor: keine Warnungen (nur Info: ein noch ungenutzter Index)
 
@@ -317,7 +317,7 @@ Methode: Datenbank-Abfragen (nur lesend), Zugriffstests mit vier vorübergehende
 - [ ] _Nicht prüfbar:_ Pro-Tarif und tägliche Backups → bei `/deploy`
 
 ### Edge Cases Status
-- [ ] BUG-3: **Testprojekt pausiert** – Anleitung zum Wiederstarten fehlt in `supabase/README.md`
+- [x] **Testprojekt pausiert** – Anleitung in `supabase/README.md` → „Testprojekt wurde pausiert“ (BUG-3 behoben 2026-12-08)
 - [x] **Verwechslung der Umgebungen** – Band „Testumgebung · keine echten Bestellungen …“ auf jeder Seite, fehlt in Live (Unit- + E2E-Test)
 - [x] **Neuer Nachweis innerhalb der 30 Tage** – Planung ist pro Datei; Neustart der Frist liegt bei PROJ-6 (Mechanismus erlaubt es)
 - [x] **Konto mit offener Bestellung geschlossen** – Löschung hängt nur am Nachweis, nicht an Bestellungen
@@ -337,15 +337,15 @@ Methode: Datenbank-Abfragen (nur lesend), Zugriffstests mit vier vorübergehende
 - [x] Rechteausweitung über selbst gesetzte Rolle nicht möglich
 - [x] Eingaben: Kurznamen der Regionen per Regel geprüft; Dateigröße/-typ begrenzt
 - [x] Geheimnisse: nicht im Browser-Code, nicht in Git
-- [ ] BUG-1: Nebenrechte TRUNCATE/REFERENCES/TRIGGER für `anon`/`authenticated`
-- [ ] BUG-2: Hilfsfunktion `private.set_updated_at` für alle ausführbar
+- [x] BUG-1 behoben: keine Nebenrechte TRUNCATE/REFERENCES/TRIGGER/MAINTAIN mehr für `anon`/`authenticated`
+- [x] BUG-2 behoben: neue Funktionen sind standardmäßig für niemanden ausführbar; `private.set_updated_at` nur noch für den Besitzer
 - Hinweis: Die Ablage prüft nur den angegebenen Dateityp, nicht den tatsächlichen Inhalt (Text als `image/png` angenommen). Bei Uploads in PROJ-5/7/10 berücksichtigen.
 - Hinweis: Wird einem Admin die Rolle entzogen, gilt sie bis zur nächsten Anmeldungs-Erneuerung (max. ca. 1 Stunde) weiter. Bei PROJ-2/4 berücksichtigen.
 - Rate Limiting: für PROJ-1 nicht relevant (keine eigenen Schnittstellen); Supabase-Standardgrenzen gelten.
 
 ### Bugs Found
 
-#### BUG-1: Besucher und Nutzer erhalten auf neuen Tabellen weiterhin TRUNCATE, REFERENCES und TRIGGER
+#### BUG-1: Besucher und Nutzer erhalten auf neuen Tabellen weiterhin TRUNCATE, REFERENCES und TRIGGER — ✅ BEHOBEN
 - **Severity:** Medium
 - **Steps to Reproduce:**
   1. Im SQL-Editor die Standardrechte für Tabellen von `postgres` im Schema `public` abfragen (`pg_default_acl`)
@@ -354,13 +354,13 @@ Methode: Datenbank-Abfragen (nur lesend), Zugriffstests mit vier vorübergehende
 - **Bewertung:** Über die App-Schnittstelle nicht ausnutzbar (TRUNCATE ist dort nicht aufrufbar). TRUNCATE umgeht aber die Zugriffsregeln (RLS); das Grundprinzip „nichts ist freigegeben, solange keine Regel existiert“ ist damit nicht vollständig erfüllt.
 - **Priority:** Fix before deployment (kleine Migration: Standardrechte komplett entziehen + bestehende Tabellen nachziehen)
 
-#### BUG-2: `private.set_updated_at` ist für jeden ausführbar
+#### BUG-2: `private.set_updated_at` ist für jeden ausführbar — ✅ BEHOBEN
 - **Severity:** Low
 - **Steps to Reproduce:** Rechte der Funktion abfragen → `EXECUTE` für PUBLIC
 - **Bewertung:** Reine Trigger-Funktion im nicht freigegebenen Schema `private`, von außen nicht erreichbar. Aufräumen für Konsistenz.
 - **Priority:** Fix together with BUG-1
 
-#### BUG-3: Anleitung „Pausiertes Testprojekt wieder starten“ fehlt
+#### BUG-3: Anleitung „Pausiertes Testprojekt wieder starten“ fehlt — ✅ BEHOBEN
 - **Severity:** Low
 - **Steps to Reproduce:** `supabase/README.md` öffnen → kein Abschnitt dazu (Edge Case der Spec verlangt ihn)
 - **Priority:** Fix before deployment
@@ -390,11 +390,18 @@ Methode: Datenbank-Abfragen (nur lesend), Zugriffstests mit vier vorübergehende
 - Safari (WebKit) und Firefox: nicht getestet – der Download der Playwright-Testbrowser blieb auf diesem Rechner zweimal hängen. Nachholen mit `npx playwright install` und `npm run test:e2e`. Risiko gering: PROJ-1 zeigt nur ein Textband ohne Browser-Besonderheiten.
 
 ### Summary
-- **Acceptance Criteria:** 19/20 prüfbare bestanden (1 mit BUG-1), 7 erst mit späteren Features bzw. Live prüfbar
-- **Bugs Found:** 6 total (0 critical, 0 high, 1 medium, 5 low)
-- **Security:** Bestanden mit einer Härtungs-Empfehlung (BUG-1)
-- **Production Ready:** YES (keine kritischen/hohen Fehler) – BUG-1, -3, -4, -5 vor dem Live-Start beheben
-- **Recommendation:** Freigeben; BUG-1/2 als kleine Migration in einer der nächsten Runden, BUG-4/5 durch den Gründer
+- **Acceptance Criteria:** 20/20 prüfbare bestanden (nach Behebung von BUG-1), 7 erst mit späteren Features bzw. Live prüfbar
+- **Bugs Found:** 6 total (0 critical, 0 high, 1 medium, 5 low) – BUG-1, -2, -3 behoben; offen: BUG-4, -5 (Gründer), BUG-6 (Vorlage)
+- **Security:** Bestanden
+- **Production Ready:** YES – BUG-4 und BUG-5 vor dem Live-Start erledigen
+- **Recommendation:** Freigeben
+
+### Fehlerbehebung nach QA (2026-12-08)
+- Migration `20261208080645_revoke_remaining_default_privileges`: entzieht `anon`/`authenticated` TRUNCATE, REFERENCES, TRIGGER, MAINTAIN auf allen bestehenden und künftigen Tabellen in `public` sowie UPDATE auf Sequenzen; `private.set_updated_at` nur noch für den Besitzer.
+- Migration `20261208080715_revoke_function_execute_globally`: Die Sperre für Funktionen nur im Bereich `private` wirkte nicht (PostgreSQL kann eine allgemein erteilte Standard-Berechtigung nicht je Bereich entziehen). Deshalb jetzt allgemein: neue Funktionen von `postgres` sind für niemanden ausführbar, bis sie ausdrücklich freigegeben werden.
+- Nachgeprüft: Probetabelle und Probefunktion (sofort zurückgerollt) ohne Rechte für Besucher/Nutzer; Admin ändert Region und Zeitstempel wird gesetzt; `verify:supabase` alles in Ordnung; 7/7 E2E-Schnittstellentests; Security Advisor ohne Hinweise.
+- Hinweis: Die Standardrechte für Objekte, die Supabase intern als `supabase_admin` anlegt, lassen sich vom Projekt aus nicht ändern; eigene Migrationen laufen als `postgres` und sind abgedeckt.
+- `supabase/README.md`: neuer Abschnitt „Testprojekt wurde pausiert“, Sicherheitsgrundsätze ergänzt.
 
 ## Deployment
 _To be added by /deploy_

@@ -30,7 +30,8 @@ Die alten Schlüssel (`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role`) werden ni
 
 ## Sicherheitsgrundsätze
 
-- Neue Tabellen in `public` sind standardmäßig **nicht** über die API erreichbar. Jede Migration vergibt Rechte ausdrücklich (`grant`) und schaltet Row Level Security ein.
+- Neue Tabellen in `public` sind standardmäßig **nicht** über die API erreichbar – Besucher (`anon`) und angemeldete Nutzer (`authenticated`) erhalten darauf gar keine Rechte, auch nicht TRUNCATE/REFERENCES/TRIGGER. Jede Migration vergibt Rechte ausdrücklich (`grant`) und schaltet Row Level Security ein.
+- Neue Funktionen sind für niemanden ausführbar, bis eine Migration es ausdrücklich erlaubt (`grant execute … to …`). Trigger-Funktionen brauchen das nicht.
 - Hilfsfunktionen liegen im nicht veröffentlichten Bereich `private`.
 - Admin = `app_metadata.role = 'admin'` im Benutzerkonto (`private.is_admin()`), nur serverseitig setzbar (ab PROJ-2).
 - Nach jeder Migration: Supabase **Security Advisor** und **Performance Advisor** prüfen.
@@ -48,6 +49,21 @@ Die alten Schlüssel (`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role`) werden ni
 - Löschen einplanen: Zeile in `trade_document_retention` (Grund `account_closed` → `delete_after = now()`, `rejected` → `now() + 30 Tage`). Reicht ein Händler innerhalb der Frist neu ein, die Zeile wieder löschen.
 - Jede Löschung landet in `trade_document_deletion_log` (bleibt dauerhaft als DSGVO-Beleg).
 - Von Hand auslösen (SQL-Editor): dieselbe `net.http_post`-Anweisung wie im Cron-Job ausführen, Ergebnis in `net._http_response`.
+
+## Testprojekt wurde pausiert
+
+Supabase pausiert Projekte im kostenlosen Tarif, wenn sie etwa eine Woche kaum genutzt werden (z. B. über Weihnachten). Etwa eine Woche vorher kommt eine Warn-E-Mail an den Besitzer der Organisation, nach dem Pausieren eine Bestätigung. Daten gehen dabei nicht verloren. Das Live-Projekt (Pro-Tarif) wird nie pausiert.
+
+**Erkennen:** Die App zeigt keine Daten mehr oder meldet Verbindungsfehler; `npm run verify:supabase` schlägt bei der Verbindung fehl.
+
+**Wieder starten (innerhalb von 90 Tagen nach dem Pausieren):**
+1. [supabase.com/dashboard](https://supabase.com/dashboard) öffnen → Organisation **LOKALY** → Projekt **LOKALY Test**
+2. **Resume project** klicken und bestätigen
+3. Einige Minuten warten, bis das Projekt wieder als aktiv angezeigt wird
+4. `npm run verify:supabase` ausführen – erwartet: „Alles in Ordnung.“
+5. Den täglichen Aufräum-Job muss man nicht neu einrichten; er läuft ab der nächsten Nacht weiter.
+
+**Vermeiden:** Die Warn-E-Mail ernst nehmen und das Projekt einmal im Dashboard öffnen oder die App kurz benutzen. Nach mehr als 90 Tagen lässt sich das Projekt nicht mehr im Dashboard wiederherstellen; dann ein neues Projekt nach der Anleitung unten anlegen (die Testdaten sind ohnehin per `npm run seed:test` wiederherstellbar).
 
 ## Neues Projekt einrichten (z. B. Live-Projekt vor dem Start)
 
