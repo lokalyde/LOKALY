@@ -37,7 +37,7 @@ Gilt für Web-App (Next.js) und native App (Expo): beide nutzen dieselbe Umgebun
 **Format:** Angenommen [Vorbedingung] / Wenn [Aktion] / Dann [Ergebnis]
 
 ### Umgebungen
-- [ ] Angenommen das bestehende Supabase-Projekt, wenn PROJ-1 umgesetzt ist, dann heißt es „LOKALY Test“, liegt in einer EU-Region und ist die Umgebung für alle Entwicklung bis zum Start
+- [ ] Angenommen das Supabase-Projekt „LOKALY Test“ (`qtmkqdovskvviccecucg`) in der Organisation LOKALY, wenn PROJ-1 umgesetzt ist, dann liegt es in einer EU-Region und ist die Umgebung für alle Entwicklung bis zum Start
 - [ ] Angenommen die Web-App und die native App laufen lokal, wenn sie gestartet werden, dann verbinden sich beide mit demselben Testprojekt
 - [ ] Angenommen eine Zugangsangabe zu Supabase fehlt in der Konfiguration, wenn die Web-App oder App startet, dann erscheint eine verständliche Fehlermeldung, welche Angabe fehlt — statt eines unklaren Absturzes
 - [ ] Angenommen der Start steht bevor, wenn das Live-Projekt angelegt wird, dann liegt es in einer eigenen LOKALY-Organisation, in einer EU-Region, im Pro-Tarif, und hat dieselbe Struktur wie das Testprojekt, aber keinerlei Testdaten
@@ -82,7 +82,7 @@ Gilt für Web-App (Next.js) und native App (Expo): beide nutzen dieselbe Umgebun
 - **Zugangsschlüssel geraten in Git**: Geheime Schlüssel liegen nie im Code-Repository; nur die öffentlichen Schlüssel dürfen in Web und App eingebaut sein.
 
 ## Technical Requirements (optional)
-- Datenstandort: EU (Testprojekt: eu-west-1, Irland)
+- Datenstandort: EU (Testprojekt „LOKALY Test“, `qtmkqdovskvviccecucg`: eu-west-1, Irland)
 - Sicherheit: Zugriff standardmäßig verweigert, nur ausdrücklich freigegebene Daten sind lesbar
 - Geheimnisse: keine geheimen Schlüssel im Repository oder in der App
 
@@ -91,7 +91,7 @@ Gilt für Web-App (Next.js) und native App (Expo): beide nutzen dieselbe Umgebun
 - [ ] Brevo-Konditionen (kostenloses Kontingent, Auftragsverarbeitungsvertrag) vor Einrichtung prüfen
 - [ ] Prüfen, ob `.env.local` noch alte Schlüssel (anon) enthält → beim Umsetzen durch neue ersetzen
 - [ ] Aktuellen Preis des Supabase-Pro-Tarifs vor Abschluss auf supabase.com/pricing prüfen (Annahme: rund 25 $/Monat)
-- [ ] Soll das Testprojekt später ebenfalls in die LOKALY-Organisation umziehen?
+- [ ] Vor dem Start: Konto mit LOKALY-Adresse als zweiten Besitzer der Supabase-Organisation LOKALY eintragen (derzeit einziger Besitzer ist ein Konto, das auch für ein anderes Vorhaben genutzt wird)
 
 ## Decision Log
 
@@ -100,6 +100,7 @@ Gilt für Web-App (Next.js) und native App (Expo): beide nutzen dieselbe Umgebun
 |----------|-----------|------|
 | Zwei getrennte Supabase-Projekte (Test und Live) | Entwicklung und Ausprobieren dürfen nie echte Händler-, Kunden- oder Zahlungsdaten treffen; im kostenlosen Tarif ohne Mehrkosten möglich | 2026-12-07 |
 | Bestehendes Projekt wird „LOKALY Test“, Live-Projekt kommt kurz vor dem Start | Bis Mitte Februar wird nur entwickelt; keine Kosten vor dem Start | 2026-12-07 |
+| Testprojekt ist „LOKALY Test“ (`qtmkqdovskvviccecucg`) in der Organisation LOKALY, nicht das ältere Projekt in der anderen Organisation | Das ältere Projekt gehört zu einem anderen Vorhaben des Gründers; LOKALY-Daten bleiben so vollständig getrennt. Claudes Supabase-Zugang ist nur für die Organisation LOKALY freigegeben | 2026-12-08 |
 | Live-Projekt in eigener LOKALY-Organisation | Auftragsverarbeitungsvertrag und Datenverantwortung laufen auf LOKALY, nicht auf ein anderes Projekt/eine Privatperson; erleichtert Übergabe und Team-Zugänge | 2026-12-07 |
 | Gewerbenachweis aufbewahren, solange Händler aktiv; löschen bei Kontoschließung bzw. 30 Tage nach Ablehnung | Nachweis bei Beschwerden vorzeigbar (Qualitätsversprechen), zugleich DSGVO-Datensparsamkeit; 30 Tage ermöglichen Widerspruch/Nachreichen | 2026-12-07 |
 | Live-Projekt im Pro-Tarif ab dem Start | Kostenloser Tarif pausiert bei geringer Aktivität und bietet keine herunterladbaren Backups — für einen echten Shop nicht tragbar | 2026-12-07 |
@@ -209,8 +210,8 @@ Die alten Schlüssel („anon“/„service_role“) werden ersetzt, da Supabase
 `@supabase/supabase-js` ist bereits installiert. Pakete für die App folgen in PROJ-3.
 
 ### H) Manuelle Schritte für den Gründer
-- Jetzt: Testprojekt im Supabase-Dashboard in „LOKALY Test“ umbenennen; neue Zugangsschlüssel erzeugen (Claude erklärt die Klicks).
-- Vor dem Start: LOKALY-Organisation und Live-Projekt anlegen (Pro-Tarif), Brevo einrichten, DNS-Einträge setzen.
+- Erledigt (2026-12-08): Testprojekt „LOKALY Test“ in der Organisation LOKALY, neue Zugangsschlüssel in `.env.local`, Claudes Supabase-Zugang auf die Organisation LOKALY beschränkt.
+- Vor dem Start: Live-Projekt in der Organisation LOKALY anlegen (Pro-Tarif), zweiten Besitzer mit LOKALY-Adresse eintragen, Brevo einrichten, DNS-Einträge setzen.
 
 ## QA Test Results
 _To be added by /qa_
