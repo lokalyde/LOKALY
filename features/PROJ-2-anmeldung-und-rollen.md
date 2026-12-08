@@ -1,6 +1,6 @@
 # PROJ-2: Anmeldung und Rollen
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-12-08
 **Last Updated:** 2026-12-08
 
@@ -97,9 +97,11 @@ PROJ-2 baut die Grundlage für Web **und** App (Konten, Rollen, Regeln) sowie al
 ## Open Questions
 - [ ] Apple-Entwicklerkonto (99 €/Jahr) wird für „Mit Apple anmelden“ schon jetzt gebraucht, nicht erst zur App-Store-Veröffentlichung – Gründer legt es an (Firmen- oder Privatkonto?)
 - [ ] Google-Cloud-Projekt für „Mit Google anmelden“ anlegen (kostenlos) – unter welchem Google-Konto (LOKALY-Adresse empfohlen)?
-- [ ] Mail-Limit im Testprojekt: Der eingebaute Supabase-Versand schickt nur wenige Mails pro Stunde. Reicht das zum Testen, oder Brevo schon fürs Testprojekt einrichten?
+- [x] Mail-Limit im Testprojekt → entschieden: Brevo wird schon fürs Testprojekt eingerichtet (im `/backend`-Schritt)
 - [ ] Schutz vor bekannten, geleakten Passwörtern ist bei Supabase nur im Pro-Tarif verfügbar → im Live-Projekt einschalten (Start-Checkliste)
 - [ ] Datenschutzerklärung (PROJ-26) muss vor Live-Start Apple- und Google-Anmeldung abdecken
+- [ ] Apple-Schlüssel für die Web-Anmeldung läuft nach spätestens 6 Monaten ab → Erneuerung als wiederkehrende Aufgabe (Kalender; später ggf. im Admin-Panel PROJ-39 erinnern)
+- [ ] Schutz vor Bot-Registrierungen per CAPTCHA (von Supabase unterstützt) – erst bei Bedarf nach dem Start
 
 ## Decision Log
 
@@ -121,13 +123,115 @@ PROJ-2 baut die Grundlage für Web **und** App (Konten, Rollen, Regeln) sowie al
 ### Technical Decisions
 | Decision | Rationale | Date |
 |----------|-----------|------|
-| _To be added by /architecture_ | | |
+| Supabase Auth für Konten, Mails, Apple/Google, Zwei-Faktor | Erprobt, kostenlos, bereits gewähltes Backend; kein Eigenbau sicherheitskritischer Technik | 2026-12-08 |
+| Rollen als Liste im serverseitigen Konto-Teil (`app_metadata.roles`), Kunde = keine Zusatzrolle | Steckt in jeder Anmeldung, von Nutzern nicht änderbar; Liste erlaubt Händler + Admin gleichzeitig. PROJ-1-Prüfung (`role`) wird darauf umgestellt | 2026-12-08 |
+| Admin-Rechte in der Datenbank nur bei Anmeldung mit zweitem Faktor (`aal2`) | Zwei-Faktor-Pflicht lässt sich nicht durch Umgehen der Web-App aushebeln | 2026-12-08 |
+| Eigene Profil-Tabelle nur mit Vorname, automatisch pro Konto | Vorname soll vom Nutzer änderbar und für Regeln/Anzeigen nutzbar sein; PROJ-20 erweitert sie | 2026-12-08 |
+| Anmeldung über Cookies + `proxy` (Next.js 16) | Server kennt den Nutzer beim Laden; geschützte Seiten nie kurz sichtbar | 2026-12-08 |
+| Bestätigungs-Links mit eigenem Code statt Browser-gebundenem Ablauf | Funktioniert auch, wenn die Mail auf einem anderen Gerät geöffnet wird | 2026-12-08 |
+| Löschen, Passwort ändern, Rollen nur über Server-Funktionen/Befehle | Heikle Aktionen nie direkt aus dem Browser | 2026-12-08 |
+| Admin-Befehle als Skripte im Projekt mit Projekt-Anzeige und Bestätigung | Gleiches Muster wie Beispieldaten (PROJ-1); Verwechslung Test/Live ausgeschlossen | 2026-12-08 |
+| Keine neuen Pakete; QR-Code von Supabase | Weniger Abhängigkeiten | 2026-12-08 |
+| Brevo als Mailversand schon im Testprojekt (weicht von PROJ-1 ab: dort nur Live) | Eingebauter Supabase-Versand schafft nur wenige Mails pro Stunde – zu wenig zum Testen von Registrierung, Passwort-Reset, E-Mail-Änderung | 2026-12-08 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Überblick
+Die eigentliche Anmelde-Technik (Passwörter sicher speichern, Bestätigungs-Mails, Apple/Google, Zwei-Faktor-Codes, Bremse gegen Fehlversuche) liefert **Supabase Auth** fertig mit. PROJ-2 baut darum herum: die deutschen Web-Seiten, ein kleines Profil pro Konto, die Rollen, die Admin-Befehle und das Löschen. Alle Regeln liegen in der Datenbank und gelten damit automatisch auch für die App (PROJ-3).
+
+### A) Seiten und Bausteine (Web)
+```
+Jede Seite
++-- Test-Hinweis (aus PROJ-1)
++-- Schlichte Kopfzeile (Grundlage, wird später zur vollen Navigation ausgebaut)
+    +-- LOKALY-Logo (Tealy) → Startseite
+    +-- abgemeldet: „Anmelden“
+    +-- angemeldet: Konto-Menü (Vorname) → „Mein Konto“, „Abmelden“
+
+/anmelden
++-- „Mit Apple anmelden“ · „Mit Google anmelden“
++-- Trennlinie „oder“
++-- E-Mail + Passwort → „Anmelden“ (Hauptaktion, Tealy)
++-- Links: „Passwort vergessen?“ · „Noch kein Konto? Registrieren“
++-- Hinweisfeld bei Fehlern / unbestätigter E-Mail (+ „Mail erneut senden“)
+
+/anmelden/code          Zwei-Faktor-Code eingeben (6 Ziffern)
+
+/registrieren
++-- Apple / Google (wie oben)
++-- Vorname, E-Mail, Passwort (mit „anzeigen“)
++-- Hinweis mit Link zur Datenschutzerklärung
++-- „Konto anlegen“
+
+/registrieren/fast-geschafft    „Wir haben dir eine E-Mail geschickt“ + „Erneut senden“
+/passwort-vergessen             E-Mail eingeben → immer gleiche Bestätigungsmeldung
+/passwort-neu                   neues Passwort setzen (Ziel des Mail-Links)
+/willkommen/vorname             einmalige Frage nach dem Vornamen (falls Apple/Google keinen liefert)
+
+/konto/einstellungen  (nur angemeldet)
++-- Vorname ändern
++-- E-Mail-Adresse ändern (Bestätigung an neue Adresse)
++-- Passwort ändern (altes Passwort nötig) – nur bei Konten mit Passwort
++-- Verbundene Anmeldungen (Apple/Google, nur Anzeige)
++-- Zwei-Faktor-Anmeldung: einrichten (QR-Code + Code bestätigen) / ausschalten
++-- Gefahrenbereich: „Konto löschen“ → Bestätigungsdialog mit Passwort
+
+/konto/zwei-faktor-einrichten   Pflicht-Station für Admins ohne zweiten Faktor
+
+Unsichtbare Stationen (keine eigene Oberfläche):
++-- Ziel der Bestätigungs-Links aus E-Mails (bestätigt und leitet weiter)
++-- Rückkehrpunkt nach Apple/Google
++-- Türsteher vor jeder Seite: hält die Anmeldung frisch, schickt Abgemeldete
+    von /konto/… zur Anmeldung (und danach zurück), schickt Admins ohne zweiten
+    Faktor zur Einrichtung
+```
+Alle Seiten nutzen vorhandene shadcn-Bausteine (Card, Input, Label, Button, Form, Alert, AlertDialog, DropdownMenu, Separator) im LOKALY-Design. Neue eigene Bausteine: Kopfzeile, Anmelde-Knöpfe Apple/Google, Code-Eingabe.
+
+### B) Datenmodell (in Alltagssprache)
+
+**Konten** – verwaltet Supabase Auth (nicht selbst gebaut): E-Mail, Passwort (nur verschlüsselt), verknüpfte Anmeldungen (Passwort/Apple/Google), eingerichtete Zwei-Faktor-Apps, Zeitpunkt der Bestätigung.
+
+**Rollen** – im geschützten Teil des Kontos, den nur der Server ändern kann:
+- Liste von Zusatzrollen: leer = Kunde, „merchant“ = Händler (ab PROJ-6), „admin“ = Admin
+- Kunde ist jeder automatisch; eine Liste erlaubt Händler + Admin gleichzeitig (z. B. für Tests)
+- Die Admin-Prüfung aus PROJ-1 wird verschärft: Admin nur mit Rolle **und** Anmeldung mit zweitem Faktor. Ohne Code-Eingabe hat ein Admin-Konto in der Datenbank nur Kundenrechte.
+
+**Profil** – neue Tabelle, genau ein Eintrag pro Konto, entsteht automatisch beim Anlegen:
+- Verweis auf das Konto
+- Vorname (1–50 Zeichen; leer erlaubt nur, bis die einmalige Frage beantwortet ist)
+- angelegt / geändert am
+- Später ergänzt durch PROJ-20 (Adresse) – hier bewusst nur der Vorname
+- Lesen und ändern: nur der Inhaber selbst (und Admins lesend); wird mit dem Konto gelöscht
+
+### C) Abläufe
+- **Registrieren (E-Mail):** Formular → Supabase legt Konto an und schickt die deutsche Bestätigungs-Mail → Klick bestätigt und meldet an (funktioniert auch auf einem anderen Gerät, weil der Link einen eigenen Code trägt).
+- **Apple/Google:** Weiterleitung zum Anbieter → Rückkehr → bei gleicher bestätigter E-Mail landet man im bestehenden Konto (Supabase verknüpft automatisch); fehlt der Vorname → einmalige Frage.
+- **Zwei-Faktor:** Einrichten zeigt einen QR-Code (liefert Supabase), Bestätigen mit erstem Code. Ab dann nach dem Passwort immer der Code.
+- **Passwort ändern:** Server prüft zuerst das alte Passwort, ändert dann und meldet alle anderen Geräte ab.
+- **Konto löschen:** läuft vollständig auf dem Server: (1) Admin? → abgelehnt; (2) offene Händler-Bestellungen? → abgelehnt (Prüfung wird in PROJ-16 eingehängt, bis dahin leer); (3) vorhandene Gewerbenachweise zur Löschung einplanen (Grund „Konto geschlossen“, PROJ-1); (4) Konto löschen – Profil verschwindet mit; künftige Bestellungen verlieren nur den Kontobezug (wird in PROJ-15 so angelegt).
+- **Admin-Befehle** (Projektordner, nur mit geheimem Schlüssel): „Admin ernennen“, „Admin entziehen“ (beendet zusätzlich alle Sitzungen des Kontos), „Zwei-Faktor zurücksetzen“. Jeder Befehl nennt vorher Projekt und Umgebung (Test/Live) und fragt nach Bestätigung.
+
+### D) Technische Entscheidungen (warum)
+- **Supabase Auth statt Eigenbau:** Passwortsicherheit, Mailversand, Bremse gegen Fehlversuche, Apple/Google und Zwei-Faktor sind erprobt und kostenlos; ein Eigenbau wäre riskant und langsam.
+- **Anmeldung in Cookies, geprüft auf dem Server:** Seiten wissen schon beim Laden, wer angemeldet ist – kein Flackern, und geschützte Seiten sind nie kurz sichtbar. Next.js 16 nennt den „Türsteher“ jetzt `proxy` (früher `middleware`).
+- **Rollen im geschützten Konto-Teil statt in einer Tabelle:** Sie stecken in jeder Anmeldung mit drin (schnelle Prüfung in allen Regeln) und sind für Nutzer nicht änderbar. Bereits in PROJ-1 so angelegt und getestet.
+- **Admin-Pflicht für zweiten Faktor zweifach abgesichert:** in der Web-App (Weiterleitung zur Einrichtung) und in der Datenbank (Admin-Rechte nur mit Code-Anmeldung) – selbst wer die Web-App umgeht, bekommt ohne Code keine Admin-Daten.
+- **Heikle Aktionen nur auf dem Server:** Löschen, Passwort ändern und Rollen laufen über Server-Funktionen, nie direkt aus dem Browser.
+- **Formulare mit react-hook-form + Zod (bereits installiert):** dieselben Prüfregeln im Browser (sofortige Rückmeldung) und auf dem Server (Sicherheit), Meldungen auf Deutsch.
+- **Deutsche E-Mail-Vorlagen** für Bestätigung, Passwort zurücksetzen, E-Mail-Änderung; im Design von LOKALY (Logo, Tealy-Knopf); als Dateien im Projekt gepflegt und ins Dashboard übertragen.
+- **Keine Verrats-Meldungen:** Supabase antwortet bei bestätigungspflichtigen Registrierungen für bekannte Adressen genauso wie für neue; die Seiten zeigen immer dieselben Texte.
+
+### E) Pakete
+Keine neuen. Genutzt werden `@supabase/ssr`, `@supabase/supabase-js`, `react-hook-form`, `@hookform/resolvers`, `zod`, `lucide-react` (alle vorhanden). Den QR-Code für Zwei-Faktor liefert Supabase als fertiges Bild.
+
+### F) Manuelle Schritte für den Gründer (Anleitung folgt im `/backend`-Schritt)
+1. Apple-Entwicklerkonto anlegen; dort „Sign in with Apple“ für die Website einrichten. **Wichtig:** Apple verlangt, dass der dabei erzeugte geheime Schlüssel spätestens alle 6 Monate erneuert wird – sonst funktioniert „Mit Apple anmelden“ nicht mehr (Erinnerung im Kalender).
+2. Google-Cloud-Projekt anlegen und „Mit Google anmelden“ einrichten (kostenlos).
+3. Die erzeugten Angaben im Supabase-Dashboard eintragen (nicht in den Chat).
+4. Im Supabase-Dashboard: erlaubte Rücksprung-Adressen (localhost, später lokaly.de) eintragen.
 
 ## QA Test Results
 _To be added by /qa_
