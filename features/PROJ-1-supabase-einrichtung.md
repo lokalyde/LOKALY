@@ -1,8 +1,8 @@
 # PROJ-1: Supabase-Einrichtung
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-07
-**Last Updated:** 2026-12-07
+**Last Updated:** 2026-12-08
 
 ## Dependencies
 - None
@@ -212,6 +212,41 @@ Die alten Schlüssel („anon“/„service_role“) werden ersetzt, da Supabase
 ### H) Manuelle Schritte für den Gründer
 - Erledigt (2026-12-08): Testprojekt „LOKALY Test“ in der Organisation LOKALY, neue Zugangsschlüssel in `.env.local`, Claudes Supabase-Zugang auf die Organisation LOKALY beschränkt.
 - Vor dem Start: Live-Projekt in der Organisation LOKALY anlegen (Pro-Tarif), zweiten Besitzer mit LOKALY-Adresse eintragen, Brevo einrichten, DNS-Einträge setzen.
+
+## Implementation Notes (Backend, 2026-12-08)
+
+### Gebaut
+- **Code (Web):** `src/lib/env.ts` (Prüfung der Einstellungen mit deutschen Fehlermeldungen, `ConfigError`, `checkPublicEnv()` für die Fehlerseite), `src/lib/supabase/client.ts` (Browser), `server.ts` (Server, Cookies), `admin.ts` (geheimer Schlüssel, nur Server). Alte Datei `src/lib/supabase.ts` (anon-Schlüssel) entfernt.
+- **Migrationen** in „LOKALY Test“ eingespielt (Dateinamen = von Supabase vergebene Versionen):
+  - `20261208050503_security_defaults` – Standard-Sperre für neue Tabellen/Funktionen, Schema `private`, `private.is_admin()`
+  - `20261208050512_regions` – Tabelle `regions` + RLS, Einträge Lübeck und Ostholstein
+  - `20261208050528_storage_buckets` – Buckets `public-media`, `trade-documents` + Leserechte
+  - `20261208050529_trade_document_retention` – Tabellen `trade_document_retention`, `trade_document_deletion_log` + RLS
+  - `20261208050539_cleanup_schedule` – pg_cron/pg_net, Code im Vault, `public.verify_cleanup_token()`, Cron 03:00 UTC
+- **Vault:** `project_url` (manuell, nicht geheim), `cleanup_cron_token` (von der Migration erzeugt, verlässt die Datenbank nie)
+- **Edge Function** `cleanup-trade-documents` (Version 1, `verify_jwt = false`)
+- **Werkzeuge:** `npm run verify:supabase`, `npm run seed:test` (mit Live-Sperre), `supabase/seed/modules.mjs` (noch leer), `supabase/README.md` (inkl. Anleitung für das Live-Projekt)
+- **Paket:** `@supabase/ssr` 0.12.7
+
+### Abweichungen vom Tech Design
+- **Supabase-Kommandozeile nicht installiert:** Migrationen und Funktion wurden über Claudes Supabase-Zugang eingespielt. Die Kommandozeile bräuchte einen persönlichen Zugangsschlüssel; sie wird erst beim Einrichten des Live-Projekts nötig (oder dort ebenfalls über Claudes Zugang).
+- **Cron-Absicherung:** statt eines Edge-Function-Secrets erzeugt die Datenbank den Code selbst; die Funktion prüft ihn über `verify_cleanup_token` (nur mit geheimem Schlüssel aufrufbar). Kein manueller Schritt, kein Geheimnis außerhalb der Datenbank.
+- **Löschfristen entkoppelt:** Statt die Fristen aus Händlerdaten zu berechnen (die es erst ab PROJ-5/6 gibt), tragen PROJ-2/PROJ-6 fällige Löschungen in `trade_document_retention` ein; der Job arbeitet nur diese Liste ab.
+
+### Getestet
+- 14 Unit-Tests (`src/lib/env.test.ts`, `scripts/lib/seed-guard.test.mjs`) – bestanden
+- `npm run verify:supabase` mit den echten Einstellungen: 11/11 Prüfungen bestanden (Schlüssel passen zu „LOKALY Test“, Besucher lesen nur aktive Regionen, Löschdaten und Nachweise gesperrt, Buckets korrekt)
+- Aufräum-Job Ende-zu-Ende: fällige Datei gelöscht, fehlende Datei als `file_was_missing` protokolliert, nicht fällige Frist unangetastet; Aufruf ohne/mit falschem Code → 401, GET → 405
+- Ablage lehnt nicht erlaubte Formate ab (Textdatei abgewiesen)
+- `npm run build` erfolgreich
+
+### Offen
+- [ ] Migration `20261208120500_advisor_fixes` (pg_net in Schema `extensions`, zwei Leseregeln für Regionen zusammengefasst) ist geschrieben und freigegeben, aber **noch nicht eingespielt** – die Ausführung wurde von der Supabase-Verbindung abgelehnt. Danach Datei auf die vergebene Version umbenennen.
+- [ ] Testdaten aus dem Aufräum-Test entfernen (1 Frist, 2 Protokolleinträge, Owner `00000000-0000-4000-8000-00000000c1e4`) – Löschung ebenfalls abgelehnt
+- [ ] `.env.local.example` um die neuen Einträge ergänzen (für Claude gesperrt, siehe `supabase/README.md`)
+- [ ] Alte Schlüssel (anon/service_role) im Dashboard deaktivieren, sobald alles getestet ist
+- [ ] Sichtbarer Test-Hinweis und Konfigurationsfehler-Seite → `/frontend`
+- [ ] `npm run lint` funktioniert nicht (Next.js 16 hat `next lint` entfernt) – Vorlagen-Thema, nicht PROJ-1
 
 ## QA Test Results
 _To be added by /qa_
