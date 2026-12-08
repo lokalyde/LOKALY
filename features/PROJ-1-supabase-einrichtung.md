@@ -1,6 +1,6 @@
 # PROJ-1: Supabase-Einrichtung
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2026-12-07
 **Last Updated:** 2026-12-08
 
@@ -270,7 +270,131 @@ Die alten Schlüssel („anon“/„service_role“) werden ersetzt, da Supabase
 - `npm run build` erfolgreich
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-12-08
+**App URL:** http://localhost:3000 · Supabase „LOKALY Test“ (`qtmkqdovskvviccecucg`)
+**Tester:** QA Engineer (AI)
+
+Methode: Datenbank-Abfragen (nur lesend), Zugriffstests mit vier vorübergehenden Testkonten (Händler, anderer Nutzer, Admin, Angreifer mit selbst gesetztem `role=admin`) über die echte Schnittstelle – Konten, Dateien und Regionen danach wieder gelöscht –, 20 Unit-Tests, neue E2E-Suite `tests/PROJ-1-supabase-einrichtung.spec.ts`.
+
+### Acceptance Criteria Status
+
+#### AC-Umgebungen
+- [x] Testprojekt liegt in der EU (eu-west-1, Organisation LOKALY)
+- [x] Web-App verbindet sich mit dem Testprojekt · _native App: erst mit PROJ-3 prüfbar_
+- [x] Fehlende/ungültige Zugangsangabe → verständliche Fehlerseite (Entwicklung: Namen der Angaben; Produktion: neutrale Seite, keine Namen im HTML) · _App: PROJ-3_
+- [ ] _Nicht prüfbar:_ Live-Projekt existiert noch nicht → bei `/deploy`
+- [x] Alle Strukturänderungen liegen als Migrationsdateien im Repository und stimmen mit dem Verlauf im Testprojekt überein (6/6)
+
+#### AC-Sicherheit als Grundeinstellung
+- [ ] BUG-1: Lesen/Ändern ist für neue Tabellen gesperrt, aber Besucher und angemeldete Nutzer erhalten automatisch weiterhin die Nebenrechte TRUNCATE, REFERENCES und TRIGGER (siehe unten)
+- [x] Besucher erhält ohne Anmeldung nur die aktiven Regionen; Lösch-Planung, Löschprotokoll, Token-Prüfung und Bereich `private` sind nicht erreichbar
+- [x] Security Advisor: keine Warnungen (nur Info: ein noch ungenutzter Index)
+
+#### AC-Dateiablagen
+- [x] Foto in `public-media` ist für Besucher abrufbar (HTTP 200, image/png)
+- [x] Gewerbenachweis: Besucher und anderer Nutzer abgewiesen (auch Auflisten des Ordners und Teilen-Link)
+- [x] Gewerbenachweis: Händler selbst und Admin können ihn lesen
+- [x] Löschung bei Kontoschließung: Mechanismus (Planung + täglicher Aufräum-Job) funktioniert · _Auslöser kommt mit PROJ-2_
+- [x] Löschung 30 Tage nach Ablehnung: Mechanismus funktioniert, Protokoll ohne Dateiinhalt · _Auslöser kommt mit PROJ-6_
+- [x] Dateien über 10 MB und falsche Dateitypen werden abgelehnt
+
+#### AC-Regionen
+- [x] „Lübeck“ und „Ostholstein“ existieren als Einträge
+- [x] Admin legt eine neue Region ohne Strukturänderung an; normale Nutzer und Angreifer können Regionen weder anlegen, ändern noch löschen; ungültige Kurznamen werden abgelehnt
+
+#### AC-Beispieldaten
+- [ ] _Nicht prüfbar:_ 8–10 Beispielhändler → kommen mit PROJ-5/7/10 (Lader ist leer vorbereitet)
+- [x] Zurücksetzen mit einem Befehl (`npm run seed:test`, setzt jedes Modul zurück und lädt neu)
+- [x] Live wird verweigert (`NEXT_PUBLIC_APP_ENV=live` → Abbruch mit Meldung; zusätzlich nur bekannte Testprojekt-Kennung erlaubt)
+- [ ] _Nicht prüfbar:_ keine echten Personen/Betriebe → sobald Beispieldaten existieren
+
+#### AC-E-Mail-Versand
+- [x] Testprojekt nutzt den eingebauten Supabase-Versand
+- [ ] _Nicht prüfbar:_ Live-Versand über Brevo/`lokaly.de` → bei `/deploy`
+
+#### AC-Verfügbarkeit (Live)
+- [ ] _Nicht prüfbar:_ Pro-Tarif und tägliche Backups → bei `/deploy`
+
+### Edge Cases Status
+- [ ] BUG-3: **Testprojekt pausiert** – Anleitung zum Wiederstarten fehlt in `supabase/README.md`
+- [x] **Verwechslung der Umgebungen** – Band „Testumgebung · keine echten Bestellungen …“ auf jeder Seite, fehlt in Live (Unit- + E2E-Test)
+- [x] **Neuer Nachweis innerhalb der 30 Tage** – Planung ist pro Datei; Neustart der Frist liegt bei PROJ-6 (Mechanismus erlaubt es)
+- [x] **Konto mit offener Bestellung geschlossen** – Löschung hängt nur am Nachweis, nicht an Bestellungen
+- [ ] _Nicht prüfbar:_ **E-Mail-Domain fehlt vor Start** → Start-Checkliste bei `/deploy`
+- [x] **Schlüssel in Git** – keine geheimen Schlüssel im Repository oder in der Git-Historie, `.env.local` wird ignoriert, kein `sb_secret_` im Browser-Code
+
+### Zusätzlich geprüft
+- [x] Nutzer, der sich selbst `role=admin` (user_metadata, auch per updateUser) gibt, erhält keine Admin-Rechte
+- [x] Normale Nutzer können (noch) nichts hochladen – Hochladeregeln folgen in PROJ-5/7/10
+- [x] Aufräum-Funktion: ohne/mit falschem Schlüssel 401, GET 405; Token-Prüfung für Besucher/Nutzer gesperrt (42501)
+- [x] Geheimer Schlüssel wird bei Aufruf aus einem Browser von Supabase abgewiesen (401)
+- [x] Aufräum-Job ist täglich 03:00 UTC aktiv
+
+### Security Audit Results
+- [x] Authentifizierung: ohne Anmeldung nur öffentlich freigegebene Daten
+- [x] Autorisierung: Nutzer kommen nicht an Gewerbenachweise anderer
+- [x] Rechteausweitung über selbst gesetzte Rolle nicht möglich
+- [x] Eingaben: Kurznamen der Regionen per Regel geprüft; Dateigröße/-typ begrenzt
+- [x] Geheimnisse: nicht im Browser-Code, nicht in Git
+- [ ] BUG-1: Nebenrechte TRUNCATE/REFERENCES/TRIGGER für `anon`/`authenticated`
+- [ ] BUG-2: Hilfsfunktion `private.set_updated_at` für alle ausführbar
+- Hinweis: Die Ablage prüft nur den angegebenen Dateityp, nicht den tatsächlichen Inhalt (Text als `image/png` angenommen). Bei Uploads in PROJ-5/7/10 berücksichtigen.
+- Hinweis: Wird einem Admin die Rolle entzogen, gilt sie bis zur nächsten Anmeldungs-Erneuerung (max. ca. 1 Stunde) weiter. Bei PROJ-2/4 berücksichtigen.
+- Rate Limiting: für PROJ-1 nicht relevant (keine eigenen Schnittstellen); Supabase-Standardgrenzen gelten.
+
+### Bugs Found
+
+#### BUG-1: Besucher und Nutzer erhalten auf neuen Tabellen weiterhin TRUNCATE, REFERENCES und TRIGGER
+- **Severity:** Medium
+- **Steps to Reproduce:**
+  1. Im SQL-Editor die Standardrechte für Tabellen von `postgres` im Schema `public` abfragen (`pg_default_acl`)
+  2. Expected: `anon` und `authenticated` erhalten auf neuen Tabellen gar nichts
+  3. Actual: sie erhalten `Dxtm` (TRUNCATE, REFERENCES, TRIGGER, MAINTAIN), auf Sequenzen `w`; entsprechend haben sie diese Rechte auf `regions`, `trade_document_retention`, `trade_document_deletion_log`
+- **Bewertung:** Über die App-Schnittstelle nicht ausnutzbar (TRUNCATE ist dort nicht aufrufbar). TRUNCATE umgeht aber die Zugriffsregeln (RLS); das Grundprinzip „nichts ist freigegeben, solange keine Regel existiert“ ist damit nicht vollständig erfüllt.
+- **Priority:** Fix before deployment (kleine Migration: Standardrechte komplett entziehen + bestehende Tabellen nachziehen)
+
+#### BUG-2: `private.set_updated_at` ist für jeden ausführbar
+- **Severity:** Low
+- **Steps to Reproduce:** Rechte der Funktion abfragen → `EXECUTE` für PUBLIC
+- **Bewertung:** Reine Trigger-Funktion im nicht freigegebenen Schema `private`, von außen nicht erreichbar. Aufräumen für Konsistenz.
+- **Priority:** Fix together with BUG-1
+
+#### BUG-3: Anleitung „Pausiertes Testprojekt wieder starten“ fehlt
+- **Severity:** Low
+- **Steps to Reproduce:** `supabase/README.md` öffnen → kein Abschnitt dazu (Edge Case der Spec verlangt ihn)
+- **Priority:** Fix before deployment
+
+#### BUG-4: `.env.local.example` enthält die neuen Einträge nicht
+- **Severity:** Low
+- **Steps to Reproduce:** Datei öffnen → `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_APP_ENV` fehlen bzw. alte Namen
+- **Bewertung:** Für Claude gesperrt; muss der Gründer eintragen
+- **Priority:** Fix before deployment
+
+#### BUG-5: Alte Schlüssel (anon/service_role) sind im Testprojekt noch aktiv
+- **Severity:** Low
+- **Steps to Reproduce:** Supabase-Dashboard → API Keys → Legacy-Schlüssel aktiv
+- **Priority:** Fix before deployment (im Dashboard deaktivieren)
+
+#### BUG-6: `npm run lint` funktioniert nicht
+- **Severity:** Low (Werkzeug, nicht PROJ-1)
+- **Steps to Reproduce:** `npm run lint` → `next lint` existiert in Next.js 16 nicht mehr
+- **Priority:** Nice to have (Vorlage auf ESLint-CLI umstellen)
+
+#### Nicht-PROJ-1-Beobachtung
+- Startseite ist noch die Next.js-Vorlage (verweist auf nicht vorhandene Geist-Schrift). Wird mit PROJ-13 ersetzt.
+
+### Automatisierte Tests
+- `npm test`: 20/20 bestanden
+- E2E `tests/PROJ-1-supabase-einrichtung.spec.ts`: 28/28 bestanden im installierten Google Chrome (Desktop und Handy-Größe Pixel 7; Band bei 375/768/1440 px ohne seitliches Scrollen)
+- Safari (WebKit) und Firefox: nicht getestet – der Download der Playwright-Testbrowser blieb auf diesem Rechner zweimal hängen. Nachholen mit `npx playwright install` und `npm run test:e2e`. Risiko gering: PROJ-1 zeigt nur ein Textband ohne Browser-Besonderheiten.
+
+### Summary
+- **Acceptance Criteria:** 19/20 prüfbare bestanden (1 mit BUG-1), 7 erst mit späteren Features bzw. Live prüfbar
+- **Bugs Found:** 6 total (0 critical, 0 high, 1 medium, 5 low)
+- **Security:** Bestanden mit einer Härtungs-Empfehlung (BUG-1)
+- **Production Ready:** YES (keine kritischen/hohen Fehler) – BUG-1, -3, -4, -5 vor dem Live-Start beheben
+- **Recommendation:** Freigeben; BUG-1/2 als kleine Migration in einer der nächsten Runden, BUG-4/5 durch den Gründer
 
 ## Deployment
 _To be added by /deploy_
