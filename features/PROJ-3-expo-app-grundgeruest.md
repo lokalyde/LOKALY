@@ -1,6 +1,6 @@
 # PROJ-3: Expo-App-Grundgerüst
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-12-08
 **Last Updated:** 2026-12-08
 
@@ -88,7 +88,7 @@ Die native App für iPhone und Android: **eine App für Kunden und Händler**. S
 - **Sehr altes Handy-Betriebssystem:** Unterstützte Mindestversionen legt die Architektur fest; ältere Geräte können die App im Store nicht installieren.
 
 ## Technical Requirements (optional)
-- Plattformen: iPhone und Android, jeweils aktuelle und vorige Hauptversion mindestens
+- Plattformen: iPhone ab iOS 16.4, Android ab Version 7 (Vorgabe der aktuellen Expo-Version)
 - Gleiches Backend wie das Web (Supabase EU, PROJ-1); keine eigenen Regeln in der App – Rechte prüft die Datenbank
 - Anmeldung sicher auf dem Gerät gespeichert (nicht im Klartext)
 - Bedienungshilfen: Bildschirmleser-Beschriftungen, ausreichende Kontraste und Tippflächen (mind. 44 × 44 pt)
@@ -99,6 +99,8 @@ Die native App für iPhone und Android: **eine App für Kunden und Händler**. S
 - [ ] **App-Icon und Startbildschirm:** Liegt ein fertiges App-Icon vor oder entsteht es aus `assets/logos/` (z. B. weißes Logo auf Tealy)?
 - [ ] **Apple-Entwicklerkonto** (aus PROJ-2 offen) wird auch für die Test-App auf dem iPhone und die native Apple-Anmeldung gebraucht
 - [ ] **Google-Anmeldung in der App** braucht zusätzliche App-Einträge im Google-Cloud-Projekt (iOS/Android) – Teil der Einrichtung aus PROJ-2
+- [ ] **App-Links testen** braucht eine öffentlich erreichbare Website-Adresse (Test: z. B. eine Vercel-Vorschau-Adresse; Live: lokaly.de). Mit `localhost` geht es nicht – bis dahin werden App-Links im Simulator per Testlink geprüft
+- [ ] Expo-Konto: unter welcher E-Mail-Adresse anlegen (LOKALY-Adresse empfohlen)?
 - [ ] Face ID / Fingerabdruck zum Entsperren: vorläufig nicht im MVP – nach dem Start neu bewerten (z. B. für „Mein Laden“)
 
 ## Decision Log
@@ -121,15 +123,132 @@ Die native App für iPhone und Android: **eine App für Kunden und Händler**. S
 | Kein Entsperren per Face ID im MVP | Anmeldung bleibt ohnehin bis zum Abmelden bestehen; spart Zeit | 2026-12-08 |
 
 ### Technical Decisions
-<!-- Added by /architecture -->
 | Decision | Rationale | Date |
 |----------|-----------|------|
+| App im selben Repository unter `mobile/`, gemeinsamer Ordner `shared/` | Entscheidung des Gründers; Prüfregeln, Texte, Farben nur einmal pflegen; Specs/Migrationen an einem Ort | 2026-12-08 |
+| Expo + Expo Router | PRD-Vorgabe; ordnerbasierte Bildschirme wie in Next.js; Tabs, Modals und App-Links eingebaut | 2026-12-08 |
+| NativeWind + React Native Reusables | Gleiche Tailwind-Tokens wie im Web; shadcn-ähnliche Bausteine entsprechen der Projektregel „shadcn first“ | 2026-12-08 |
+| Anmeldung im sicheren Gerätespeicher | Von Supabase für Expo empfohlen; keine Zugangsdaten im Klartext | 2026-12-08 |
+| Native Apple/Google-Anmeldung per Identitätsnachweis an Supabase | Bessere Bedienung; Apple-Erwartung; kein Browser-Umweg | 2026-12-08 |
+| Konto löschen über Supabase-Server-Funktion (Edge Function) | App kann Next.js-Server-Funktionen nicht aufrufen; immer erreichbar; Web kann später darauf umziehen | 2026-12-08 |
+| E-Mail-Links bleiben Website-Adressen; App übernimmt sie per Universal/App Links | Keine Änderung an Vorlagen; Website als Rückfall ohne App | 2026-12-08 |
+| Mindestversion in einer Datenbank-Tabelle | Update-Pflicht ohne neue App-Version auslösbar | 2026-12-08 |
+| TanStack Query für Datenabruf | Einheitliche Lade-/Fehler-Zustände, automatisches Neu-Laden nach Funkloch | 2026-12-08 |
+| Development Build über EAS (Android sofort, iPhone mit Apple-Konto); bis dahin Expo Go | Native Anmeldung und App-Links laufen nicht in Expo Go | 2026-12-08 |
+| Getrennte Bau-Varianten Test/Live | Wie im Web; Test-App sicher mit Testprojekt und Hinweis | 2026-12-08 |
+| Tests: Vitest (shared), Jest (App-Bausteine), Maestro (Abläufe) | Standardwerkzeuge für Expo; Maestro als Playwright-Gegenstück | 2026-12-08 |
+| Unterstützte Systeme laut Expo: iOS 16.4+, Android 7+ | Vorgabe der aktuellen Expo-Version (Doku geprüft 2026-12-08) | 2026-12-08 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Überblick
+Die App entsteht als eigenständiges Expo-Projekt im Ordner `mobile/` desselben Repositorys. Sie spricht direkt mit derselben Supabase-Datenbank wie die Website; alle Rechte prüft weiterhin die Datenbank (PROJ-1/2). Die Website bleibt unverändert lauffähig, bekommt aber drei kleine Ergänzungen (Verknüpfungsdateien für App-Links, eine Server-Funktion zum Konto löschen, eine Einstellung für die Mindestversion).
+
+```
+Repository LOKALY
++-- src/ ............ Website (Next.js, wie bisher)
++-- mobile/ ......... NEU: die App (Expo)
++-- shared/ ......... NEU: gemeinsam genutzt von Website und App
+|   +-- Prüfregeln (Vorname, E-Mail, Passwort, Code)
+|   +-- deutsche Fehlertexte, Rollen-Logik, Vornamen-Ableitung
+|   +-- Design-Farben, Abstände, Radien (aus docs/design-system.md)
++-- supabase/ ....... Datenbank, Server-Funktionen, E-Mail-Vorlagen (beide nutzen sie)
++-- features/, docs/  Specs und Doku (wie bisher)
+```
+
+### A) Bildschirme und Bausteine (App)
+```
+App-Rahmen
++-- Startbildschirm (Logo auf Tealy) – während Schrift und Anmeldung laden
++-- Update-Sperre „Bitte aktualisiere LOKALY“ (nur bei zu alter Version)
++-- Hinweis „Testumgebung“ (nur Test-App, wie im Web)
++-- Verbindungs-Hinweis „Keine Internetverbindung“ + „Erneut versuchen“
+|
++-- Modus EINKAUFEN (Tabs unten)
+|   +-- Entdecken ........ Platzhalter (Inhalt: PROJ-12/13)
+|   +-- Suche ............ Platzhalter (PROJ-13)
+|   +-- Merkliste ........ Platzhalter; ohne Konto: Einladung „Anmelden oder registrieren“ (PROJ-21)
+|   +-- Konto
+|       +-- Besucher: „Anmelden oder registrieren“
+|       +-- Angemeldet: Hallo <Vorname>, Kontoeinstellungen, Abmelden
+|       +-- Nur Händler: „Zu Mein Laden wechseln“
+|
++-- Modus MEIN LADEN (nur mit Händler-Rolle)
+|   +-- Bestellungen ..... Platzhalter (PROJ-16)
+|   +-- Produkte ......... Platzhalter (PROJ-10/11)
+|   +-- Laden ............ Platzhalter (PROJ-7)
+|   +-- Konto ............ wie oben, mit „Zum Einkaufen wechseln“
+|
++-- Anmelde-Bildschirme (öffnen sich über den Tabs, wie eine Karte von unten)
+|   +-- Anmelden oder registrieren (E-Mail → Passwort / Konto anlegen; Apple, Google)
+|   +-- Fast geschafft (E-Mail bestätigen, „Erneut senden“)
+|   +-- Passwort vergessen · Neues Passwort festlegen
+|   +-- Zwei-Faktor-Code eingeben · Zwei-Faktor einrichten (Pflicht für Admins)
+|   +-- Vorname (einmalig nach Apple/Google ohne Namen)
+|   +-- Link ungültig (abgelaufen/benutzt)
+|
++-- Kontoeinstellungen
+    +-- Vorname · E-Mail-Adresse · Passwort · Verbundene Anmeldungen
+    +-- Zwei-Faktor ein/aus · Konto löschen
+```
+Bausteine (Knopf, Eingabefeld, Passwortfeld, Code-Feld, Karte, Hinweis, Dialog) werden einmal im LOKALY-Design gebaut und überall genutzt – das Gegenstück zu shadcn/ui im Web.
+
+### B) Daten (in Alltagssprache)
+**Neu in der Datenbank (für /backend):**
+- **App-Einstellungen** – eine kleine, für alle lesbare Tabelle mit je einer **Mindestversion für iPhone und Android** und den Store-Links. Ändert nur der Gründer (per Befehl, wie die Rollen). Die App fragt sie beim Start ab.
+
+**Auf dem Gerät gespeichert:**
+- **Anmeldung** – verschlüsselt im sicheren Speicher des Handys (Schlüsselbund bzw. Keystore), nie im Klartext.
+- **Zuletzt genutzter Modus** je Konto (Einkaufen / Mein Laden) – nur eine Merkhilfe; ob jemand Händler ist, entscheidet immer die Rolle im Konto.
+
+**Unverändert genutzt:** Konten, Rollen, Profil mit Vorname, Zwei-Faktor, Lösch-Planung der Gewerbenachweise (PROJ-1/2).
+
+### C) Abläufe
+- **App-Start:** Startbildschirm → Mindestversion prüfen (bei Funkloch überspringen) → gespeicherte Anmeldung laden → Modus wählen (gemerkter Modus, aber nur mit Händler-Rolle) → Tabs.
+- **Apple/Google in der App:** Die native Anmelde-Oberfläche des Handys (Apple-Blatt bzw. Google-Kontoauswahl) liefert einen Nachweis, den Supabase prüft – kein Umweg über den Browser. Fehlt der Vorname → einmalige Frage.
+- **Links aus E-Mails:** Die Mails behalten ihre Adresse `…/auth/bestaetigen?…`. Ist die App installiert und die Domain mit der App verknüpft, öffnet das Handy statt der Website die App, die den Link selbst einlöst (bestätigen, Passwort-Seite, E-Mail-Änderung). Sonst bleibt alles wie heute auf der Website. **Die E-Mail-Vorlagen müssen dafür nicht geändert werden.**
+- **Konto löschen:** Läuft über eine **Server-Funktion bei Supabase** (dieselben Regeln wie im Web: Passwort bzw. frische Apple/Google-Anmeldung, Admin-Sperre, Nachweise einplanen). Grund: Die App kann die Server-Funktionen der Website nicht direkt aufrufen, und eine Funktion bei Supabase ist immer erreichbar – auch wenn die Website gerade nicht läuft. Die Website kann später auf dieselbe Funktion umgestellt werden, dann gibt es die Löschlogik nur einmal.
+- **Passwort ändern:** Das alte Passwort wird in der App geprüft, danach das neue gesetzt und andere Geräte abgemeldet – wie im Web, ohne Server-Funktion.
+- **Ohne Internet:** Laden schlägt fehl → Hinweis mit „Erneut versuchen“; kommt die Verbindung zurück, lädt die Seite automatisch neu.
+- **Kleine Korrekturen** werden als Update über Expo veröffentlicht und beim nächsten Start geladen; neue Store-Versionen nur bei größeren Änderungen.
+
+### D) Technische Entscheidungen (warum)
+- **Expo mit Expo Router:** Laut PRD gesetzt. Expo Router ordnet Bildschirme wie die Website als Ordner an (gleiches Denkmodell), kann Tabs, Karten von unten und App-Links.
+- **Gleicher Ordner, gemeinsamer Teil `shared/`:** Prüfregeln, Fehlertexte, Rollen und Farben gibt es nur einmal – ändert sich eine Meldung, gilt sie in Web und App. Die Website wird dafür minimal umgebaut (liest diese Dinge künftig aus `shared/`), ihr Verhalten bleibt gleich (abgesichert durch die bestehenden Tests).
+- **Gestaltung mit Tailwind-Schreibweise (NativeWind) und shadcn-ähnlichen Bausteinen (React Native Reusables):** gleiche Farbnamen und Abstände wie im Web (`bg-tealy`, `text-ink` …), gleiche Arbeitsweise wie mit shadcn/ui. Lokaly Sans kommt aus `assets/fonts/LokalySans/TTF/`.
+- **Datenabruf mit automatischem Wiederholen (TanStack Query):** liefert Laden/Fehler/Leer-Zustände und das Neu-Laden nach Funkloch einheitlich für alle späteren Tabs.
+- **Native Apple- und Google-Anmeldung:** bessere Bedienung als ein Browser-Fenster; von Apple für iPhone erwartet.
+- **Test-App als „Development Build“ statt nur Expo Go:** Expo Go (die fertige Test-App aus dem Store) kann keine native Apple/Google-Anmeldung und keine App-Links. Für alles andere reicht Expo Go – damit kann sofort begonnen werden. Die eigene Test-App wird über Expos Build-Dienst (EAS, kostenloser Tarif) erstellt: **Android sofort** als Datei zum Installieren, **iPhone erst mit Apple-Entwicklerkonto**.
+- **Test- und Live-Version als getrennte Bau-Varianten:** Test-App mit Testprojekt und Hinweis „Testumgebung“, Store-App mit Live-Projekt – wie `NEXT_PUBLIC_APP_ENV` im Web. Nur öffentliche Schlüssel kommen in die App, nie der geheime Schlüssel.
+- **Mindestversion in der Datenbank** statt im Store: sofort änderbar, ohne neue App-Version.
+- **Tests:** Prüflogik in `shared/` mit den bestehenden Unit-Tests (Vitest); App-Bausteine mit Jest (Expo-Standard); durchgeklickte Abläufe auf Simulator/Emulator mit Maestro (einfache Ablauf-Beschreibungen, Gegenstück zu Playwright).
+
+### E) Pakete (App)
+- `expo`, `expo-router` – App-Grundlage und Navigation
+- `nativewind`, React Native Reusables – Gestaltung im Design-System, shadcn-ähnliche Bausteine
+- `expo-font`, `expo-splash-screen` – Lokaly Sans, Startbildschirm
+- `@supabase/supabase-js`, `expo-secure-store`, `@react-native-async-storage/async-storage` – Datenbank und sicher gespeicherte Anmeldung
+- `expo-apple-authentication`, `@react-native-google-signin/google-signin` – native Apple/Google-Anmeldung
+- `@tanstack/react-query`, `@react-native-community/netinfo` – Datenabruf, Funkloch-Erkennung
+- `expo-updates`, `expo-application` – Korrektur-Updates, eigene Versionsnummer
+- `react-hook-form`, `zod` – Formulare und Prüfregeln (wie im Web)
+- `expo-linking` – App-Links aus E-Mails
+- Tests: `jest-expo`, `@testing-library/react-native`; Maestro (Werkzeug am Mac, kein Paket)
+
+### F) Ergänzungen außerhalb der App (für /backend)
+1. **Tabelle App-Einstellungen** (Mindestversionen, Store-Links), lesbar für alle, änderbar nur serverseitig; Befehl `npm run admin -- app-version …`
+2. **Server-Funktion „Konto löschen“** bei Supabase, gleiche Regeln wie `deleteAccount` im Web
+3. **Verknüpfungsdateien** auf der Website (`/.well-known/apple-app-site-association`, `/.well-known/assetlinks.json`), damit Handys Links von lokaly.de der App zuordnen
+4. **Supabase:** App-Kennungen für Google (iOS/Android-Client) und Apple (App-ID) im Dashboard ergänzen – Teil der Einrichtung durch den Gründer
+
+### G) Manuelle Schritte für den Gründer (Anleitung folgt in /frontend bzw. /backend)
+1. Kostenloses **Expo-Konto** anlegen (für den Build-Dienst und Korrektur-Updates)
+2. **Expo Go** aus App Store / Google Play auf beide Handys laden – zum Ausprobieren ab dem ersten Tag
+3. Später (blockiert, wie PROJ-2): Apple-Entwicklerkonto → eigene Test-App aufs iPhone; Google-Cloud-Einträge für die App
+
 
 ## QA Test Results
 _To be added by /qa_
