@@ -1,6 +1,6 @@
 # PROJ-2: Anmeldung und Rollen
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2026-12-08
 **Last Updated:** 2026-12-08
 
@@ -301,7 +301,127 @@ Keine neuen. Genutzt werden `@supabase/ssr`, `@supabase/supabase-js`, `react-hoo
 - Nicht getestet (braucht Einrichtung durch den Gründer): echter E-Mail-Versand, Apple/Google, Löschen eines reinen Apple/Google-Kontos
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-12-08
+**App URL:** http://localhost:3000 (Testprojekt `qtmkqdovskvviccecucg`)
+**Tester:** QA Engineer (AI)
+**Rahmen:** Ohne Dashboard-Einrichtung (kein Brevo, kein Apple/Google, eingebauter Supabase-Mailversand mit 2 Mails/Stunde). E-Mail-Links wurden über die Admin-Schnittstelle erzeugt und im Browser geöffnet – das prüft unsere Seiten, nicht den Versand. Kriterien, die die Einrichtung brauchen, sind als **⏸ blockiert** markiert (kein Fehler), nicht zutreffende als **– später**.
+
+### Acceptance Criteria Status
+
+#### Registrierung mit E-Mail
+- [ ] ⏸ Konto anlegen + Bestätigungs-Mail: Formular und Konto-Anlage funktionieren (vorhandene Adresse → „Fast geschafft“), Versand an neue Adressen scheitert am eingebauten Mail-Limit bzw. an der Testdomain → nach Brevo-Einrichtung erneut testen
+- [x] Pflichtfelder: leer, Vorname > 50 (Feld begrenzt), Passwort < 8 → deutsche Meldung am Feld; Vorname bleibt erhalten
+- [x] Unbestätigtes Konto: keine Anmeldung, Hinweis + „Erneut senden“ (mit 60-s-Sperre)
+- [x] Bestätigungs-Link (in anderem Browser geöffnet): Adresse bestätigt, angemeldet, `/?willkommen=1`; zweiter Klick → Fehlerseite „Dieser Link funktioniert nicht mehr“
+- [x] Vorhandene Adresse: gleiche Seite „Fast geschafft“ wie bei neuer Adresse (Einschränkung siehe BUG-2)
+
+#### Anmeldung mit Apple oder Google
+- [ ] ⏸ Anmelden mit Apple/Google (Anbieter noch nicht eingerichtet)
+- [ ] ⏸ Vorname-Abfrage, wenn Apple/Google keinen liefert (Code vorhanden, Datenbank-Ableitung getestet; Ablauf braucht echten Anbieter)
+- [ ] ⏸ Gleiche E-Mail → bestehendes Konto (Supabase-Standard, braucht echten Anbieter)
+- [x] Abbruch bei Apple/Google → Anmeldeseite ohne Fehlermeldung
+
+#### Anmelden, Abmelden, Passwort
+- [x] Richtige Daten → angemeldet, bleibt nach Neuladen angemeldet
+- [x] Falsche Daten → „E-Mail oder Passwort ist falsch.“, identisch für unbekannte Adressen
+- [x] Viele Fehlversuche → ab dem 31. Versuch gebremst (HTTP 429, deutsche Meldung)
+- [x] Abmelden über das Menü (nur dieses Gerät)
+- [x] Passwort vergessen: Seite zeigt für bekannte und unbekannte Adressen „Schau in dein Postfach“ (Einschränkung siehe BUG-2); Link → „Neues Passwort“, neues Passwort gilt, altes nicht mehr
+- [x] Passwort ändern: falsches altes Passwort abgelehnt, neues gilt sofort
+- [ ] ⏸ E-Mail ändern: Adresse bleibt bis zur Bestätigung unverändert ✅; Bestätigungs-Link konnte ohne echten Versand nicht geprüft werden (der über die Admin-Schnittstelle erzeugte Link für die **neue** Adresse wird von Supabase als abgelaufen abgelehnt – vermutlich eine Eigenheit des Werkzeugs; mit echten Mails erneut testen, siehe Hinweis 1)
+
+#### Rollen
+- [x] Neues Konto hat keine Zusatzrolle (= Kunde), Profil mit Vorname wird automatisch angelegt
+- [x] Händler-Rolle per Befehl vergeben/entziehen – dasselbe Konto
+- [x] Selbst gesetzte Rolle (über `user_metadata` per Schnittstelle) wirkt nicht
+- [x] Admin-Befehl: grant/revoke/reset-2fa/show, zeigt Projekt + Umgebung, Abbruch ohne „ja“, unbekannte Adresse gemeldet. Live-Projekt nicht getestet (gibt es noch nicht)
+
+#### Zwei-Faktor-Anmeldung
+- [x] Admin ohne zweiten Faktor → Pflicht-Einrichtung, vorher keine anderen Seiten; Datenbank: keine Admin-Rechte
+- [x] Admin mit zweitem Faktor: Code-Seite nach Passwort; Admin-Rechte in der Datenbank erst mit Code (`aal2`)
+- [x] Kunde schaltet Zwei-Faktor ein → nächste Anmeldung fragt Code, Kontoseiten bis dahin gesperrt; Ausschalten nur mit gültigem Code (falscher Code abgelehnt)
+
+#### Konto löschen
+- [x] Mit Passwort bestätigt → Konto + Profil sofort gelöscht, abgemeldet; falsches Passwort abgelehnt
+- [x] Gewerbenachweis wird mit Grund `account_closed` zur sofortigen Löschung eingeplant
+- [ ] – später: Bestelldaten bleiben erhalten (PROJ-15)
+- [ ] – später: Sperre bei offenen Bestellungen (Platzhalter vorhanden, PROJ-16)
+- [x] Admin kann sich nicht löschen – auch serverseitig geprüft (Rolle während geöffneter Seite vergeben → Server lehnt ab)
+- Nicht getestet: Löschen eines reinen Apple/Google-Kontos (Anmeldung in den letzten 10 Minuten) ⏸
+
+#### Web-Seiten
+- [x] Kopfzeile: „Anmelden“ bzw. Konto-Knopf mit Anfangsbuchstabe + Menü mit „Abmelden“
+- [x] Geschützte Seite → Anmeldung mit `?weiter=` → danach zurück
+- [x] 375 / 768 / 1440 px ohne seitliches Scrollen; Hauptknopf Tealy, Lokaly Sans (Chrome). Firefox/Safari siehe unten
+
+### Edge Cases Status
+- [x] Link abgelaufen/benutzt → verständliche Seite mit Weg zur Anmeldung und „Neuen Link anfordern“
+- [x] Link auf anderem Gerät geöffnet → bestätigt (Token-Link)
+- [ ] ⏸ Apple „E-Mail verbergen“ (braucht Apple)
+- [x] Admin verliert Handy → `reset-2fa` entfernt den Faktor
+- [x] Admin-Rolle entzogen → wirkt mit nächster Erneuerung (≤ 1 h); sofortiges Beenden der Sitzungen bietet Supabase nicht an (dokumentiert)
+- [x] Viele Versuche → gebremst
+- [x] Zwei Geräte: Passwort ändern meldet andere ab (Frontend-QA); zusätzlich beobachtet: nach Einrichten des zweiten Faktors werden andere Sitzungen beendet
+- [x] Gelöscht und neu registriert → neues, leeres Konto
+- [x] Zusätzlich: überlanger Vorname per Schnittstelle wird bei der Anlage auf 50 Zeichen gekürzt; Änderung > 50 oder leer abgelehnt
+
+### Security Audit Results
+- [x] Ohne Anmeldung: keine Profile lesbar, Kontoseiten umgeleitet
+- [x] Profile: nur eigenes lesbar/änderbar, kein Anlegen/Löschen, keine anderen Spalten änderbar
+- [x] Rollen nur serverseitig; `user_metadata`-Rolle, Rolle als Text, alte `role`-Angabe → keine Admin-Rechte
+- [x] Admin-Rechte in der Datenbank nur mit zweitem Faktor
+- [x] XSS: Vorname `<img onerror=…>` wird nicht ausgeführt (Kopfzeile, Menü)
+- [x] Rücksprung-Ziele nur innerhalb der Seite (Unit-Tests)
+- [x] Kein geheimer Schlüssel im Browser-Code (PROJ-1-Test)
+- [x] Löschen/Passwort ändern prüfen Passwort und Rolle auf dem Server
+- [ ] BUG-1: Vorname in der Bestätigungs-Mail
+- [ ] BUG-2: Unterschiedliche Antworten, wenn das Mail-Limit greift
+
+### Bugs Found
+
+#### BUG-1: Frei wählbarer Text landet in LOKALY-Mails
+- **Severity:** Medium (Sicherheit)
+- **Steps to Reproduce:**
+  1. Über die Supabase-Schnittstelle (ohne unser Formular) registrieren mit der Adresse einer fremden Person und `first_name` = beliebiger Text, z. B. „Gewinnspiel – melde dich unter …“ (die 50-Zeichen-Grenze gilt nur im Formular)
+  2. Expected: Die Bestätigungs-Mail enthält nur Texte von LOKALY
+  3. Actual: `supabase/templates/confirmation.html` setzt `{{ .Data.first_name }}` in die Anrede – Fremde können über LOKALY Mails mit eigenem Text an beliebige Adressen auslösen (Phishing-Risiko, Ruf der Absender-Domain)
+- **Fix-Vorschlag:** Anrede in der Bestätigungs-Mail ohne Vornamen („Hallo,“)
+- **Priority:** Fix vor dem Eintragen der Vorlagen ins Dashboard
+
+#### BUG-2: Mail-Limit verrät, ob eine Adresse registriert ist
+- **Severity:** Low (Sicherheit)
+- **Steps to Reproduce:**
+  1. „Passwort vergessen“ für eine registrierte Adresse zweimal innerhalb von 60 s → „Wir haben gerade schon eine E-Mail verschickt …“
+  2. Dasselbe für eine unbekannte Adresse → „Schau in dein Postfach“
+  3. Ähnlich bei „Konto anlegen“, wenn das Mail-Limit erreicht ist: neue Adresse → Fehlermeldung, bekannte → „Fast geschafft“
+  4. Expected: Immer dieselbe Antwort
+- **Fix-Vorschlag:** Bei `over_email_send_rate_limit` auf „Passwort vergessen“ und bei der Registrierung dieselbe Erfolgsseite zeigen (ggf. mit dem Zusatz „Keine Mail? Bitte in ein paar Minuten erneut versuchen“)
+- **Priority:** Fix in next sprint (mit Brevo deutlich seltener)
+
+#### BUG-3: Google/Apple-Knöpfe zeigen eine technische Fehlerseite, solange die Anbieter nicht eingerichtet sind
+- **Severity:** Low
+- **Steps to Reproduce:** `/anmelden` → Google-Symbol → Supabase-Seite mit `{"code":400,…"provider is not enabled"}`
+- **Hinweis:** Erledigt sich mit der Einrichtung; bis dahin könnten die Knöpfe ausgeblendet werden
+- **Priority:** Nice to have
+
+### Hinweise (keine Bugs)
+1. **E-Mail ändern mit echten Mails nachtesten:** Bei aktivierter „Secure email change“ müssen beide Links (alte und neue Adresse) bestätigt werden. Der Link-Typ `email_change` wird von `/auth/bestaetigen` unterstützt; der Durchlauf mit echten Mails steht aus.
+2. **Server-seitige Passwortprüfung** (Passwort ändern, Konto löschen) läuft über die IP des Servers. Supabase bremst nach ca. 30 Anmeldungen je 5 Minuten und IP – auf Vercel teilen sich das alle Nutzer. Für den Start unkritisch, bei mehr Nutzern beobachten.
+3. **Cross-Browser:** Firefox/Safari (WebKit) ließen sich auf diesem Rechner nicht installieren (Download hängt, Firefox unvollständig: `~/Library/Caches/ms-playwright/firefox-1509`). Getestet in Chrome; Safari bitte einmal von Hand am iPhone prüfen (Link im WLAN).
+
+### Automatisierte Tests
+- Unit (Vitest): 53/53
+- E2E (Playwright, Chrome): 35/35 – davon 21 neu in `tests/PROJ-2-anmeldung-und-rollen.spec.ts` (Seiten ohne Konto in allen Browser-Projekten; Konto-Abläufe nur in Chrome wegen des Anmelde-Limits, legen Wegwerf-Konten an und löschen sie)
+- Regression PROJ-1: 14/14
+
+### Summary
+- **Acceptance Criteria:** 31 gesamt: 24 bestanden, 0 fehlgeschlagen, 5 blockiert durch fehlende Einrichtung (Mailversand, Apple/Google, E-Mail-Änderungs-Link), 2 erst mit PROJ-15/16 prüfbar
+- **Bugs Found:** 3 total (0 critical, 0 high, 1 medium, 2 low)
+- **Security:** Rollen, Profile und Admin-Rechte dicht; 1 mittleres und 1 kleines Mail-Thema
+- **Production Ready:** YES für den getesteten Umfang (keine Critical/High) – vor Live-Start: BUG-1 beheben und die blockierten Punkte nach der Einrichtung nachtesten
+- **Recommendation:** BUG-1 beheben (klein), dann weiter; blockierte Punkte als eigene kurze QA-Runde nach der Dashboard-Einrichtung
+
 
 ## Deployment
 _To be added by /deploy_
