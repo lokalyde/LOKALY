@@ -246,8 +246,28 @@ Die alten Schlüssel („anon“/„service_role“) werden ersetzt, da Supabase
 - [x] Testdaten aus dem Aufräum-Test entfernt (2026-12-08)
 - [ ] `.env.local.example` um die neuen Einträge ergänzen (für Claude gesperrt, siehe `supabase/README.md`)
 - [ ] Alte Schlüssel (anon/service_role) im Dashboard deaktivieren, sobald alles getestet ist
-- [ ] Sichtbarer Test-Hinweis und Konfigurationsfehler-Seite → `/frontend`
+- [x] Sichtbarer Test-Hinweis und Konfigurationsfehler-Seite → umgesetzt in `/frontend` (siehe unten)
 - [ ] `npm run lint` funktioniert nicht (Next.js 16 hat `next lint` entfernt) – Vorlagen-Thema, nicht PROJ-1
+
+## Implementation Notes (Frontend, 2026-12-08)
+
+### Gebaut
+- `src/components/environment-banner.tsx` – schmales Band „Testumgebung · keine echten Bestellungen, Zahlungen oder Kundendaten“ (Ink-Hintergrund, weiße Schrift, `role="note"`), nur bei `NEXT_PUBLIC_APP_ENV=test`
+- `src/components/config-error.tsx` – erscheint statt der App, wenn Einstellungen fehlen/ungültig sind (shadcn `Card` + `Alert`). Entwicklung: nennt jede betroffene Einstellung (nur Namen, nie Werte) und die Schritte zur Behebung. Live: nur „Wir sind gleich wieder für dich da“; Details landen im Server-Protokoll.
+- `src/app/layout.tsx` – prüft die Einstellungen, zeigt Band oder Fehlerseite; `lang="de"`, Titel „LOKALY“
+- **Marken-Grundlage** (Voraussetzung für alle weiteren Oberflächen): Schrift Lokaly Sans per `next/font/local` (400/500/600/700), Farb-Tokens `tealy`, `ink`, `pebble`, `mist`, `linen`, `ash`, `paper`, `snow` in Tailwind; shadcn-Grundfarben auf das Design-System umgestellt (Hintergrund Paper, Text Ink, Rahmen Linen, Fokus Tealy, Radius 12 px); Grundschrift 14 px
+- Logo als `public/brand/lokaly-teal.svg`
+
+### Abweichungen
+- Seitentitel der Fehlerseite als echtes `h1` innerhalb von `CardTitle` (shadcn `CardTitle` ist kein Überschriften-Element → sonst keine Überschrift für Screenreader)
+- Die Startseite (`src/app/page.tsx`) ist weiterhin die Vorlagen-Seite; sie wird mit PROJ-13 ersetzt
+- Dark Mode wurde nicht angepasst (Design-System ist nur hell)
+
+### Getestet
+- 6 neue Komponententests (Band nur in Test, Fehlerseite mit/ohne Details, Einzahl/Mehrzahl, Logo) – gesamt 20/20 bestanden
+- Echte App (localhost:3000): Band sichtbar, `lang="de"`, Titel „LOKALY“, alle vier Lokaly-Sans-Schnitte geladen
+- Produktions-Build ohne öffentlichen Schlüssel: Fehlerseite „Wir sind gleich wieder für dich da“, kein Einstellungsname im HTML, kein Test-Band, Problem im Build-Protokoll benannt
+- `npm run build` erfolgreich
 
 ## QA Test Results
 _To be added by /qa_

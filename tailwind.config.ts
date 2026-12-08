@@ -9,7 +9,22 @@ const config: Config = {
   ],
   theme: {
   	extend: {
+  		fontFamily: {
+  			sans: ['var(--font-lokaly-sans)', 'Figtree', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif']
+  		},
   		colors: {
+  			// LOKALY brand tokens — see docs/design-system.md
+  			tealy: {
+  				DEFAULT: '#00626d',
+  				light: '#2a9eab'
+  			},
+  			ink: '#222222',
+  			pebble: '#6a6a6a',
+  			mist: '#c1c1c1',
+  			linen: '#ebebeb',
+  			ash: '#dddddd',
+  			paper: '#f7f7f7',
+  			snow: '#ffffff',
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {
