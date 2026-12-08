@@ -19,7 +19,7 @@ export async function SiteHeader() {
   const firstName = claims ? firstNameFromMetadata(claims.user_metadata as Record<string, unknown>) : null
 
   return (
-    <header className="border-b border-linen bg-snow">
+    <header className="sticky top-0 z-40 border-b border-linen bg-snow">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 md:h-20 md:px-10">
         <Link href="/" className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Image src="/brand/lokaly-teal.svg" alt="LOKALY – zur Startseite" width={120} height={27} priority />
