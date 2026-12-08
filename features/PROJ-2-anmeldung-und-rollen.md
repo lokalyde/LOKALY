@@ -375,12 +375,12 @@ Keine neuen. Genutzt werden `@supabase/ssr`, `@supabase/supabase-js`, `react-hoo
 - [x] Rücksprung-Ziele nur innerhalb der Seite (Unit-Tests)
 - [x] Kein geheimer Schlüssel im Browser-Code (PROJ-1-Test)
 - [x] Löschen/Passwort ändern prüfen Passwort und Rolle auf dem Server
-- [ ] BUG-1: Vorname in der Bestätigungs-Mail
-- [ ] BUG-2: Unterschiedliche Antworten, wenn das Mail-Limit greift
+- [x] BUG-1: Vorname in der Bestätigungs-Mail – behoben
+- [x] BUG-2: Unterschiedliche Antworten, wenn das Mail-Limit greift – behoben
 
 ### Bugs Found
 
-#### BUG-1: Frei wählbarer Text landet in LOKALY-Mails
+#### BUG-1: Frei wählbarer Text landet in LOKALY-Mails — ✅ BEHOBEN (2026-12-08)
 - **Severity:** Medium (Sicherheit)
 - **Steps to Reproduce:**
   1. Über die Supabase-Schnittstelle (ohne unser Formular) registrieren mit der Adresse einer fremden Person und `first_name` = beliebiger Text, z. B. „Gewinnspiel – melde dich unter …“ (die 50-Zeichen-Grenze gilt nur im Formular)
@@ -389,7 +389,7 @@ Keine neuen. Genutzt werden `@supabase/ssr`, `@supabase/supabase-js`, `react-hoo
 - **Fix-Vorschlag:** Anrede in der Bestätigungs-Mail ohne Vornamen („Hallo,“)
 - **Priority:** Fix vor dem Eintragen der Vorlagen ins Dashboard
 
-#### BUG-2: Mail-Limit verrät, ob eine Adresse registriert ist
+#### BUG-2: Mail-Limit verrät, ob eine Adresse registriert ist — ✅ BEHOBEN (2026-12-08)
 - **Severity:** Low (Sicherheit)
 - **Steps to Reproduce:**
   1. „Passwort vergessen“ für eine registrierte Adresse zweimal innerhalb von 60 s → „Wir haben gerade schon eine E-Mail verschickt …“
@@ -405,6 +405,12 @@ Keine neuen. Genutzt werden `@supabase/ssr`, `@supabase/supabase-js`, `react-hoo
 - **Hinweis:** Erledigt sich mit der Einrichtung; bis dahin könnten die Knöpfe ausgeblendet werden
 - **Priority:** Nice to have
 
+### Fehlerbehebung nach QA (2026-12-08)
+- **BUG-1:** `supabase/templates/confirmation.html` grüßt nur noch mit „Hallo,“ – kein vom Nutzer eingegebener Text mehr in Mails.
+- **BUG-2:** „Passwort vergessen“ zeigt bei `over_email_send_rate_limit` dieselbe Erfolgsmeldung (plus „Keine E-Mail bekommen? Versuche es in ein paar Minuten noch einmal.“); nur das geräte-/IP-bezogene Anfragen-Limit wird als Fehler gezeigt. „Konto anlegen“ führt bei diesem Limit ebenfalls zu „Fast geschafft“ (dort gibt es „Erneut senden“).
+- Geprüft bei ausgeschöpftem Mail-Limit: bekannte (2×) und unbekannte Adresse → gleiche Antwort; Registrierung bekannte/neue Adresse → gleiche Seite. Unit 53/53, E2E (Chrome) 35/35.
+- **BUG-3** bleibt offen (erledigt sich mit der Apple/Google-Einrichtung).
+
 ### Hinweise (keine Bugs)
 1. **E-Mail ändern mit echten Mails nachtesten:** Bei aktivierter „Secure email change“ müssen beide Links (alte und neue Adresse) bestätigt werden. Der Link-Typ `email_change` wird von `/auth/bestaetigen` unterstützt; der Durchlauf mit echten Mails steht aus.
 2. **Server-seitige Passwortprüfung** (Passwort ändern, Konto löschen) läuft über die IP des Servers. Supabase bremst nach ca. 30 Anmeldungen je 5 Minuten und IP – auf Vercel teilen sich das alle Nutzer. Für den Start unkritisch, bei mehr Nutzern beobachten.
@@ -417,9 +423,9 @@ Keine neuen. Genutzt werden `@supabase/ssr`, `@supabase/supabase-js`, `react-hoo
 
 ### Summary
 - **Acceptance Criteria:** 31 gesamt: 24 bestanden, 0 fehlgeschlagen, 5 blockiert durch fehlende Einrichtung (Mailversand, Apple/Google, E-Mail-Änderungs-Link), 2 erst mit PROJ-15/16 prüfbar
-- **Bugs Found:** 3 total (0 critical, 0 high, 1 medium, 2 low)
+- **Bugs Found:** 3 total (0 critical, 0 high, 1 medium, 2 low) – BUG-1 und BUG-2 behoben, BUG-3 offen (Low)
 - **Security:** Rollen, Profile und Admin-Rechte dicht; 1 mittleres und 1 kleines Mail-Thema
-- **Production Ready:** YES für den getesteten Umfang (keine Critical/High) – vor Live-Start: BUG-1 beheben und die blockierten Punkte nach der Einrichtung nachtesten
+- **Production Ready:** YES für den getesteten Umfang (keine Critical/High) – vor Live-Start die blockierten Punkte nach der Einrichtung nachtesten
 - **Recommendation:** BUG-1 beheben (klein), dann weiter; blockierte Punkte als eigene kurze QA-Runde nach der Dashboard-Einrichtung
 
 

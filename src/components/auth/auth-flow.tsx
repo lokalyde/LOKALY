@@ -225,7 +225,10 @@ function SignUpStep({ email, next }: { email: string; next?: string | null }) {
       password: values.password,
       options: { emailRedirectTo: callback.toString(), data: { first_name: values.firstName } },
     })
-    if (error) {
+    // The e-mail sending limit only applies when a mail would really be sent (new
+    // address), so it is treated like success: otherwise the reply would reveal
+    // whether the address is already registered. "Fast geschafft" offers "Erneut senden".
+    if (error && error.code !== 'over_email_send_rate_limit') {
       setError(authErrorMessage(error))
       return
     }

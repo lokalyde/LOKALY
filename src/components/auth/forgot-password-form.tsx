@@ -26,8 +26,10 @@ export function ForgotPasswordForm() {
     const callback = new URL('/auth/callback', window.location.origin)
     callback.searchParams.set('weiter', '/passwort-neu')
     const { error } = await createClient().auth.resetPasswordForEmail(email, { redirectTo: callback.toString() })
-    // Only rate limits are shown; anything else looks like success on purpose.
-    if (error && (error.status === 429 || error.code?.startsWith('over_'))) {
+    // Only the per-device request limit is shown. Everything else – including the
+    // e-mail sending limit, which only hits existing accounts – looks like success,
+    // so the page never reveals whether an address is registered.
+    if (error?.code === 'over_request_rate_limit') {
       setError(authErrorMessage(error))
       return
     }
@@ -41,7 +43,7 @@ export function ForgotPasswordForm() {
         <AlertTitle>Schau in dein Postfach</AlertTitle>
         <AlertDescription>
           Falls es zu dieser Adresse ein Konto gibt, haben wir dir einen Link zum Zurücksetzen geschickt. Bitte prüfe auch den
-          Spam-Ordner.
+          Spam-Ordner. Keine E-Mail bekommen? Versuche es in ein paar Minuten noch einmal.
         </AlertDescription>
       </Alert>
     )
