@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { bigInput } from '@/components/auth/styles'
-import { authErrorMessage } from '@/lib/auth/errors'
-import { emailOnlySchema } from '@/lib/auth/schemas'
+import { authErrorMessage } from '@shared/auth/errors'
+import { emailOnlySchema } from '@shared/auth/schemas'
 import { createClient } from '@/lib/supabase/client'
 
 type Values = { email: string }

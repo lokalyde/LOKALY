@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { PasswordInput } from '@/components/auth/password-input'
 import { bigInput } from '@/components/auth/styles'
-import { authErrorMessage } from '@/lib/auth/errors'
-import { PASSWORD_MIN, setPasswordSchema } from '@/lib/auth/schemas'
+import { authErrorMessage } from '@shared/auth/errors'
+import { PASSWORD_MIN, setPasswordSchema } from '@shared/auth/schemas'
 import { createClient } from '@/lib/supabase/client'
 
 type Values = { password: string }

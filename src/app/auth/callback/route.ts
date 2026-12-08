@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getOwnFirstName } from '@/lib/auth/profile'
-import { firstNameFromMetadata } from '@/lib/auth/roles'
+import { firstNameFromMetadata } from '@shared/auth/roles'
 import { safeNext } from '@/lib/auth/redirect'
 import { createClient } from '@/lib/supabase/server'
 

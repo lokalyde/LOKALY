@@ -3,9 +3,13 @@
  * Never reveals whether an e-mail address has an account.
  */
 
-type AuthErrorLike = { code?: string | null; message?: string | null; status?: number | null } | null | undefined
+type AuthErrorLike =
+  | { code?: string | null; message?: string | null; status?: number | null; name?: string | null }
+  | null
+  | undefined
 
 export const GENERIC_ERROR = 'Das hat leider nicht geklappt. Bitte versuche es gleich noch einmal.'
+export const NETWORK_ERROR = 'Keine Internetverbindung. Bitte prüfe dein Netz und versuche es erneut.'
 
 const MESSAGES: Record<string, string> = {
   invalid_credentials: 'E-Mail oder Passwort ist falsch.',
@@ -26,6 +30,8 @@ const MESSAGES: Record<string, string> = {
 
 export function authErrorMessage(error: AuthErrorLike): string {
   if (!error) return GENERIC_ERROR
+  // supabase-js reports a failed request (no network) as a retryable fetch error
+  if (error.name === 'AuthRetryableFetchError' || error.status === 0) return NETWORK_ERROR
   if (error.code && MESSAGES[error.code]) return MESSAGES[error.code]
   if (error.status === 429) return MESSAGES.over_request_rate_limit
   return GENERIC_ERROR

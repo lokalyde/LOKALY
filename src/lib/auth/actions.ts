@@ -3,14 +3,14 @@
 import { createClient as createStatelessClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { authErrorMessage, GENERIC_ERROR } from '@/lib/auth/errors'
-import { rolesFromClaims } from '@/lib/auth/roles'
+import { authErrorMessage, GENERIC_ERROR } from '@shared/auth/errors'
+import { rolesFromClaims } from '@shared/auth/roles'
 import {
   changePasswordSchema,
   deleteAccountSchema,
   firstNameOnlySchema,
   type ChangePasswordInput,
-} from '@/lib/auth/schemas'
+} from '@shared/auth/schemas'
 import { getPublicEnv } from '@/lib/env'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'

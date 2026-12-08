@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { PasswordInput } from '@/components/auth/password-input'
 import { changePassword } from '@/lib/auth/actions'
-import { GENERIC_ERROR } from '@/lib/auth/errors'
-import { changePasswordSchema, PASSWORD_MIN, type ChangePasswordInput } from '@/lib/auth/schemas'
+import { GENERIC_ERROR } from '@shared/auth/errors'
+import { changePasswordSchema, PASSWORD_MIN, type ChangePasswordInput } from '@shared/auth/schemas'
 
 /** PROJ-2: Old password required; other devices are signed out afterwards (server action). */
 export function ChangePasswordForm() {

@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { PasswordInput } from '@/components/auth/password-input'
 import { deleteAccount } from '@/lib/auth/actions'
-import { GENERIC_ERROR } from '@/lib/auth/errors'
+import { GENERIC_ERROR } from '@shared/auth/errors'
 
 interface DeleteAccountDialogProps {
   /** Accounts with a password confirm with it; Apple/Google-only accounts confirm by a recent sign-in. */

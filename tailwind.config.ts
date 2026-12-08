@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import { colors as brand } from "./shared/design/tokens";
 
 const config: Config = {
     darkMode: ["class"],
@@ -13,18 +14,15 @@ const config: Config = {
   			sans: ['var(--font-lokaly-sans)', 'Figtree', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif']
   		},
   		colors: {
-  			// LOKALY brand tokens — see docs/design-system.md
-  			tealy: {
-  				DEFAULT: '#00626d',
-  				light: '#2a9eab'
-  			},
-  			ink: '#222222',
-  			pebble: '#6a6a6a',
-  			mist: '#c1c1c1',
-  			linen: '#ebebeb',
-  			ash: '#dddddd',
-  			paper: '#f7f7f7',
-  			snow: '#ffffff',
+  			// LOKALY brand tokens — shared/design/tokens.js (see docs/design-system.md)
+  			tealy: brand.tealy,
+  			ink: brand.ink,
+  			pebble: brand.pebble,
+  			mist: brand.mist,
+  			linen: brand.linen,
+  			ash: brand.ash,
+  			paper: brand.paper,
+  			snow: brand.snow,
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {

@@ -20,8 +20,8 @@ import {
 import { Form } from '@/components/ui/form'
 import { MfaActiveNotice, MfaSetup } from '@/components/auth/mfa-setup'
 import { TotpCodeField } from '@/components/auth/totp-code-field'
-import { authErrorMessage } from '@/lib/auth/errors'
-import { totpCodeSchema } from '@/lib/auth/schemas'
+import { authErrorMessage } from '@shared/auth/errors'
+import { totpCodeSchema } from '@shared/auth/schemas'
 import { createClient } from '@/lib/supabase/client'
 
 interface MfaSettingsProps {

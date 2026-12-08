@@ -1,6 +1,6 @@
 # PROJ-3: Expo-App-Grundgerüst
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-08
 **Last Updated:** 2026-12-08
 
@@ -249,6 +249,34 @@ Bausteine (Knopf, Eingabefeld, Passwortfeld, Code-Feld, Karte, Hinweis, Dialog) 
 2. **Expo Go** aus App Store / Google Play auf beide Handys laden – zum Ausprobieren ab dem ersten Tag
 3. Später (blockiert, wie PROJ-2): Apple-Entwicklerkonto → eigene Test-App aufs iPhone; Google-Cloud-Einträge für die App
 
+
+## Implementation Notes (Frontend)
+**Stand 2026-12-08 – App-Oberfläche gebaut, Server-Teile folgen in /backend.**
+
+**Gemeinsamer Teil `shared/`** (Web und App)
+- `shared/auth/` – Prüfregeln, deutsche Fehlertexte, Rollen (aus `src/lib/auth` verschoben, Website importiert jetzt `@shared/auth/...`). Neu: Meldung „Keine Internetverbindung“.
+- `shared/design/tokens.js` – Farben und Radien; die Website liest ihre Markenfarben ebenfalls von hier.
+
+**App (`mobile/`, Expo SDK 58, Expo Router)**
+- App-Rahmen (`src/app/_layout.tsx`): Lokaly Sans, Startbildschirm bis Anmeldung **und** Zwei-Faktor-Stand bekannt sind, Hinweis „Testumgebung“, „Keine Internetverbindung“ + „Erneut versuchen“, Update-Sperre, immer hell.
+- Einkaufen-Tabs: Entdecken, Suche, Merkliste (Besucher: Einladung zur Anmeldung mit Rückkehr), Konto. Mein-Laden-Tabs: Bestellungen, Produkte, Laden, Konto – geschützt durch Händler-Rolle **und** vollständige Anmeldung (inkl. Code).
+- Modus-Wechsel im Konto-Tab, gemerkt pro Konto; ohne Händler-Rolle immer Einkaufen.
+- Anmelde-Karte (`/anmelden/…`): gleicher Ablauf wie im Web (E-Mail → Passwort / Konto anlegen), Apple (nur iPhone) und Google nativ, Passwort vergessen, Fast geschafft (erneut senden mit 60 s Pause), Zwei-Faktor-Code, Zwei-Faktor-Pflicht für Admins, Vorname, neues Passwort, Link ungültig.
+- Zwei-Faktor-Einrichtung in der App: zusätzlich „In Authenticator-App öffnen“ und „Schlüssel kopieren“ (QR-Code kann man auf demselben Handy nicht scannen).
+- Kontoeinstellungen: Vorname, E-Mail ändern, Passwort ändern (altes Passwort wird geprüft, andere Geräte abgemeldet), verbundene Anmeldungen, Zwei-Faktor an/aus, Konto löschen.
+- E-Mail-Links: `/auth/bestaetigen` in der App löst Bestätigung, Passwort-Reset und E-Mail-Änderung ein.
+- Eigene Kopfzeile statt System-Kopfzeile, damit sie unter dem Test-Hinweis richtig sitzt.
+
+**Abweichungen / Hinweise**
+- „Konto löschen“ ruft die Server-Funktion `delete-account` auf, die erst in /backend entsteht. Erwartete Antwort: `{ ok: true }` oder `{ ok: false, error: "<deutsche Meldung>" }`. Bis dahin zeigt die App „Das hat leider nicht geklappt“.
+- Update-Sperre liest die Tabelle `app_versions` (Spalten `platform`, `min_version`, `store_url`) – kommt in /backend; fehlt sie, wird nichts gesperrt.
+- Google-Anmeldung geht nicht in Expo Go (freundlicher Hinweis), erst in der eigenen Test-App.
+- Neue optionale Umgebungsvariablen: `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`, `EXPO_PUBLIC_WEBSITE_URL` (Standard `https://lokaly.de`). Die App nutzt sonst die vorhandenen `NEXT_PUBLIC_SUPABASE_*`-Werte.
+
+**Geprüft (ohne Simulator)**
+- App: Typprüfung, Lint, Jest (5 Tests), vollständiger Bau für iPhone und Android (`expo export`), Bildschirmfotos der Web-Vorschau in Handygröße (keine Fehler in der Konsole).
+- Website nach dem Umbau: Vitest 54/54, Produktions-Build, Playwright 35/35 (Chrome).
+- Noch offen auf echten Geräten: Darstellung der Tab-Beschriftung (in der Web-Vorschau unten knapp), Notch/Navigationsleiste, Apple/Google, App-Links.
 
 ## QA Test Results
 _To be added by /qa_

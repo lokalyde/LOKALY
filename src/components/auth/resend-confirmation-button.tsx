@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { authErrorMessage } from '@/lib/auth/errors'
+import { authErrorMessage } from '@shared/auth/errors'
 import { safeNext } from '@/lib/auth/redirect'
 import { createClient } from '@/lib/supabase/client'
 

@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { authErrorMessage } from '@/lib/auth/errors'
+import { authErrorMessage } from '@shared/auth/errors'
 import { safeNext } from '@/lib/auth/redirect'
 import { createClient } from '@/lib/supabase/client'
 

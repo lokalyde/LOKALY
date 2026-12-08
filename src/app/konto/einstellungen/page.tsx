@@ -8,7 +8,7 @@ import { SettingsSection } from '@/components/account/settings-section'
 import { FirstNameForm } from '@/components/auth/first-name-form'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { getOwnFirstName } from '@/lib/auth/profile'
-import { isAdmin } from '@/lib/auth/roles'
+import { isAdmin } from '@shared/auth/roles'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata: Metadata = { title: 'Kontoeinstellungen · LOKALY' }

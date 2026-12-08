@@ -9,9 +9,9 @@ import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { saveFirstName } from '@/lib/auth/actions'
-import { GENERIC_ERROR } from '@/lib/auth/errors'
+import { GENERIC_ERROR } from '@shared/auth/errors'
 import { safeNext } from '@/lib/auth/redirect'
-import { firstNameOnlySchema } from '@/lib/auth/schemas'
+import { firstNameOnlySchema } from '@shared/auth/schemas'
 
 type Values = { firstName: string }
 

@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { isAdmin } from '@/lib/auth/roles'
+import { isAdmin } from '@shared/auth/roles'
 import { checkPublicEnv } from '@/lib/env'
 
 /**
