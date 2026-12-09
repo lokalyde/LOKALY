@@ -12,6 +12,7 @@ import { authErrorMessage } from '@shared/auth/errors'
 import { emailOnlySchema } from '@shared/auth/schemas'
 import { websiteCallback } from '@/lib/sign-in-steps'
 import { supabase } from '@/lib/supabase'
+import { offlineMessage } from '@/lib/network'
 
 type Values = { email: string }
 
@@ -24,6 +25,8 @@ export default function ForgotPasswordScreen() {
 
   const submit = form.handleSubmit(async ({ email }) => {
     setError(null)
+    const offline = offlineMessage()
+    if (offline) return setError(offline)
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: websiteCallback('/passwort-neu') })
     // Only the per-device request limit is shown; everything else looks like success.
     if (error?.code === 'over_request_rate_limit' || error?.name === 'AuthRetryableFetchError') {

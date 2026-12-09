@@ -12,6 +12,7 @@ import { totpCodeSchema } from '@shared/auth/schemas'
 import { useAuth } from '@/lib/auth'
 import { continueAfterSignIn } from '@/lib/sign-in-steps'
 import { supabase } from '@/lib/supabase'
+import { offlineMessage } from '@/lib/network'
 
 type Values = { code: string }
 
@@ -24,6 +25,8 @@ export default function CodeScreen() {
 
   const submit = form.handleSubmit(async ({ code }) => {
     setError(null)
+    const offline = offlineMessage()
+    if (offline) return setError(offline)
     const { data: factors, error: listError } = await supabase.auth.mfa.listFactors()
     const factor = factors?.totp?.[0]
     if (listError || !factor) {

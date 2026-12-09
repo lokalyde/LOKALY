@@ -12,6 +12,7 @@ import { Text } from '@/components/ui/text'
 import { authErrorMessage } from '@shared/auth/errors'
 import { totpCodeSchema } from '@shared/auth/schemas'
 import { supabase } from '@/lib/supabase'
+import { offlineMessage } from '@/lib/network'
 
 type Values = { code: string }
 type Enrollment = { factorId: string; qrSvg: string | null; secret: string; uri: string }
@@ -40,6 +41,8 @@ export function MfaSetup({ onDone, startLabel = 'Zwei-Faktor-Anmeldung einrichte
   const form = useForm<Values>({ resolver: zodResolver(totpCodeSchema), defaultValues: { code: '' } })
 
   async function start() {
+    const offline = offlineMessage()
+    if (offline) return setError(offline)
     setStarting(true)
     setError(null)
     // Remove half-finished earlier attempts first (they would block a new one).
@@ -59,6 +62,8 @@ export function MfaSetup({ onDone, startLabel = 'Zwei-Faktor-Anmeldung einrichte
   async function verify({ code }: Values) {
     if (!enrollment) return
     setError(null)
+    const offline = offlineMessage()
+    if (offline) return setError(offline)
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: enrollment.factorId, code })
     if (error) {
       setError(authErrorMessage(error))

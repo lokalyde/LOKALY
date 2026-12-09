@@ -2,7 +2,7 @@
 
 ## Status: Approved
 **Created:** 2026-12-08
-**Last Updated:** 2026-12-08
+**Last Updated:** 2026-12-09
 
 ## Dependencies
 - Requires: PROJ-1 (Supabase-Einrichtung) – gemeinsames Backend, Test/Live-Trennung
@@ -338,7 +338,7 @@ Bausteine (Knopf, Eingabefeld, Passwortfeld, Code-Feld, Karte, Hinweis, Dialog) 
 - [x] Abgelaufener/ungültiger Link: verständliche Meldung mit Weg zu einem neuen Link
 
 #### Verbindung und Updates
-- [x] Ohne Internet: Hinweis „Keine Internetverbindung“ mit „Erneut versuchen“, App bleibt bedienbar und angemeldet (aber beim Speichern siehe BUG-3)
+- [x] Ohne Internet: Hinweis „Keine Internetverbindung“ mit „Erneut versuchen“, App bleibt bedienbar und angemeldet; Speichern ohne Internet meldet sofort „Keine Internetverbindung“ (BUG-3 behoben)
 - [x] Verbindung zurück: Hinweis verschwindet, Seiten laden normal
 - [ ] ⏸ Update-Sperre – nur auf iPhone/Android aktiv (Tabelle, Admin-Befehl und Versionsvergleich sind getestet)
 - [ ] ⏸ Korrektur-Updates – brauchen Expo-Konto/EAS
@@ -351,10 +351,10 @@ Bausteine (Knopf, Eingabefeld, Passwortfeld, Code-Feld, Karte, Hinweis, Dialog) 
 - [x] Händler in „Mein Laden“ meldet sich ab → Besucher im Einkaufs-Modus; beim nächsten Anmelden wieder „Mein Laden“
 - [ ] Händler-Rolle kommt hinzu / wird entzogen, während die App offen ist → greift erst mit der Erneuerung der Anmeldung (bis 1 Stunde), wie in der Spec erlaubt; beim Entziehen siehe BUG-2
 - [x] E-Mail-Link öffnet die App, aber ein anderes Konto war angemeldet → Konto aus der Mail ist angemeldet, Konto-Tab zeigt dessen Adresse
-- [ ] Verbindung bricht beim Speichern ab → keine Rückmeldung, solange offline; danach allgemeine Fehlermeldung; nichts doppelt gespeichert → BUG-3
+- [x] Speichern ohne Internet → sofort „Keine Internetverbindung …“, Eingabe bleibt, nach Rückkehr der Verbindung klappt es; nichts doppelt gespeichert (BUG-3 behoben)
 - [x] Konto anderswo gelöscht → alte Anmeldung ist für den Server wirkungslos (401), die App zeigt nach dem Erneuern den Besucher-Zustand
 - [ ] ⏸ Apple „E-Mail verbergen“, große Schrift, alte Betriebssysteme – nur auf Geräten prüfbar
-- [ ] Direkter Aufruf der Anmelde-Karte (z. B. „Link ungültig“ → „Zur Anmeldung“) → BUG-1
+- [x] Direkter Aufruf der Anmelde-Karte (z. B. „Link ungültig“ → „Zur Anmeldung“, oder `/anmelden` beim Start) → Karte schließt sich, Konto wird gezeigt (BUG-1 behoben)
 - [ ] Direkter Aufruf von `/konto/einstellungen` beim App-Start → BUG-4
 
 ### Security Audit Results
@@ -375,7 +375,7 @@ Bausteine (Knopf, Eingabefeld, Passwortfeld, Code-Feld, Karte, Hinweis, Dialog) 
 
 ### Bugs Found
 
-#### BUG-1: Anmelde-Karte schließt sich nach der Anmeldung nicht, wenn sie direkt geöffnet wurde
+#### BUG-1: Anmelde-Karte schließt sich nach der Anmeldung nicht, wenn sie direkt geöffnet wurde — ✅ behoben 2026-12-09
 - **Severity:** Medium
 - **Steps to Reproduce:**
   1. App über einen ungültigen E-Mail-Link öffnen → „Dieser Link funktioniert nicht mehr“ → „Zur Anmeldung“ (oder `/anmelden` direkt aufrufen)
@@ -384,6 +384,7 @@ Bausteine (Knopf, Eingabefeld, Passwortfeld, Code-Feld, Karte, Hinweis, Dialog) 
   4. Tatsächlich: Man ist angemeldet, sieht aber weiter „Mit Passwort anmelden“; erst „Schließen“ führt weiter
 - **Ursache (Hinweis):** Ohne Rücksprung-Ziel und ohne darunterliegenden Bildschirm wird nach dem Anmelden nicht weiternavigiert
 - **Priority:** Fix before deployment
+- **Behebung:** Die Einkaufs-Tabs liegen jetzt immer unter direkt geöffneten Bildschirmen (Anker im Haupt-Layout); ohne Rücksprung-Ziel führt die Anmeldung danach ins Konto (`mobile/src/lib/navigation.ts`). Regressionstests „BUG-1: …“ (beide Wege) in `tests/app/`
 
 #### BUG-2: Entzogene Händler-Rolle wirkt beim Öffnen der App erst nach Erneuerung der Anmeldung
 - **Severity:** Low
@@ -396,7 +397,7 @@ Bausteine (Knopf, Eingabefeld, Passwortfeld, Code-Feld, Karte, Hinweis, Dialog) 
 - **Hinweis:** Daten sind geschützt (die Datenbank prüft die Rolle). Lösung z. B.: beim App-Start die Anmeldung einmal erneuern
 - **Priority:** Fix in next sprint
 
-#### BUG-3: Speichern ohne Internet gibt keine Rückmeldung
+#### BUG-3: Speichern ohne Internet gibt keine Rückmeldung — ✅ behoben 2026-12-09
 - **Severity:** Medium
 - **Steps to Reproduce:**
   1. Kontoeinstellungen öffnen, Internet trennen
@@ -405,6 +406,7 @@ Bausteine (Knopf, Eingabefeld, Passwortfeld, Code-Feld, Karte, Hinweis, Dialog) 
   4. Tatsächlich: nichts passiert, solange offline (Eingabe bleibt); nach der Rückkehr der Verbindung „Das hat leider nicht geklappt …“; nichts gespeichert, nichts doppelt
 - **Hinweis:** In der Web-Vorschau beobachtet; betrifft voraussichtlich alle Formulare, die die Datenbank direkt aufrufen. Auf dem Handy nachprüfen
 - **Priority:** Fix before deployment
+- **Behebung:** Jede Speicher- und Anmeldeaktion prüft vorher den Verbindungsstatus (derselbe wie beim Offline-Hinweis) und zeigt ohne Internet sofort „Keine Internetverbindung. Bitte prüfe dein Netz und versuche es erneut.“ (`mobile/src/lib/network.ts`, in allen 12 Formularen/Aktionen). Regressionstest „BUG-3: …“ in `tests/app/`. Auf dem Handy noch nachprüfen (Funkloch statt Flugmodus)
 
 #### BUG-4: Direkter Aufruf der Kontoeinstellungen beim App-Start landet auf „Entdecken“
 - **Severity:** Low
@@ -423,10 +425,10 @@ Bausteine (Knopf, Eingabefeld, Passwortfeld, Code-Feld, Karte, Hinweis, Dialog) 
 
 ### Summary
 - **Acceptance Criteria:** 30 geprüft – 23 bestanden, 1 teilweise (BUG-2), 6 blockiert (nur auf Geräten bzw. mit Expo-/Apple-Konto prüfbar; bei 2 bestandenen Link-Kriterien ist zusätzlich das Öffnen der App durch den Link blockiert)
-- **Bugs Found:** 5 total (0 critical, 0 high, 2 medium, 3 low)
+- **Bugs Found:** 5 total (0 critical, 0 high, 2 medium, 3 low) – BUG-1 und BUG-3 am 2026-12-09 behoben (App-Testreihe 25/25 grün); offen: BUG-2, BUG-4, BUG-5 (alle low)
 - **Security:** Pass (ein Hinweis zur Passwortprüfung in der Server-Funktion, kein Fehler)
 - **Production Ready:** YES – keine Critical/High-Bugs. Empfehlung: BUG-1 und BUG-3 vor dem Test mit Händlern beheben, danach Gerätetest mit Expo Go
-- **Recommendation:** BUG-1 und BUG-3 beheben, dann Gerätetest der blockierten Punkte
+- **Recommendation:** Gerätetest der blockierten Punkte mit Expo Go (dabei BUG-5 prüfen); BUG-2 und BUG-4 im nächsten Durchgang
 
 ## Deployment
 _To be added by /deploy_

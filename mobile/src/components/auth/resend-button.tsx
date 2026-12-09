@@ -5,6 +5,7 @@ import { Text } from '@/components/ui/text'
 import { authErrorMessage } from '@shared/auth/errors'
 import { websiteCallback } from '@/lib/sign-in-steps'
 import { supabase } from '@/lib/supabase'
+import { offlineMessage } from '@/lib/network'
 
 const COOLDOWN_SECONDS = 60
 
@@ -21,6 +22,8 @@ export function ResendButton({ email, returnTo }: { email: string; returnTo?: st
   }, [cooldown])
 
   async function resend() {
+    const offline = offlineMessage()
+    if (offline) return setMessage(offline)
     setSending(true)
     setMessage(null)
     const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: websiteCallback(returnTo) } })

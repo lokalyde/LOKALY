@@ -391,6 +391,52 @@ test('Ohne Internet: Hinweis mit „Erneut versuchen“, angemeldet bleiben; Hin
   await expect(page.getByRole('heading', { name: 'Kontoeinstellungen' })).toBeVisible()
 })
 
+test('BUG-3: Speichern ohne Internet meldet sofort „Keine Internetverbindung“, Eingabe bleibt, danach klappt es', async ({ page, context }) => {
+  const user = await makeUser('offline-speichern')
+  await signIn(page, user.email!)
+  await page.getByRole('button', { name: 'Kontoeinstellungen' }).click()
+  await expect(page.getByLabel('Vorname')).toHaveValue('Testa')
+  await context.setOffline(true)
+  await expect(page.getByText('Keine Internetverbindung', { exact: true })).toBeVisible()
+  await page.getByLabel('Vorname').fill('Ohnenetz')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByText('Keine Internetverbindung. Bitte prüfe dein Netz und versuche es erneut.')).toBeVisible({ timeout: 5_000 })
+  await expect(page.getByLabel('Vorname')).toHaveValue('Ohnenetz')
+  await context.setOffline(false)
+  await expect(page.getByText('Keine Internetverbindung', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByText('Gespeichert.')).toBeVisible()
+  const { data } = await admin.from('profiles').select('first_name').eq('id', user.id).single()
+  expect(data?.first_name).toBe('Ohnenetz')
+})
+
+// ---------------------------------------------------------------------------
+// Sign-in card opened directly
+// ---------------------------------------------------------------------------
+
+test('BUG-1: Anmeldung direkt geöffnet (Link ungültig → „Zur Anmeldung“) schließt sich nach dem Anmelden', async ({ page }) => {
+  const user = await makeUser('direkt')
+  await open(page, '/auth/bestaetigen?token_hash=ungueltig&type=email')
+  await page.getByText('Zur Anmeldung').click()
+  await page.getByLabel('E-Mail-Adresse').fill(user.email!)
+  await page.getByRole('button', { name: 'Weiter' }).click()
+  await page.getByLabel('Passwort', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Hallo Testa' })).toBeVisible()
+  await expect(page.getByLabel('Passwort', { exact: true })).toHaveCount(0)
+})
+
+test('BUG-1: /anmelden als Startadresse schließt sich nach dem Anmelden', async ({ page }) => {
+  const user = await makeUser('direkt-start')
+  await open(page, '/anmelden')
+  await page.getByLabel('E-Mail-Adresse').fill(user.email!)
+  await page.getByRole('button', { name: 'Weiter' }).click()
+  await page.getByLabel('Passwort', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Hallo Testa' })).toBeVisible()
+  await expect(page.getByLabel('Passwort', { exact: true })).toHaveCount(0)
+})
+
 // ---------------------------------------------------------------------------
 // Security
 // ---------------------------------------------------------------------------

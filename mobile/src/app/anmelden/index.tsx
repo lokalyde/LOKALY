@@ -21,6 +21,7 @@ import { appConfig } from '@/lib/config'
 import { safeReturn } from '@/lib/navigation'
 import { continueAfterSignIn, websiteCallback } from '@/lib/sign-in-steps'
 import { supabase } from '@/lib/supabase'
+import { offlineMessage } from '@/lib/network'
 
 type Step = 'email' | 'password' | 'signup'
 
@@ -134,6 +135,8 @@ function PasswordStep({ email, returnTo }: { email: string; returnTo?: string })
   const submit = form.handleSubmit(async ({ password }) => {
     setError(null)
     setUnconfirmed(false)
+    const offline = offlineMessage()
+    if (offline) return setError(offline)
     const { error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) {
       setUnconfirmed(error.code === 'email_not_confirmed')
@@ -174,6 +177,8 @@ function SignUpStep({ email, returnTo }: { email: string; returnTo?: string }) {
 
   const submit = form.handleSubmit(async (values) => {
     setError(null)
+    const offline = offlineMessage()
+    if (offline) return setError(offline)
     const { error } = await supabase.auth.signUp({
       email,
       password: values.password,

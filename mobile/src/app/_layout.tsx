@@ -20,6 +20,10 @@ import { queryClient } from '@/lib/query'
 
 void SplashScreen.preventAutoHideAsync()
 
+// BUG-1: Screens opened directly (e-mail links, /anmelden at start) always have the
+// shopping tabs underneath, so closing the sign-in card has somewhere to go.
+export const unstable_settings = { anchor: '(einkaufen)' }
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     'LokalySans-Regular': require('../../../assets/fonts/LokalySans/TTF/LokalySans-Regular.ttf'),

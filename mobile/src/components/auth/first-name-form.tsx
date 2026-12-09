@@ -11,6 +11,7 @@ import { GENERIC_ERROR } from '@shared/auth/errors'
 import { FIRST_NAME_MAX, firstNameOnlySchema } from '@shared/auth/schemas'
 import { useAuth } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
+import { offlineMessage } from '@/lib/network'
 
 type Values = { firstName: string }
 
@@ -35,6 +36,8 @@ export function FirstNameForm({ defaultValue = '', submitLabel = 'Speichern', pr
   async function onSubmit({ firstName }: Values) {
     setError(null)
     setSaved(false)
+    const offline = offlineMessage()
+    if (offline) return setError(offline)
     if (!userId) return setError('Bitte melde dich erneut an.')
     const { data, error } = await supabase.from('profiles').update({ first_name: firstName }).eq('id', userId).select('id')
     if (error || !data?.length) return setError(GENERIC_ERROR)

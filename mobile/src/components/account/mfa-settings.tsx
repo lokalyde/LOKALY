@@ -20,6 +20,7 @@ import { Text } from '@/components/ui/text'
 import { authErrorMessage } from '@shared/auth/errors'
 import { totpCodeSchema } from '@shared/auth/schemas'
 import { supabase } from '@/lib/supabase'
+import { offlineMessage } from '@/lib/network'
 
 interface MfaSettingsProps {
   factorId: string | null
@@ -86,6 +87,8 @@ function DisableMfaDialog({ factorId, onDone }: { factorId: string; onDone: () =
 
   const submit = form.handleSubmit(async ({ code }) => {
     setError(null)
+    const offline = offlineMessage()
+    if (offline) return setError(offline)
     const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({ factorId, code })
     if (verifyError) {
       setError(authErrorMessage(verifyError))

@@ -5,6 +5,7 @@ import { ErrorAlert } from '@/components/lokaly/error-alert'
 import { authErrorMessage } from '@shared/auth/errors'
 import { continueAfterSignIn, saveSuppliedFirstName } from '@/lib/sign-in-steps'
 import { signInWithApple, signInWithGoogle, type SocialResult } from '@/lib/social-sign-in'
+import { offlineMessage } from '@/lib/network'
 
 type Provider = 'apple' | 'google'
 
@@ -37,6 +38,8 @@ export function SocialButtons({ returnTo }: { returnTo?: string }) {
   const [message, setMessage] = React.useState<{ text: string; tone: 'error' | 'info' } | null>(null)
 
   async function run(provider: Provider) {
+    const offline = offlineMessage()
+    if (offline) return setMessage({ text: offline, tone: 'error' })
     setPending(provider)
     setMessage(null)
     const result: SocialResult = provider === 'apple' ? await signInWithApple() : await signInWithGoogle()

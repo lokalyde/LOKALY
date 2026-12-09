@@ -10,6 +10,7 @@ import { authErrorMessage } from '@shared/auth/errors'
 import { changePasswordSchema, PASSWORD_MIN, type ChangePasswordInput } from '@shared/auth/schemas'
 import { checkPassword } from '@/lib/sign-in-steps'
 import { supabase } from '@/lib/supabase'
+import { offlineMessage } from '@/lib/network'
 
 /** PROJ-3: Old password required; other devices are signed out afterwards (as on the website). */
 export function ChangePasswordForm({ email }: { email: string }) {
@@ -23,6 +24,8 @@ export function ChangePasswordForm({ email }: { email: string }) {
   const submit = form.handleSubmit(async ({ currentPassword, newPassword }) => {
     setError(null)
     setDone(false)
+    const offline = offlineMessage()
+    if (offline) return setError(offline)
     const wrong = await checkPassword(email, currentPassword)
     if (wrong) {
       if (wrong.code === 'invalid_credentials') form.setError('currentPassword', { message: 'Das bisherige Passwort stimmt nicht.' })

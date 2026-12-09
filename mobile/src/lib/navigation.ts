@@ -11,7 +11,13 @@ export function safeReturn(value: string | string[] | undefined | null, fallback
 
 /** Close the sign-in screens and continue where the person wanted to go. */
 export function finishSignIn(returnTo?: string | string[] | null) {
-  if (router.canDismiss()) router.dismissAll()
-  const target = safeReturn(returnTo, '')
-  if (target) router.navigate(target as Href)
+  // BUG-1: Without a return target, show the account, so it is clear the sign-in worked
+  // (also when the card was opened directly, e.g. from an e-mail link).
+  const target = safeReturn(returnTo, '/konto')
+  if (router.canDismiss()) {
+    router.dismissAll()
+    router.navigate(target as Href)
+  } else {
+    router.replace(target as Href)
+  }
 }

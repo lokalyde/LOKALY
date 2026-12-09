@@ -12,6 +12,7 @@ import { PASSWORD_MIN, setPasswordSchema } from '@shared/auth/schemas'
 import { useAuth } from '@/lib/auth'
 import { finishSignIn } from '@/lib/navigation'
 import { supabase } from '@/lib/supabase'
+import { offlineMessage } from '@/lib/network'
 
 type Values = { password: string }
 
@@ -23,6 +24,8 @@ export default function SetPasswordScreen() {
 
   const submit = form.handleSubmit(async ({ password }) => {
     setError(null)
+    const offline = offlineMessage()
+    if (offline) return setError(offline)
     const { error } = await supabase.auth.updateUser({ password })
     if (error) {
       setError(authErrorMessage(error))

@@ -19,6 +19,7 @@ import { Text } from '@/components/ui/text'
 import { GENERIC_ERROR, NETWORK_ERROR } from '@shared/auth/errors'
 import { useAuth } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
+import { offlineMessage } from '@/lib/network'
 
 type DeleteResult = { ok: true } | { ok: false; error: string }
 
@@ -59,6 +60,8 @@ export function DeleteAccountDialog({ hasPassword, isAdmin }: { hasPassword: boo
       setError('Bitte gib dein Passwort ein.')
       return
     }
+    const offline = offlineMessage()
+    if (offline) return setError(offline)
     setPending(true)
     setError(null)
     const result = await requestDeletion(hasPassword ? password : undefined)

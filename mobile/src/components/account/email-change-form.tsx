@@ -10,6 +10,7 @@ import { authErrorMessage } from '@shared/auth/errors'
 import { emailOnlySchema } from '@shared/auth/schemas'
 import { websiteCallback } from '@/lib/sign-in-steps'
 import { supabase } from '@/lib/supabase'
+import { offlineMessage } from '@/lib/network'
 
 type Values = { email: string }
 
@@ -25,6 +26,8 @@ export function EmailChangeForm({ currentEmail }: { currentEmail: string }) {
       form.setError('email', { message: 'Das ist schon deine aktuelle E-Mail-Adresse.' })
       return
     }
+    const offline = offlineMessage()
+    if (offline) return setError(offline)
     const { error } = await supabase.auth.updateUser(
       { email },
       { emailRedirectTo: websiteCallback('/konto/einstellungen?email=bestaetigt') }
