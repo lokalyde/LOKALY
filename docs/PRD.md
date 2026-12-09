@@ -1,7 +1,7 @@
 # Product Requirements Document — LOKALY
 
 ## Vision
-LOKALY ist ein Online-Marktplatz für Ostholstein und Lübeck. Hier verkaufen ausschließlich geprüfte lokale Betriebe mit angemeldetem Gewerbe und Ladengeschäft Produkte aus eigener, lokaler Herstellung. Anders als Amazon Handmade oder Etsy gibt es keine Hobby-Verkäufer und keine eigenen Produkte der Plattform. LOKALY ist ein neutraler Marktplatz, der die Händler sichtbar macht, die hinter den Produkten stehen.
+LOKALY ist ein Online-Marktplatz für Ostholstein und Lübeck. Hier verkaufen ausschließlich geprüfte lokale Betriebe mit angemeldetem Gewerbe und Ladengeschäft Produkte aus eigener, lokaler Herstellung. Anders als Amazon Handmade oder Etsy gibt es keine Hobby-Verkäufer und keine eigenen Produkte der Plattform (einzige Ausnahme: die LOKALY-Geschenkkarte, einlösbar in allen Shops). LOKALY ist ein neutraler Marktplatz, der die Händler sichtbar macht, die hinter den Produkten stehen.
 
 ## Target Users
 
@@ -36,6 +36,7 @@ LOKALY ist ein Online-Marktplatz für Ostholstein und Lübeck. Hier verkaufen au
 | P0 (MVP) | Admin-Panel (Web): Händlerfreigabe, Inhalte verwalten, Bestellungen, Kundenanfragen | Planned |
 | P0 (MVP) | Pflichtangaben für Deutschland: Impressum, AGB, Widerrufsbelehrung, Datenschutz | Planned |
 | P0 (MVP) | Native App (Expo) für Kunden und Händler, parallel zur Web-App | Planned |
+| P0 (MVP) | LOKALY-Geschenkkarten: digital kaufen und verschenken, online und im Laden einlösen | Planned |
 | P1 | Kartenansicht der Läden | Planned |
 | P1 | Push-Benachrichtigungen (z. B. neue Bestellung, Bestellung abholbereit) | Planned |
 | P1 | Provision von 10 % aktivieren | Planned |
@@ -73,7 +74,7 @@ Hinweis: Ein Start im Frühjahr liegt vor der Hauptsaison, Touristenkäufe sind 
 
 ## Non-Goals
 - Hobby-Verkäufer ohne Gewerbe und reine Wiederverkäufer ohne eigene Herstellung
-- Eigene Produkte von LOKALY
+- Eigene Produkte von LOKALY (Ausnahme: LOKALY-Geschenkkarten, PROJ-45 bis 48)
 - Anfertigung auf Bestellung oder Personalisierung (bewusste Abgrenzung zu Etsy)
 - Eigene Logistik oder Versanddienst durch LOKALY
 - Provision im MVP
