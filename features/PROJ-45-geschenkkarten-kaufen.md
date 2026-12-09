@@ -36,7 +36,7 @@ Kunden kaufen eine **LOKALY-Geschenkkarte**, die in **allen Shops** auf LOKALY e
 - Widerruf per Knopf durch den Käufer (er läuft als Anfrage an den Support)
 - Guthaben auszahlen, auf eine andere Karte übertragen oder Karten zusammenlegen
 - Guthaben aus Erstattungen ohne vorherige Geschenkkarte (Store Credit)
-- Provision auf Geschenkkarten → bei **PROJ-29** mitdenken
+- Provision: beim Kauf der Geschenkkarte keine; beim Einlösen auf den vollen Bestellwert → siehe **PROJ-46** / **PROJ-29**
 
 ## Acceptance Criteria
 

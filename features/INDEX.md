@@ -62,7 +62,7 @@
 | PROJ-43 | Admin-Panel: Freie Auswertungen (OLAP) | Eigene mehrdimensionale Abfragen über alle Daten | P2 | PROJ-37 | Roadmap | – | 2026-12-07 |
 | PROJ-44 | Admin-Panel: Social-Media-Posts erstellen | Posts im LOKALY-Design aus Produkten und Händlerporträts | P2 | PROJ-4, PROJ-12 | Roadmap | – | 2026-12-07 |
 | PROJ-45 | Geschenkkarten kaufen | LOKALY-weite Geschenkkarte kaufen, bezahlen und verschenken (in allen Shops einlösbar) | P0 | PROJ-15, PROJ-18 | Planned | [Spec](PROJ-45-geschenkkarten-kaufen.md) | 2026-12-09 |
-| PROJ-46 | Geschenkkarte im Checkout einlösen | Guthaben online einlösen, Teil- und Restzahlung, Erstattung bei Widerruf zurück auf die Karte | P0 | PROJ-15, PROJ-45 | Roadmap | – | 2026-12-09 |
+| PROJ-46 | Geschenkkarte im Checkout einlösen | Guthaben online einlösen, Teil- und Restzahlung, Erstattung bei Widerruf zurück auf die Karte | P0 | PROJ-15, PROJ-45 | Planned | [Spec](PROJ-46-geschenkkarte-im-checkout-einloesen.md) | 2026-12-09 |
 | PROJ-47 | Admin-Panel: Geschenkkarten | Karten suchen, Guthaben-Verlauf einsehen, Karten sperren | P0 | PROJ-4, PROJ-45 | Roadmap | – | 2026-12-09 |
 | PROJ-48 | Geschenkkarte im Laden einlösen | Händler scannt den Code in der App und zieht den Betrag ab, ohne Kassensystem | P0 | PROJ-3, PROJ-9, PROJ-45 | Roadmap | – | 2026-12-09 |
 
