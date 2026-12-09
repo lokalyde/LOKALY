@@ -63,15 +63,17 @@ async function adminSignIn(page: Page, email: string, path = '/') {
 /** Sets up two-factor on the admin address and returns the secret. */
 async function setUpSecondFactor(page: Page) {
   await expect(page).toHaveURL(/\/zwei-faktor-einrichten/)
-  const key = page.locator('code').filter({ hasText: /^[A-Z2-7]{16,}$/ }).first()
-  // The page may still be loading its scripts: click until the key appears.
+  await expect(page.getByRole('heading', { name: 'QR-Code scannen' })).toBeVisible()
+  await expect(page.getByAltText('QR-Code zum Einrichten der Authenticator-App')).toBeVisible({ timeout: 15_000 })
+  const key = page.getByLabel('Schlüssel', { exact: true })
+  // The page may still be loading its scripts: open the key until it appears.
   await expect(async () => {
-    await page.getByRole('button', { name: 'Jetzt einrichten' }).click({ timeout: 2000 })
-    await expect(key).toBeVisible({ timeout: 3000 })
+    await page.getByRole('button', { name: /Schlüssel anzeigen/ }).click({ timeout: 2000 })
+    await expect(key).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 30_000 })
-  const secret = (await key.textContent())!.trim()
-  await page.getByLabel('Code', { exact: true }).fill(totp(secret))
-  await page.getByRole('button', { name: 'Code bestätigen' }).click()
+  const secret = (await key.textContent())!.replace(/\s/g, '')
+  // Six digits send the code by themselves.
+  await page.getByLabel('6-stelliger Code').fill(totp(secret))
   return secret
 }
 
@@ -137,7 +139,7 @@ test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, 
   await expect(page).toHaveURL(ADMIN + '/')
   await expect(page.getByRole('heading', { name: 'Hallo Ada' })).toBeVisible()
   await expect(page.getByText('Willkommen im Admin-Bereich')).toBeVisible()
-  const menu = page.getByRole('navigation').or(page.locator('[data-sidebar=sidebar]'))
+  const menu = page.getByRole('navigation', { name: 'Admin-Menü' })
   await expect(menu.getByRole('link', { name: 'Start' })).toHaveAttribute('aria-current', 'page')
   await menu.getByRole('link', { name: 'Protokoll' }).click()
   await expect(page).toHaveURL(ADMIN + '/protokoll')
@@ -147,7 +149,8 @@ test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, 
   await page.getByLabel('Von').fill('2027-02-10')
   await page.getByLabel('Bis').fill('2027-02-01')
   await expect(alerts(page)).toHaveText('„Von“ muss vor „Bis“ liegen.')
-  await expect(page.getByRole('button', { name: 'Filtern' })).toBeDisabled()
+  // An impossible range is not applied
+  await expect(page).not.toHaveURL(/bis=/)
   // Unknown page
   const res = await page.goto(ADMIN + '/gibt-es-nicht')
   expect(res?.status()).toBe(404)
@@ -157,7 +160,8 @@ test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, 
   await expect(page.getByRole('link', { name: 'Anmelden oder registrieren' })).toBeVisible()
   // Sign out
   await page.goto(ADMIN + '/')
-  await page.getByRole('button', { name: 'Abmelden' }).click()
+  await page.getByRole('button', { name: 'Menü öffnen' }).click()
+  await page.getByRole('menuitem', { name: 'Abmelden' }).click()
   await expect(page).toHaveURL(/\/anmelden\?hinweis=abgemeldet/)
   await expect(page.getByText('Du bist abgemeldet.')).toBeVisible()
   // Next sign-in asks for the code and returns to the page asked for
@@ -166,8 +170,8 @@ test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, 
   await expect(page).toHaveURL(/\/anmelden\/code\?weiter=%2Fprotokoll/)
   await page.goto(ADMIN + '/')
   await expect(page).toHaveURL(/\/anmelden\/code/)
-  await page.getByLabel(/Code/).fill(totp(secret))
-  await page.getByRole('button', { name: 'Bestätigen' }).click()
+  await expect(page.getByRole('button', { name: 'Bestätigen' })).toBeVisible()
+  await page.getByLabel('6-stelliger Code').fill(totp(secret))
   await expect(page).toHaveURL(ADMIN + '/')
 })
 

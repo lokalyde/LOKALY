@@ -6,6 +6,7 @@ export declare const colors: {
   linen: string
   ash: string
   paper: string
+  cloud: string
   snow: string
   danger: string
 }

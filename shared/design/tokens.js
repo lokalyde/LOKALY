@@ -11,6 +11,8 @@ const colors = {
   linen: '#ebebeb',
   ash: '#dddddd',
   paper: '#f7f7f7',
+  // Grey of round buttons and filter pills (Airbnb host area), hover: linen
+  cloud: '#f2f2f2',
   snow: '#ffffff',
   // Errors (same tone as the website's shadcn "destructive")
   danger: '#ef4444',

@@ -22,6 +22,7 @@ const config: Config = {
   			linen: brand.linen,
   			ash: brand.ash,
   			paper: brand.paper,
+  			cloud: brand.cloud,
   			snow: brand.snow,
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
@@ -95,11 +96,39 @@ const config: Config = {
   				to: {
   					height: '0'
   				}
+  			},
+  			'dot-pulse': {
+  				'0%, 80%, 100%': { opacity: '0.25', transform: 'scale(0.85)' },
+  				'40%': { opacity: '1', transform: 'scale(1)' }
+  			},
+  			'fade-in': {
+  				from: { opacity: '0' },
+  				to: { opacity: '1' }
+  			},
+  			'rise-in': {
+  				from: { opacity: '0', transform: 'translateY(8px) scale(0.99)' },
+  				to: { opacity: '1', transform: 'none' }
+  			},
+  			'collapsible-down': {
+  				from: { height: '0', opacity: '0' },
+  				to: { height: 'var(--radix-collapsible-content-height)', opacity: '1' }
+  			},
+  			'collapsible-up': {
+  				from: { height: 'var(--radix-collapsible-content-height)', opacity: '1' },
+  				to: { height: '0', opacity: '0' }
   			}
   		},
   		animation: {
   			'accordion-down': 'accordion-down 0.2s ease-out',
-  			'accordion-up': 'accordion-up 0.2s ease-out'
+  			'accordion-up': 'accordion-up 0.2s ease-out',
+  			// Motion rules: docs/design-system.md → "Bewegung und Übergänge"
+  			'fade-in': 'fade-in 0.25s cubic-bezier(0.2, 0, 0, 1) both',
+  			'rise-in': 'rise-in 0.4s cubic-bezier(0.2, 0, 0, 1) both',
+  			'collapsible-down': 'collapsible-down 0.25s cubic-bezier(0.2, 0, 0, 1)',
+  			'collapsible-up': 'collapsible-up 0.2s cubic-bezier(0.4, 0, 1, 1)',
+  			'dot-pulse': 'dot-pulse 1s ease-in-out infinite both',
+  			// Loading veil appears only if loading takes longer than 150ms (no flicker on fast pages)
+  			'veil-in': 'fade-in 0.25s cubic-bezier(0.2, 0, 0, 1) 0.15s both'
   		}
   	}
   },

@@ -17,7 +17,7 @@ Das Admin-Panel ist ein eigener, nur für Admins zugänglicher Web-Bereich unter
 - Abmeldung nach 8 Stunden ohne Aktivität
 
 Das Grundgerüst besteht aus vier Teilen:
-1. **Layout:** Seitenleiste mit Menü, Kopfzeile mit Name und Abmelden.
+1. **Layout:** Weiße Seite im Stil des Airbnb-Gastgeber-Bereichs: Kopfzeile mit Logo, Reitern und rundem Menü-Knopf (Name, weitere Bereiche, Abmelden).
 2. **Startseite mit Aufgaben-Kacheln:** offene Aufgaben je Bereich mit Zähler. Jede Kachel erscheint, sobald ihr Feature gebaut ist.
 3. **Admin-Protokoll:** Jedes Admin-Feature trägt dort ein, wer wann was geändert hat. Die Einträge lassen sich nicht löschen.
 4. **Hinweis Test oder Live:** Eine deutliche Kennzeichnung, ob man in der Testumgebung oder in der echten Umgebung arbeitet.
@@ -60,10 +60,10 @@ Die eigentlichen Admin-Bereiche (Händlerfreigabe, Bestellungen usw.) bringen di
 - [ ] Angenommen ein Admin wählt „Abmelden“, wenn er bestätigt, dann ist er auf admin.lokaly.de abgemeldet und sieht die Admin-Anmeldung
 
 ### Layout und Navigation
-- [ ] Angenommen ein Admin ist angemeldet, wenn eine Admin-Seite lädt, dann sieht er links eine Seitenleiste mit LOKALY-Logo, „Admin“ und dem Menü sowie oben seinen Vornamen und „Abmelden“
-- [ ] Angenommen ein Bereich ist schon gebaut, wenn der Admin das Menü ansieht, dann steht er dort mit Symbol und gegebenenfalls einem Zähler offener Aufgaben. Noch nicht gebaute Bereiche erscheinen nicht
-- [ ] Angenommen der Admin wählt einen Menüpunkt, wenn die Seite wechselt, dann ist der aktive Menüpunkt hervorgehoben
-- [ ] Angenommen das Fenster ist schmal (Tablet), wenn der Admin die Seite nutzt, dann lässt sich die Seitenleiste ein- und ausklappen und nichts scrollt seitlich
+- [ ] Angenommen ein Admin ist angemeldet, wenn eine Admin-Seite lädt, dann sieht er oben eine Kopfzeile mit LOKALY-Logo und „Admin“, den Reitern (Start, gebaute Bereiche, Protokoll) und rechts einem runden Menü-Knopf mit seinem Anfangsbuchstaben; im Menü stehen sein Vorname und „Abmelden“
+- [ ] Angenommen ein Bereich ist schon gebaut, wenn der Admin die Kopfzeile ansieht, dann steht er dort als Reiter (die ersten 4 Bereiche) oder im Menü-Knopf (ab dem 5. Bereich), gegebenenfalls mit einem Zähler offener Aufgaben. Noch nicht gebaute Bereiche erscheinen nicht
+- [ ] Angenommen der Admin wählt einen Reiter, wenn die Seite wechselt, dann ist der aktive Reiter dunkel und unterstrichen
+- [ ] Angenommen das Fenster ist schmal (Handy), wenn der Admin die Seite nutzt, dann stehen die Reiter in einer wischbaren Zeile unter der Kopfzeile und die Seite selbst scrollt nicht seitlich
 - [ ] Angenommen ein Admin ruft eine Adresse auf, die es nicht gibt, wenn die Seite lädt, dann sieht er eine Admin-Fehlerseite „Seite nicht gefunden“ mit Link zur Startseite
 
 ### Startseite mit Aufgaben
@@ -89,7 +89,7 @@ Die eigentlichen Admin-Bereiche (Händlerfreigabe, Bestellungen usw.) bringen di
 
 ### Test und Live
 - [ ] Angenommen das Admin-Panel läuft gegen die Testumgebung, wenn eine Seite lädt, dann ist oben ein deutliches farbiges Band „Testumgebung“ zu sehen, auch auf der Anmeldeseite
-- [ ] Angenommen das Admin-Panel läuft gegen die echte Umgebung, wenn eine Seite lädt, dann steht in der Seitenleiste dezent „Live“, damit die Umgebung immer erkennbar ist
+- [ ] Angenommen das Admin-Panel läuft gegen die echte Umgebung, wenn eine Seite lädt, dann steht in der Kopfzeile neben „Admin“ dezent „Live“, damit die Umgebung immer erkennbar ist
 
 ### Schutz
 - [ ] Angenommen jemand ist auf admin.lokaly.de nicht als Admin mit Zwei-Faktor angemeldet, wenn er eine Admin-Seite oder Admin-Daten direkt abruft, dann erhält er nichts (Prüfung auf dem Server und in der Datenbank, nicht nur in der Oberfläche)
@@ -126,6 +126,7 @@ Die eigentlichen Admin-Bereiche (Händlerfreigabe, Bestellungen usw.) bringen di
 | Abmeldung nach 8 Stunden Inaktivität | Ein Arbeitstag ohne Neuanmeldung, aber kein dauerhaft offener Admin-Zugang auf fremden oder geteilten Geräten | 2026-12-09 |
 | Startseite = Aufgaben-Kacheln mit Zählern, je gebautem Bereich | Admins sehen sofort, was zu tun ist; Kennzahlen gehören zu PROJ-37 | 2026-12-09 |
 | Menü zeigt nur gebaute Bereiche | Keine leeren „Kommt bald“-Seiten | 2026-12-09 |
+| Gestaltung nach dem Airbnb-Gastgeber-Bereich: weiße Seite, Reiter oben statt Seitenleiste, runder Menü-Knopf (ersetzt „Seitenleiste mit Menü“) | Gründerentscheidung nach Ansicht der Oberfläche; einheitliches Leitbild für alle Nebenseiten (docs/design-system.md). Ab dem 5. Bereich wandern weitere Bereiche in den Menü-Knopf | 2026-12-09 |
 | Gemeinsames, unveränderliches Admin-Protokoll als Grundlage in PROJ-4 | Nachvollziehbarkeit über alle Bereiche, Datenschutz-Nachweise, Vorbereitung auf mehrere Admins | 2026-12-09 |
 | Admin-Verwaltung bleibt per Befehl (PROJ-2) | Selten und sicherheitskritisch; spart Bauzeit | 2026-12-09 |
 | Fehlgeschlagene Anmeldungen ohne Admin-Rolle werden protokolliert | Versuche, in den Admin-Bereich zu kommen, sollen auffallen | 2026-12-09 |
@@ -187,7 +188,7 @@ admin.lokaly.de
 |
 +-- Admin-Rahmen (alle Seiten nach der Anmeldung)
 |   +-- Band „Testumgebung“ (nur Test, auch auf der Anmeldung; vorhandener Baustein)
-|   +-- Seitenleiste (shadcn „Sidebar“, schon installiert)
+|   +-- Seitenleiste (shadcn „Sidebar“) – später ersetzt durch Kopfzeile mit Reitern, siehe Decision Log
 |   |   +-- LOKALY-Logo + „Admin“, Umgebung („Live“ dezent)
 |   |   +-- Menü: Start, [gebaute Bereiche mit Zähler], Protokoll
 |   |   +-- einklappbar (Tablet)
@@ -295,9 +296,12 @@ _2026-12-09, /frontend_
 - **Shop-Seiten in eine eigene Gruppe verschoben** (`src/app/(site)/`), damit der Admin-Bereich ohne Shop-Kopfzeile auskommt. Adressen bleiben unverändert.
 - **Admin-Anmeldung** (`/anmelden`, `/anmelden/code`, `/zwei-faktor-einrichten`): nur E-Mail und Passwort, kein Registrieren, kein Apple/Google; „Passwort vergessen?“ führt zum Shop (`SITE_URL`).
 - **Abmelden** als eigener Formular-Endpunkt (`POST /abmelden`, prüft die Herkunft), weil eine Server-Action-Weiterleitung am Proxy vorbeiläuft und auf der Admin-Adresse die Shop-Anmeldung zeigte.
-- **Rahmen:** shadcn-Sidebar (einklappbar, auf dem Handy als Menü-Leiste), Kopfzeile mit Vorname und „Abmelden“. In der Testumgebung beginnt die Sidebar unter dem Testumgebungs-Balken.
+- **Rahmen (überarbeitet nach Gründer-Feedback):** weiße Seite im Airbnb-Stil. Kopfzeile `AdminHeader` mit Logo + „Admin“, Reitern (`navTabs()`: Start, bis zu 4 Bereiche, Protokoll; weitere Bereiche über `menuOnlySections()` im Menü) und rundem Menü-Knopf (shadcn DropdownMenu: Vorname, weitere Bereiche, Abmelden). Auf dem Handy wischbare Reiterzeile. Die anfängliche shadcn-Sidebar wurde entfernt.
+- **Nach Gründer-Aufnahme „Dashboard“ (Airbnb-Gastgeber-Bereich):** Kopfzeile ohne Linie, Reiter mittig mit gleitender Unterstreichung und dunklem Text beim Hovern, rechts „Zu lokaly.de“, Avatar und grauer Menü-Knopf; Startseite als mittiger Gruß (Aufgaben-Karten künftig in einem Band oben); Protokoll mit großem Titel links und grauen Filter-Pillen rechts, die sofort wirken (kein „Filtern“-Knopf mehr); Lade-Schleier mit drei pulsierenden Punkten (`(seiten)/loading.tsx`, `LoadingDots`), auch in den Anmelde-Buttons. Die Seiten liegen in der Gruppe `(seiten)`, damit unbekannte Adressen weiter mit Status 404 antworten.
+- **Gestaltung nach Leitbild Airbnb** (`docs/design-system.md`): Seitentitel `PageHeading`, Leerzustände `EmptyState`, Aufgaben-Kacheln mit Schatten, Filter als Chips, Tabelle ohne Kasten; weiche Übergänge (Einblenden, Seitenwechsel per View Transitions, Druck-Effekt der Buttons).
+- **Anmeldeseiten nach Gründer-Video:** Karte über Platzhalterbild (`public/admin/anmelden-hintergrund.svg`, später durch echtes Foto ersetzen), Felder mit Beschriftung im Feld, Button mit Lichtschein (`SpotlightButton`), Zwei-Faktor-Einrichtung in drei Schritten (`AdminMfaSetup`, QR-Code sofort, Schlüssel einklappbar mit Kopieren), großes Code-Feld, das sich bei 6 Ziffern selbst abschickt (`AdminCodeForm`).
 - **Startseite:** „Hallo {Vorname}“; solange es keine Bereiche gibt, ein Willkommens-Hinweis. Kacheln (`TaskTile`) mit Ladezustand, Fehlerzustand und „Alles erledigt“ sind vorbereitet.
-- **Bereichs-Verzeichnis** (`src/lib/admin/sections.ts`, `tasks.ts`): Spätere Features tragen dort ihren Bereich und ihren Zähler ein; Menü und Kacheln entstehen daraus.
+- **Bereichs-Verzeichnis** (`src/lib/admin/sections.ts`, `tasks.ts`): Spätere Features tragen dort ihren Bereich und ihren Zähler ein; Reiter, Menü und Kacheln entstehen daraus.
 - **Protokoll-Seite** mit Filtern (Admin, Bereich, Von/Bis inkl. Prüfung der Reihenfolge), Tabelle, Seitenblättern (50 je Seite), leeren Zuständen.
 - Eigene 404-Seite im Admin-Bereich; shadcn-Texte von Sidebar und Seitenblättern auf Deutsch.
 - Tests: Unit-Tests für `host.ts` und `audit.ts`, E2E `tests/PROJ-4-admin-panel-grundgeruest.spec.ts` (6 Tests, braucht `ADMIN_HOST=admin.localhost`).

@@ -2,13 +2,17 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { AuditFilters } from '@/lib/admin/audit'
+import { cn } from '@/lib/utils'
 
 const ALL = 'alle'
+
+/** Grey pill (Airbnb host area); dark once the filter is set. */
+const pill =
+  'inline-flex h-10 items-center gap-2 rounded-full border-0 bg-cloud px-4 text-sm font-semibold text-ink transition-colors duration-200 hover:bg-linen focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 focus:ring-2 focus:ring-ring focus:ring-offset-0'
+const pillSet = 'bg-ink text-snow hover:bg-ink/90 [&_svg]:text-snow'
+const menu = 'rounded-xl border-none shadow-[0_6px_20px_rgba(0,0,0,0.2)]'
 
 interface AuditFiltersProps {
   filters: AuditFilters
@@ -16,7 +20,10 @@ interface AuditFiltersProps {
   areas: { id: string; title: string }[]
 }
 
-/** PROJ-4: Filter for the admin log; the filters live in the address, so a filtered view can be shared or reloaded. */
+/**
+ * PROJ-4: Filters of the admin log as grey pills; they apply right away (no extra
+ * button). The filters live in the address, so a filtered view can be shared or reloaded.
+ */
 export function AuditFiltersForm({ filters, admins, areas }: AuditFiltersProps) {
   const router = useRouter()
   const [admin, setAdmin] = React.useState(filters.admin ?? ALL)
@@ -24,35 +31,42 @@ export function AuditFiltersForm({ filters, admins, areas }: AuditFiltersProps) 
   const [from, setFrom] = React.useState(filters.from ?? '')
   const [to, setTo] = React.useState(filters.to ?? '')
   const invalidRange = Boolean(from && to && from > to)
+  const anySet = admin !== ALL || area !== ALL || Boolean(from) || Boolean(to)
 
-  function apply(event: React.FormEvent) {
-    event.preventDefault()
-    if (invalidRange) return
+  function apply(next: { admin: string; area: string; from: string; to: string }) {
+    if (next.from && next.to && next.from > next.to) return
     const params = new URLSearchParams()
-    if (admin !== ALL) params.set('admin', admin)
-    if (area !== ALL) params.set('bereich', area)
-    if (from) params.set('von', from)
-    if (to) params.set('bis', to)
-    router.push(params.size ? `/protokoll?${params}` : '/protokoll')
+    if (next.admin !== ALL) params.set('admin', next.admin)
+    if (next.area !== ALL) params.set('bereich', next.area)
+    if (next.from) params.set('von', next.from)
+    if (next.to) params.set('bis', next.to)
+    router.push(params.size ? `/protokoll?${params}` : '/protokoll', { scroll: false })
   }
+
+  const current = { admin, area, from, to }
 
   function reset() {
     setAdmin(ALL)
     setArea(ALL)
     setFrom('')
     setTo('')
-    router.push('/protokoll')
+    router.push('/protokoll', { scroll: false })
   }
 
   return (
-    <form onSubmit={apply} className="grid gap-4 rounded-xl bg-snow p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto_auto] lg:items-end" aria-label="Protokoll filtern">
-      <div className="space-y-1.5">
-        <Label htmlFor="filter-admin">Admin</Label>
-        <Select value={admin} onValueChange={setAdmin}>
-          <SelectTrigger id="filter-admin">
+    <div role="search" aria-label="Protokoll filtern" className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+        <Select
+          value={admin}
+          onValueChange={(v) => {
+            setAdmin(v)
+            apply({ ...current, admin: v })
+          }}
+        >
+          <SelectTrigger aria-label="Admin" className={cn(pill, 'w-auto', admin !== ALL && pillSet)}>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className={menu}>
             <SelectItem value={ALL}>Alle Admins</SelectItem>
             {admins.map((a) => (
               <SelectItem key={a.id} value={a.id}>
@@ -61,14 +75,17 @@ export function AuditFiltersForm({ filters, admins, areas }: AuditFiltersProps) 
             ))}
           </SelectContent>
         </Select>
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="filter-area">Bereich</Label>
-        <Select value={area} onValueChange={setArea}>
-          <SelectTrigger id="filter-area">
+        <Select
+          value={area}
+          onValueChange={(v) => {
+            setArea(v)
+            apply({ ...current, area: v })
+          }}
+        >
+          <SelectTrigger aria-label="Bereich" className={cn(pill, 'w-auto', area !== ALL && pillSet)}>
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className={menu}>
             <SelectItem value={ALL}>Alle Bereiche</SelectItem>
             {areas.map((a) => (
               <SelectItem key={a.id} value={a.id}>
@@ -77,36 +94,49 @@ export function AuditFiltersForm({ filters, admins, areas }: AuditFiltersProps) 
             ))}
           </SelectContent>
         </Select>
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="filter-from">Von</Label>
-        <Input id="filter-from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="filter-to">Bis</Label>
-        <Input
-          id="filter-to"
-          type="date"
-          value={to}
-          min={from || undefined}
-          onChange={(e) => setTo(e.target.value)}
-          aria-invalid={invalidRange}
-          aria-describedby={invalidRange ? 'filter-range-error' : undefined}
-        />
-      </div>
-      <div className="flex gap-2">
-        <Button type="submit" variant="brand" disabled={invalidRange}>
-          Filtern
-        </Button>
-        <Button type="button" variant="outline" onClick={reset}>
-          Zurücksetzen
-        </Button>
+        <label className={cn(pill, 'cursor-text font-medium', from && pillSet)}>
+          <span className={from ? 'text-snow/70' : 'text-pebble'}>Von</span>
+          <input
+            type="date"
+            value={from}
+            max={to || undefined}
+            onChange={(e) => {
+              setFrom(e.target.value)
+              apply({ ...current, from: e.target.value })
+            }}
+            className={cn('bg-transparent text-sm outline-none', from && '[color-scheme:dark]')}
+          />
+        </label>
+        <label className={cn(pill, 'cursor-text font-medium', to && pillSet, invalidRange && 'ring-2 ring-destructive')}>
+          <span className={to ? 'text-snow/70' : 'text-pebble'}>Bis</span>
+          <input
+            type="date"
+            value={to}
+            min={from || undefined}
+            onChange={(e) => {
+              setTo(e.target.value)
+              apply({ ...current, to: e.target.value })
+            }}
+            aria-invalid={invalidRange}
+            aria-describedby={invalidRange ? 'filter-range-error' : undefined}
+            className={cn('bg-transparent text-sm outline-none', to && '[color-scheme:dark]')}
+          />
+        </label>
+        {anySet && (
+          <button
+            type="button"
+            onClick={reset}
+            className="ml-1 rounded-sm px-1 text-sm font-semibold text-ink underline underline-offset-4 motion-safe:animate-fade-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Zurücksetzen
+          </button>
+        )}
       </div>
       {invalidRange && (
-        <p id="filter-range-error" role="alert" className="text-sm text-destructive sm:col-span-2 lg:col-span-5">
+        <p id="filter-range-error" role="alert" className="text-sm text-destructive motion-safe:animate-fade-in lg:text-right">
           „Von“ muss vor „Bis“ liegen.
         </p>
       )}
-    </form>
+    </div>
   )
 }

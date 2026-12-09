@@ -10,15 +10,16 @@ interface AuthCardProps {
 
 /**
  * PROJ-2: Floating sign-in card: logo on top, centered title, soft shadow,
- * large rounded corners (as approved by the founder, 2026-12-08).
+ * large rounded corners (24px, from tablet width 32px), fades in gently.
+ * Design rules: docs/design-system.md → "Dialog-Karte" and "Bewegung und Übergänge".
  */
 export function AuthCard({ title, description, children, footer }: AuthCardProps) {
   return (
-    <Card className="w-full rounded-[20px] border-none bg-snow shadow-[0_6px_28px_rgba(0,0,0,0.14)]">
+    <Card className="w-full rounded-[24px] border-none bg-snow shadow-[0_6px_28px_rgba(0,0,0,0.14)] [view-transition-name:auth-card] motion-safe:animate-rise-in sm:rounded-[32px]">
       <CardHeader className="items-center space-y-3 px-6 pb-6 pt-10 text-center sm:px-10">
         <Image src="/brand/lokaly-teal.svg" alt="" width={104} height={23} aria-hidden="true" />
         <CardTitle>
-          <h1 className="pt-2 text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink sm:text-[28px]">{title}</h1>
+          <h1 className="pt-2 text-[24px] font-medium leading-tight tracking-[-0.02em] text-ink sm:text-[28px]">{title}</h1>
         </CardTitle>
         {description && <CardDescription className="max-w-sm text-sm text-pebble">{description}</CardDescription>}
       </CardHeader>

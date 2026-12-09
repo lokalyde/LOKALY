@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ScrollText } from 'lucide-react'
+import { EmptyState } from '@/components/admin/empty-state'
+import { PageHeading } from '@/components/admin/page-heading'
 import { AuditFiltersForm } from '@/components/admin/audit-filters'
 import {
   Pagination,
@@ -38,40 +40,37 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-[28px] font-bold leading-tight text-ink">Protokoll</h1>
-        <p className="text-sm text-pebble">Alle Änderungen im Admin-Bereich – wer, wann, was. Einträge lassen sich nicht ändern oder löschen.</p>
-      </div>
-
-      <AuditFiltersForm filters={filters} admins={admins} areas={LOG_AREAS} />
+      <PageHeading title="Protokoll">
+        <AuditFiltersForm filters={filters} admins={admins} areas={LOG_AREAS} />
+      </PageHeading>
 
       {entries.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl bg-snow px-6 py-14 text-center">
-          <ScrollText className="h-8 w-8 text-mist" aria-hidden="true" />
-          <p className="text-base font-semibold text-ink">{filtered ? 'Keine Einträge für diese Filter' : 'Noch keine Einträge'}</p>
-          {filtered && (
-            <Link href="/protokoll" className="text-sm text-ink underline underline-offset-4">
+        <EmptyState icon={ScrollText} title={filtered ? 'Keine Einträge für diese Filter' : 'Noch keine Einträge'}>
+          {filtered ? (
+            <Link href="/protokoll" className="font-semibold text-ink underline underline-offset-4">
               Filter zurücksetzen
             </Link>
+          ) : (
+            'Hier steht jede Änderung im Admin-Bereich – wer, wann, was. Einträge lassen sich nicht ändern oder löschen.'
           )}
-        </div>
+        </EmptyState>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl bg-snow">
+          <div className="overflow-x-auto motion-safe:animate-fade-in">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead className="whitespace-nowrap">Zeitpunkt</TableHead>
-                  <TableHead>Admin</TableHead>
-                  <TableHead>Bereich</TableHead>
-                  <TableHead>Aktion</TableHead>
-                  <TableHead>Betroffen</TableHead>
-                  <TableHead>Begründung</TableHead>
+                <TableRow className="border-linen hover:bg-transparent">
+                  <TableHead className="whitespace-nowrap font-medium text-pebble">Zeitpunkt</TableHead>
+                  <TableHead className="font-medium text-pebble">Admin</TableHead>
+                  <TableHead className="font-medium text-pebble">Bereich</TableHead>
+                  <TableHead className="font-medium text-pebble">Aktion</TableHead>
+                  <TableHead className="font-medium text-pebble">Betroffen</TableHead>
+                  <TableHead className="font-medium text-pebble">Begründung</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {entries.map((e) => (
-                  <TableRow key={e.id}>
+                  <TableRow key={e.id} className="border-linen">
                     <TableCell className="whitespace-nowrap text-pebble">{timeFormat.format(new Date(e.at))}</TableCell>
                     <TableCell>{e.adminName}</TableCell>
                     <TableCell>{areaTitle(e.area)}</TableCell>

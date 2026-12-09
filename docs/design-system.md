@@ -16,6 +16,10 @@
   - Buttons: ENTSCHIEDEN (2026-12-08, Projektinhaber) → Text-Buttons haben 8px Radius
     (wie Eingabefelder). 9999px bleibt nur für Suchleiste, Badges, Avatare und runde
     Icon-Knöpfe. Die Angabe „buttons: 9999px“ in der Radius-Tabelle gilt nicht.
+  - Leitbild: ENTSCHIEDEN (2026-12-09, Projektinhaber) → Gestaltung und Bewegung orientieren
+    sich an der aktuellen Airbnb-Website (Muster, nicht Marke). Details im Abschnitt
+    „Leitbild Airbnb: Interaktion und Bewegung“ weiter unten. Bei Widerspruch gilt dieser
+    Abschnitt vor älteren Angaben in dieser Datei.
 -->
 
 # LOKALY — Style Reference
@@ -220,8 +224,60 @@ Inline text + icon pair, 14px/500 #222222, globe icon to the left. No background
 
 - **Search bar:** `0px 0px 0px 1px rgba(0,0,0,0.02), 0px 2px 6px 0px rgba(0,0,0,0.04), 0px 4px 8px 0px rgba(0,0,0,0.10)`
 - **Elevated overlay (modal, popover):** `0 8px 28px rgba(0,0,0,0.28)`
+- **Dialog-Karte über Bild (Anmelden):** `0 6px 28px rgba(0,0,0,0.14)`
 - **Dropdown / menu:** `0 6px 20px rgba(0,0,0,0.2)`
 - **Tooltip:** `0 2px 4px rgba(0,0,0,0.18)`
+
+## Leitbild Airbnb: Interaktion und Bewegung
+
+> ENTSCHIEDEN 2026-12-09 (Projektinhaber): Wir orientieren uns bei Aufbau, Formen und Bewegung an der aktuellen Airbnb-Website. Übernommen werden **Muster** (wie sich etwas anfühlt und bewegt), **nicht die Marke**: kein Airbnb-Logo, keine Farbe „Rausch“/Pink, keine Airbnb-Schrift, keine Airbnb-Illustrationen oder -Texte. Farben, Schrift und Logo bleiben LOKALY (Tealy, Lokaly Sans).
+
+### Grundsätze
+- **Überschriften in Medium (500)**, nicht Semibold oder Bold – ENTSCHIEDEN 2026-12-09 (Projektinhaber). Gilt für Seitentitel, Leerzustände, Karten-Überschriften der Dialoge und Zwischenüberschriften. Fett (600) bleibt für kleine Beschriftungen wie Kachel-Titel, Links und Knöpfe.
+- **Ruhig und weich:** Nichts springt. Was erscheint, blendet ein; was sich öffnet, gleitet auf; was die Größe ändert, wächst mit.
+- **Kurz:** Übergänge dauern 150–400 ms. Länger wirkt träge.
+- **Eine Bewegung pro Moment:** nie mehrere Elemente gleichzeitig wild animieren.
+- **Barrierefrei:** Bei der Systemeinstellung „Bewegung reduzieren“ entfallen alle Animationen (Tailwind `motion-safe:` / `motion-reduce:`). Inhalte sind dann sofort da.
+
+### Zeiten und Kurven
+| Zweck | Dauer | Kurve | Tailwind |
+|-------|-------|-------|----------|
+| Farbe/Rahmen bei Hover und Fokus | 150 ms | ease-out | `transition-[…] duration-150` |
+| Einblenden (Meldungen, Bilder, Seiteninhalt) | 250 ms | `cubic-bezier(0.2, 0, 0, 1)` | `animate-fade-in` |
+| Karte/Dialog erscheint (8 px von unten, leicht wachsend) | 400 ms | `cubic-bezier(0.2, 0, 0, 1)` | `animate-rise-in` |
+| Auf-/Zuklappen (Höhe + Deckkraft) | 250 / 200 ms | auf: `cubic-bezier(0.2, 0, 0, 1)`, zu: `cubic-bezier(0.4, 0, 1, 1)` | `animate-collapsible-down/-up` |
+| Seitenwechsel (Überblenden, Karte gleitet auf neue Größe) | 250–350 ms | `cubic-bezier(0.2, 0, 0, 1)` | View Transitions (`@view-transition`) |
+| Reiter-Linie gleitet zum neuen Reiter | 300 ms | `cubic-bezier(0.2, 0, 0, 1)` | `transition-[transform,width]` |
+| Laden: Schleier + drei pulsierende Punkte | Schleier nach 150 ms, Punkte 1 s je Runde | ease-in-out | `animate-veil-in`, `animate-dot-pulse` (`LoadingDots`) |
+
+### Muster
+- **Dialog-Karte über Bild:** Anmelden und ähnliche Einzel-Aufgaben stehen in einer weißen Karte mittig über einem bildschirmfüllenden Foto mit leichtem weißem Schleier (ca. 40 %). Radius **32 px** (Handy 24 px), weicher Schatten `0 6px 28px rgba(0,0,0,0.14)`, Logo oben, große Überschrift in Medium (500), darunter höchstens ein kurzer Satz.
+- **Feld mit Beschriftung im Feld (Floating Label):** Die Beschriftung steht groß im leeren Feld und rutscht beim Fokus oder sobald etwas drinsteht klein an den oberen Rand (150 ms). Feldhöhe 56 px, Radius 8 px, Rahmen Mist; im Fokus Rahmen Ink, optisch 2 px. Keine Platzhaltertexte zusätzlich zur Beschriftung. (Code: `floatingInput` / `floatingLabel` in `src/components/auth/styles.ts`.)
+- **Haupt-Button mit Lichtschein:** Der eine Haupt-Button einer Fläche ist Tealy; beim Hover folgt ein weicher Lichtschein in Tealy Light dem Mauszeiger (Komponente `SpotlightButton`). Kein Farbverlauf im Ruhezustand.
+- **Druck-Effekt:** Alle Buttons geben beim Klicken nach (auf 98 % verkleinern, 150 ms), wie bei Airbnb. Ist im shadcn-Button für alle Varianten eingebaut.
+- **Code-Eingabe:** 6-stellige Codes in einem großen Feld mit mittigen, weit gesetzten Ziffern; der Code wird bei 6 Ziffern automatisch abgeschickt, der Button bleibt als Alternative.
+- **Schritte statt Textwüste:** Abläufe mit mehreren Schritten als nummerierte Liste (Zahl im zarten Tealy-Kreis, Zwischenüberschrift in Medium, ein kurzer Satz).
+- **Selten Gebrauchtes einklappen:** z. B. „Scannen klappt nicht? Schlüssel anzeigen“, gleitet weich auf.
+- **Laden:** Graue Platzhalter (Skeleton) in der Form des späteren Inhalts; der Inhalt blendet dann ein. Keine kreisenden Ladesymbole für ganze Bereiche.
+- **Fehler und Hinweise** blenden ein, statt hart zu erscheinen; nach einem falschen Code wird das Feld geleert und der Cursor steht wieder darin.
+
+### Nebenseiten und Arbeitsbereiche (Hilfe-Center, Konto, Händler- und Admin-Bereich)
+Vorbild: Airbnb-Gastgeber-Bereich („Heute“, „Kalender“), Hilfe-Center, Kontoeinstellungen. Referenz: Bildschirmaufnahme des Gründers vom 2026-12-09.
+- **Nur weißer Seitenhintergrund** (Snow `#ffffff`). Grau nur für runde Knöpfe/Pillen (Cloud `#f2f2f2`, Hover Linen) und für ein schmales Hinweis-Band oben (Paper), wenn es Aufgaben gibt.
+- **Kopfzeile:** 80 px hoch, weiß, **ohne** Linie. Seitenränder 24 px (Handy) / 40 px (ab Tablet). Links Logo (104 px breit) plus Bereichsname („Admin“). Reiter **exakt mittig**. Rechts: Textlink zum Wechseln (z. B. „Zu lokaly.de“, 14 px/600), runder Avatar (40 px, Tealy 10 % mit Tealy-Buchstabe), runder grauer Menü-Knopf (40 px, Cloud, Hover Linen).
+- **Reiter:** 15 px/500, Abstand 28 px. Inaktiv Pebble, **Hover: Text wird Ink** (kein Hintergrund). Aktiv Ink mit 2 px schwarzer Linie in Textbreite darunter. **Nach dem Klick gleitet die Linie** zum neuen Reiter (300 ms, `cubic-bezier(0.2, 0, 0, 1)`), sofort beim Klick, nicht erst wenn die Seite da ist. Höchstens Start + 4 Bereiche + ein Abschluss-Reiter; weitere Bereiche stehen im Menü. Auf dem Handy wischbare Reiterzeile unter der Kopfzeile.
+- **Menü:** 12 px Radius, Schatten `0 6px 20px rgba(0,0,0,0.2)`, Einträge 14 px mit 12/16 px Innenabstand.
+- **Seitenwechsel und Laden:** Der alte Inhalt verschwindet, die ganze Seite wird blass (weißer Schleier 60 %) und **drei Punkte pulsieren** in der Mitte (`LoadingDots`). Der Schleier erscheint erst nach 150 ms, damit schnelle Seiten nicht flackern; danach blendet die neue Seite ein. Auch Buttons zeigen beim Laden die drei Punkte statt ihres Textes.
+- **Seitentitel:** links, 40 px/500, Laufweite −0.03em (Handy 32 px). Steuerelemente (Filter, Ansicht) stehen in derselben Zeile rechts.
+- **Filter als graue Pillen:** 40 px hoch, Cloud, 14 px/600, Hover Linen; gesetzter Filter dunkel (Ink, weißer Text). Filter wirken **sofort** (kein „Filtern“-Knopf); „Zurücksetzen“ erscheint als unterstrichener Textlink, sobald ein Filter gesetzt ist.
+- **Leerzustand:** auf Weiß, mittig. Großes Symbol in einem zarten Kreis (Paper, 80–112 px), Titel in Medium (26–32 px/500), darunter 16–18 px Pebble, schmal (max. ca. 370 px), optional ein grauer Knopf (Cloud, 8 px Radius, 16 px/600).
+- **Aufgaben-/Hinweiskarten:** weiß, 12 px Radius, sehr weicher Schatten `0 2px 10px rgba(0,0,0,0.08)`, links ein Symbol-Kästchen (Paper, 64 px) mit schwarzem Zähler-Kreis oben links, rechts kleine graue Zeile (Bereich), fetter Titel, farbige Statuszeile. Sie stehen nebeneinander in einem schmalen Paper-Band ganz oben.
+- **Tabellen:** ohne Kasten und Hintergrund, Spaltenköpfe Pebble 14 px/500, nur feine Linen-Trennlinien.
+
+### Don't
+- Keine Airbnb-Markenelemente (Logo, Pink/Rausch, Airbnb-Schrift, Illustrationen, Texte) übernehmen.
+- Keine federnden oder wackelnden Animationen, kein Aufblitzen, keine Animation länger als 400 ms.
+- Keine Bewegung, die Inhalte verdeckt oder das Lesen verzögert.
 
 ## Imagery
 
@@ -252,7 +308,7 @@ text: #222222 (Ink) · background: #ffffff (Snow) / #f7f7f7 (Paper) · border: #
 
 - **Etsy** — Same maker-first, image-led product cards in a light canvas, but Etsy uses an orange accent instead of teal
 - **Too Good To Go** — Same local, distance-based discovery with a deep-teal brand color
-- **Airbnb** — Same white-canvas, photograph-first card rows and floating search capsule
+- **Airbnb** — Same white-canvas, photograph-first card rows and floating search capsule. Leitbild für Interaktion und Bewegung, siehe „Leitbild Airbnb: Interaktion und Bewegung“
 - **Linear** — Same near-monochrome UI philosophy with one saturated accent color and geometric sans typography, though Linear is darker
 
 ## Quick Start

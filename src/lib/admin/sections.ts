@@ -1,7 +1,7 @@
 import { House, ScrollText, type LucideIcon } from 'lucide-react'
 
 /**
- * PROJ-4: Directory of the admin areas. Menu and start page are built from this list.
+ * PROJ-4: Directory of the admin areas. Navigation and start page are built from this list.
  * A later admin feature adds one entry here (and, if it has open tasks, a counter in
  * tasks.ts) – it then shows up in the menu and as a tile on the start page.
  *
@@ -28,6 +28,20 @@ export const LOG_AREAS: { id: string; title: string }[] = [
   { id: 'anmeldung', title: 'Anmeldung' },
   ...ADMIN_SECTIONS.map(({ id, title }) => ({ id, title })),
 ]
+
+/**
+ * Top navigation (Airbnb host style): Start, the first TAB_LIMIT work areas, then
+ * Protokoll as tabs. Further work areas are listed in the round menu button on the right.
+ */
+export const TAB_LIMIT = 4
+
+export function navTabs(sections: AdminSection[] = ADMIN_SECTIONS): AdminSection[] {
+  return [START_SECTION, ...sections.slice(0, TAB_LIMIT), LOG_SECTION]
+}
+
+export function menuOnlySections(sections: AdminSection[] = ADMIN_SECTIONS): AdminSection[] {
+  return sections.slice(TAB_LIMIT)
+}
 
 export function isActive(sectionHref: string, pathname: string): boolean {
   if (sectionHref === '/') return pathname === '/'
