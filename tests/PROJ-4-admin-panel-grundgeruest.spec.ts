@@ -1,0 +1,184 @@
+import crypto from 'node:crypto'
+import { expect, test, type Page } from '@playwright/test'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+
+/**
+ * PROJ-4 Admin-Panel: Grundgerüst – regression suite.
+ * Runs against the TEST project only, with temporary accounts (admin API, secret
+ * key from .env.local, never printed), deleted afterwards.
+ * Needs the dev server with ADMIN_HOST=admin.localhost (admin panel at
+ * http://admin.localhost:3000); skipped otherwise.
+ */
+try {
+  process.loadEnvFile('.env.local')
+} catch {
+  // CI may provide the variables directly
+}
+
+const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
+const SECRET = process.env.SUPABASE_SECRET_KEY ?? ''
+const IS_TEST = process.env.NEXT_PUBLIC_APP_ENV === 'test'
+const ADMIN = (process.env.ADMIN_URL ?? 'http://admin.localhost:3000').replace(/\/$/, '')
+const SHOP = 'http://localhost:3000'
+
+const run = Date.now().toString(36)
+const password = 'Qa-' + crypto.randomUUID()
+const mail = (name: string) => `qa-admin-${name}-${run}@example.com`
+
+let admin: SupabaseClient
+const created: string[] = []
+
+async function makeUser(name: string, opts: { roles?: string[]; firstName?: string } = {}) {
+  const { data, error } = await admin.auth.admin.createUser({
+    email: mail(name),
+    password,
+    email_confirm: true,
+    user_metadata: { first_name: opts.firstName ?? 'Testa' },
+    app_metadata: opts.roles ? { roles: opts.roles } : {},
+  })
+  if (error) throw error
+  created.push(data.user.id)
+  return data.user
+}
+
+function totp(secret: string) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  let bits = ''
+  for (const c of secret.replace(/=+$/, '').toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, '0')
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)))
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)))
+  const h = crypto.createHmac('sha1', key).update(counter).digest()
+  const o = h[h.length - 1] & 15
+  return ((h.readUInt32BE(o) & 0x7fffffff) % 1e6).toString().padStart(6, '0')
+}
+
+async function adminSignIn(page: Page, email: string, path = '/') {
+  await page.goto(ADMIN + path)
+  await page.getByLabel('E-Mail-Adresse').fill(email)
+  await page.getByLabel('Passwort', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
+}
+
+/** Sets up two-factor on the admin address and returns the secret. */
+async function setUpSecondFactor(page: Page) {
+  await expect(page).toHaveURL(/\/zwei-faktor-einrichten/)
+  const key = page.locator('code').filter({ hasText: /^[A-Z2-7]{16,}$/ }).first()
+  // The page may still be loading its scripts: click until the key appears.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Jetzt einrichten' }).click({ timeout: 2000 })
+    await expect(key).toBeVisible({ timeout: 3000 })
+  }).toPass({ timeout: 30_000 })
+  const secret = (await key.textContent())!.trim()
+  await page.getByLabel('Code', { exact: true }).fill(totp(secret))
+  await page.getByRole('button', { name: 'Code bestätigen' }).click()
+  return secret
+}
+
+const alerts = (page: Page) => page.locator('[role=alert]:not(#__next-route-announcer__)')
+
+test.describe.configure({ mode: 'serial' })
+
+test.beforeAll(async ({ request }) => {
+  test.skip(!IS_TEST || !URL_ || !SECRET, 'Nur gegen das Testprojekt (NEXT_PUBLIC_APP_ENV=test) mit geheimem Schlüssel')
+  const res = await request.get(ADMIN + '/anmelden', { maxRedirects: 0 }).catch(() => null)
+  test.skip(!res || res.status() !== 200, `Admin-Panel nicht erreichbar unter ${ADMIN} (Dev-Server mit ADMIN_HOST=admin.localhost starten)`)
+  admin = createClient(URL_, SECRET, { auth: { persistSession: false, autoRefreshToken: false } })
+})
+
+test.afterAll(async () => {
+  for (const id of created) await admin?.auth.admin.deleteUser(id).catch(() => undefined)
+})
+
+test('Shop-Adresse: Admin-Bereich existiert dort nicht, Shop-Kopfzeile bleibt', async ({ page }) => {
+  const res = await page.goto(SHOP + '/admin')
+  expect(res?.status()).toBe(404)
+  expect((await page.goto(SHOP + '/admin/protokoll'))?.status()).toBe(404)
+  await page.goto(SHOP + '/')
+  await expect(page.getByRole('link', { name: 'Anmelden oder registrieren' })).toBeVisible()
+})
+
+test('Ohne Anmeldung: jede Admin-Seite führt zur schlichten Admin-Anmeldung; Schutz-Anweisungen gesetzt', async ({ page, request }) => {
+  await page.goto(ADMIN + '/protokoll')
+  await expect(page).toHaveURL(ADMIN + '/anmelden?weiter=%2Fprotokoll')
+  await expect(page.getByRole('heading', { name: 'Admin-Bereich' })).toBeVisible()
+  await expect(page.getByText('Testumgebung', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Konto anlegen|Mit Google|Mit Apple/)).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Passwort vergessen?' })).toHaveAttribute('href', SHOP + '/passwort-vergessen')
+  const res = await request.get(ADMIN + '/anmelden')
+  expect(res.headers()['x-robots-tag']).toContain('noindex')
+  expect(res.headers()['x-frame-options']).toBe('DENY')
+  expect(res.headers()['content-security-policy']).toContain("frame-ancestors 'none'")
+  expect(await (await request.get(ADMIN + '/robots.txt')).text()).toContain('Disallow: /')
+})
+
+test('Falsche Zugangsdaten: neutrale Meldung', async ({ page }) => {
+  await page.goto(ADMIN + '/anmelden')
+  await page.getByLabel('E-Mail-Adresse').fill(mail('gibtsnicht'))
+  await page.getByLabel('Passwort', { exact: true }).fill('falsch-falsch-falsch')
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
+  await expect(alerts(page)).toHaveText('E-Mail oder Passwort ist falsch.')
+})
+
+test('Konto ohne Admin-Rolle: „Kein Zugang“, danach nicht angemeldet', async ({ page }) => {
+  const user = await makeUser('kunde')
+  await adminSignIn(page, user.email!)
+  await expect(page).toHaveURL(/\/anmelden\?hinweis=kein-zugang/)
+  await expect(alerts(page)).toContainText('Für dieses Konto gibt es keinen Zugang zum Admin-Bereich.')
+  await page.goto(ADMIN + '/')
+  await expect(page).toHaveURL(ADMIN + '/anmelden')
+})
+
+test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, Abmelden; Shop bleibt getrennt', async ({ page }) => {
+  test.setTimeout(150_000)
+  const user = await makeUser('admin', { roles: ['admin'], firstName: 'Ada' })
+  await adminSignIn(page, user.email!)
+  const secret = await setUpSecondFactor(page)
+  await expect(page).toHaveURL(ADMIN + '/')
+  await expect(page.getByRole('heading', { name: 'Hallo Ada' })).toBeVisible()
+  await expect(page.getByText('Willkommen im Admin-Bereich')).toBeVisible()
+  const menu = page.getByRole('navigation').or(page.locator('[data-sidebar=sidebar]'))
+  await expect(menu.getByRole('link', { name: 'Start' })).toHaveAttribute('aria-current', 'page')
+  await menu.getByRole('link', { name: 'Protokoll' }).click()
+  await expect(page).toHaveURL(ADMIN + '/protokoll')
+  await expect(page.getByRole('heading', { name: 'Protokoll' })).toBeVisible()
+  await expect(page.getByText('Noch keine Einträge')).toBeVisible()
+  // Date range check
+  await page.getByLabel('Von').fill('2027-02-10')
+  await page.getByLabel('Bis').fill('2027-02-01')
+  await expect(alerts(page)).toHaveText('„Von“ muss vor „Bis“ liegen.')
+  await expect(page.getByRole('button', { name: 'Filtern' })).toBeDisabled()
+  // Unknown page
+  const res = await page.goto(ADMIN + '/gibt-es-nicht')
+  expect(res?.status()).toBe(404)
+  await expect(page.getByRole('heading', { name: 'Seite nicht gefunden' })).toBeVisible()
+  // Shop is a separate sign-in
+  await page.goto(SHOP + '/')
+  await expect(page.getByRole('link', { name: 'Anmelden oder registrieren' })).toBeVisible()
+  // Sign out
+  await page.goto(ADMIN + '/')
+  await page.getByRole('button', { name: 'Abmelden' }).click()
+  await expect(page).toHaveURL(/\/anmelden\?hinweis=abgemeldet/)
+  await expect(page.getByText('Du bist abgemeldet.')).toBeVisible()
+  // Next sign-in asks for the code and returns to the page asked for
+  await new Promise((r) => setTimeout(r, 31_000)) // a TOTP code can only be used once
+  await adminSignIn(page, user.email!, '/protokoll')
+  await expect(page).toHaveURL(/\/anmelden\/code\?weiter=%2Fprotokoll/)
+  await page.goto(ADMIN + '/')
+  await expect(page).toHaveURL(/\/anmelden\/code/)
+  await page.getByLabel(/Code/).fill(totp(secret))
+  await page.getByRole('button', { name: 'Bestätigen' }).click()
+  await expect(page).toHaveURL(ADMIN + '/')
+})
+
+test('Anmeldung im Shop gilt nicht im Admin-Bereich', async ({ page }) => {
+  const user = await makeUser('shop-admin', { roles: ['admin'] })
+  await page.goto(SHOP + '/anmelden')
+  await page.getByLabel('E-Mail-Adresse').fill(user.email!)
+  await page.getByRole('button', { name: 'Weiter' }).click()
+  await page.getByLabel('Passwort', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
+  await expect(page).toHaveURL(/zwei-faktor-einrichten/)
+  await page.goto(ADMIN + '/')
+  await expect(page).toHaveURL(ADMIN + '/anmelden')
+})

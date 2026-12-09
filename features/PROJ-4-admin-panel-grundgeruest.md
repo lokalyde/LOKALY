@@ -1,6 +1,6 @@
 # PROJ-4: Admin-Panel: Grundgerüst
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-09
 **Last Updated:** 2026-12-09
 
@@ -285,6 +285,31 @@ Keine neuen Pakete. Alles Nötige ist vorhanden: shadcn/ui (Sidebar, Table, Card
 ### G) Manuelle Schritte für den Gründer (Anleitung folgt in /deploy)
 - In Vercel die Adressen admin.lokaly.de und admin-test.lokaly.de dem Projekt zuordnen.
 - Beim Anbieter von lokaly.de die beiden Subdomains auf Vercel zeigen lassen (je ein DNS-Eintrag).
+
+## Implementation Notes (Frontend)
+_2026-12-09, /frontend_
+
+**Gebaut**
+- **Zwei Adressen, eine App:** Der Proxy (`src/lib/supabase/proxy.ts`, Helfer in `src/lib/admin/host.ts`) erkennt die Admin-Adresse über die neue Einstellung `ADMIN_HOST` und leitet intern auf `src/app/admin/*` um. Auf der Shop-Adresse liefert `/admin…` immer „Seite nicht gefunden“.
+- **Zutrittskontrolle im Proxy:** Nicht angemeldet → Admin-Anmeldung (mit Rücksprung `weiter`). Kein Admin → abmelden + Hinweis „kein Zugang“. Code fehlt → Code-Seite. Kein zweiter Faktor → Pflicht-Einrichtung. Schutz-Kopfzeilen (noindex, kein Einbetten in fremde Seiten, Referrer nur intern) und `robots.txt` „alles verboten“.
+- **Shop-Seiten in eine eigene Gruppe verschoben** (`src/app/(site)/`), damit der Admin-Bereich ohne Shop-Kopfzeile auskommt. Adressen bleiben unverändert.
+- **Admin-Anmeldung** (`/anmelden`, `/anmelden/code`, `/zwei-faktor-einrichten`): nur E-Mail und Passwort, kein Registrieren, kein Apple/Google; „Passwort vergessen?“ führt zum Shop (`SITE_URL`).
+- **Abmelden** als eigener Formular-Endpunkt (`POST /abmelden`, prüft die Herkunft), weil eine Server-Action-Weiterleitung am Proxy vorbeiläuft und auf der Admin-Adresse die Shop-Anmeldung zeigte.
+- **Rahmen:** shadcn-Sidebar (einklappbar, auf dem Handy als Menü-Leiste), Kopfzeile mit Vorname und „Abmelden“. In der Testumgebung beginnt die Sidebar unter dem Testumgebungs-Balken.
+- **Startseite:** „Hallo {Vorname}“; solange es keine Bereiche gibt, ein Willkommens-Hinweis. Kacheln (`TaskTile`) mit Ladezustand, Fehlerzustand und „Alles erledigt“ sind vorbereitet.
+- **Bereichs-Verzeichnis** (`src/lib/admin/sections.ts`, `tasks.ts`): Spätere Features tragen dort ihren Bereich und ihren Zähler ein; Menü und Kacheln entstehen daraus.
+- **Protokoll-Seite** mit Filtern (Admin, Bereich, Von/Bis inkl. Prüfung der Reihenfolge), Tabelle, Seitenblättern (50 je Seite), leeren Zuständen.
+- Eigene 404-Seite im Admin-Bereich; shadcn-Texte von Sidebar und Seitenblättern auf Deutsch.
+- Tests: Unit-Tests für `host.ts` und `audit.ts`, E2E `tests/PROJ-4-admin-panel-grundgeruest.spec.ts` (6 Tests, braucht `ADMIN_HOST=admin.localhost`).
+
+**Noch offen für /backend**
+- `loadAuditLog()` in `src/lib/admin/audit.ts` ist ein Platzhalter und liefert immer „keine Einträge“.
+- Tabelle Admin-Protokoll mit Funktion „Admin-Aktion protokollieren“, Protokollieren der Anmelde-Ereignisse, täglicher Aufräum-Job (10/3 Jahre).
+- Admin-Sitzungen mit Abmeldung nach 8 Stunden Inaktivität (die Seite zeigt den Hinweis `?hinweis=abgelaufen` schon an).
+
+**Neue Einstellungen** (trägt der Gründer in `.env.local.example` / `.env.local` / Vercel ein)
+- `ADMIN_HOST`: lokal `admin.localhost`, Test `admin-test.lokaly.de`, Live `admin.lokaly.de`.
+- `SITE_URL`: Adresse des Shops (für „Passwort vergessen?“ und „Zu lokaly.de“), v. a. auf Test nötig.
 
 ## QA Test Results
 _To be added by /qa_

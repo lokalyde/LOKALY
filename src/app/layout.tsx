@@ -1,8 +1,6 @@
 import type { Metadata } from 'next'
 import localFont from 'next/font/local'
 import { ConfigError } from '@/components/config-error'
-import { EnvironmentBanner } from '@/components/environment-banner'
-import { SiteHeader } from '@/components/site-header'
 import { checkPublicEnv } from '@/lib/env'
 import './globals.css'
 
@@ -41,15 +39,9 @@ export default function RootLayout({
   return (
     <html lang="de" className={lokalySans.variable}>
       <body className="font-sans antialiased">
+        {/* Shop (lokaly.de) and admin panel (admin.lokaly.de) each add their own frame: see (site)/layout.tsx and admin/layout.tsx */}
         {config.ok ? (
-          <>
-            {/* Banner and header stick together, so the header never shifts while scrolling */}
-            <div className="sticky top-0 z-40">
-              <EnvironmentBanner appEnv={config.env.appEnv} />
-              <SiteHeader />
-            </div>
-            {children}
-          </>
+          children
         ) : (
           <ConfigError problems={config.problems} showDetails={process.env.NODE_ENV !== 'production'} />
         )}
