@@ -1,6 +1,6 @@
 # PROJ-4: Admin-Panel: Grundgerüst
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-12-09
 **Last Updated:** 2026-12-09
 
@@ -137,12 +137,154 @@ Die eigentlichen Admin-Bereiche (Händlerfreigabe, Bestellungen usw.) bringen di
 <!-- Added by /architecture -->
 | Decision | Rationale | Date |
 |----------|-----------|------|
+| Admin-Panel als Bereich der bestehenden Next.js-App, ausgeliefert unter admin.lokaly.de per Weiche im Türsteher (`src/proxy.ts`); auf lokaly.de unsichtbar (404) | Ein Projekt, gemeinsame Bausteine und Design; die Trennung entsteht durch Adresse, Anmeldung und Rechteprüfung | 2026-12-09 |
+| Getrennte Anmeldung durch adressgebundene Anmelde-Cookies (keine gemeinsame Cookie-Domain) | Erfüllt „eigene Anmeldung“ ohne Zusatzaufwand | 2026-12-09 |
+| Lokal admin.localhost:3000, Test admin-test.lokaly.de, Live admin.lokaly.de; Admin-Adresse als Einstellung (`ADMIN_HOST`) | Gleiches Verhalten in allen Umgebungen, keine fest eingebauten Adressen | 2026-12-09 |
+| 8 Stunden Inaktivität über eigene Tabelle „Admin-Sitzungen“, geprüft im Türsteher (Aktualisierung höchstens alle paar Minuten) | Die Supabase-Einstellung gibt es nur im kostenpflichtigen Tarif und gälte für alle Konten | 2026-12-09 |
+| Admin-Protokoll als nur anfügbare Tabelle; Schreiben nur über eine Datenbank-Funktion im selben Schritt wie die Änderung; Anmelde-Ereignisse schreibt der Server | Kein Eintrag ohne Änderung und umgekehrt; niemand kann Einträge ändern oder löschen | 2026-12-09 |
+| Aufbewahrungsklasse je Eintrag (Geld 10 Jahre / Standard 3 Jahre), tägliches Löschen per Datenbank-Zeitplaner (wie PROJ-1) | Fristen werden automatisch eingehalten | 2026-12-09 |
+| Bereichs-Verzeichnis im Code als Quelle für Menü und Aufgaben-Kacheln | Neue Admin-Features erscheinen durch einen Eintrag, ohne Umbau von Menü und Startseite | 2026-12-09 |
+| Keine E-Mail-Links auf admin.lokaly.de (Passwort-Zurücksetzen auf lokaly.de) | Keine zusätzlichen Weiterleitungsadressen in Supabase, weniger Angriffsfläche | 2026-12-09 |
+| Suchmaschinen-Sperre und Einbettungsverbot nur für die Admin-Adresse | Schutz des Admin-Panels, ohne den Shop zu beeinflussen | 2026-12-09 |
+| Keine neuen Pakete (shadcn Sidebar u. a. vorhanden) | Weniger Abhängigkeiten | 2026-12-09 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Überblick
+Das Admin-Panel ist **kein zweites Projekt**. Es ist ein eigener Bereich in der bestehenden Web-App, die unter zwei Adressen läuft:
+- **lokaly.de** zeigt den Shop.
+- **admin.lokaly.de** zeigt ausschließlich das Admin-Panel.
+
+Der vorhandene **Türsteher** (`src/proxy.ts`, aus PROJ-2) erkennt an der Adresse, welcher Teil gemeint ist:
+- Anfragen an admin.lokaly.de leitet er intern in den Admin-Bereich.
+- Auf lokaly.de ist der Admin-Bereich unsichtbar und liefert „Seite nicht gefunden“.
+
+Was wir damit sparen:
+- Code, Design-System und Anmeldebausteine aus PROJ-2 werden mitbenutzt.
+- Es gibt nur ein Projekt in Vercel, ohne zusätzliche Kosten.
+
+**Getrennte Anmeldung ohne Mehraufwand:** Browser speichern die Anmeldung pro Adresse. Wer auf lokaly.de angemeldet ist, ist es auf admin.lokaly.de deshalb nicht, und umgekehrt. Genau das verlangt die Spec.
+
+| Umgebung | Shop | Admin-Panel | Datenbank |
+|---|---|---|---|
+| Live | lokaly.de | admin.lokaly.de | Live-Projekt |
+| Test | (Test-Adresse, kommt mit /deploy) | admin-test.lokaly.de | Testprojekt |
+| Lokal | localhost:3000 | admin.localhost:3000 | Testprojekt |
+
+`admin.localhost` funktioniert in Chrome, Firefox und Safari ohne Einrichtung.
+
+### A) Bildschirme und Bausteine
+```
+admin.lokaly.de
++-- Anmeldung (ohne Seitenleiste, schlichte Karte)
+|   +-- Schritt 1: E-Mail + Passwort  (+ Link „Passwort vergessen?“ → lokaly.de)
+|   +-- Schritt 2: 6-stelliger Code   (Baustein aus PROJ-2)
+|   +-- Pflicht-Einrichtung Zwei-Faktor, falls noch keiner (Baustein aus PROJ-2)
+|   +-- Hinweis „Kein Zugang zum Admin-Bereich“ (Konto ohne Admin-Rolle)
+|
++-- Admin-Rahmen (alle Seiten nach der Anmeldung)
+|   +-- Band „Testumgebung“ (nur Test, auch auf der Anmeldung; vorhandener Baustein)
+|   +-- Seitenleiste (shadcn „Sidebar“, schon installiert)
+|   |   +-- LOKALY-Logo + „Admin“, Umgebung („Live“ dezent)
+|   |   +-- Menü: Start, [gebaute Bereiche mit Zähler], Protokoll
+|   |   +-- einklappbar (Tablet)
+|   +-- Kopfzeile: Vorname, „Abmelden“
+|
++-- Start
+|   +-- „Hallo [Vorname]“
+|   +-- Aufgaben-Kacheln (je gebautem Bereich: Titel, Zähler, Link)
+|   |   +-- je Kachel eigener Ladezustand / Fehler „erneut versuchen“
+|   +-- „Alles erledigt“ bzw. Begrüßung, solange noch kein Bereich existiert
+|
++-- Protokoll
+|   +-- Filter: Admin, Bereich, Zeitraum
+|   +-- Tabelle (seitenweise, neueste zuerst), Link zum betroffenen Objekt
+|   +-- „Noch keine Einträge“
+|
++-- „Seite nicht gefunden“ (Admin-Variante)
+```
+
+**Bereichs-Verzeichnis:** Eine zentrale Liste im Code beschreibt jeden Admin-Bereich mit Name, Symbol, Adresse und, falls vorhanden, einer Abfrage für „offene Aufgaben“. Menü und Startseite bauen sich aus dieser Liste auf. Ein späteres Feature wie PROJ-6 trägt sich dort mit einer Zeile ein und erscheint danach automatisch im Menü und als Kachel. PROJ-4 selbst bringt nur „Start“ und „Protokoll“ mit.
+
+### B) Daten
+**Admin-Protokoll.** Neue Tabelle. Jeder Eintrag enthält:
+- Zeitpunkt
+- Admin (Konto und Name zum Zeitpunkt der Aktion)
+- Bereich, z. B. „Händler“ oder „Geschenkkarten“
+- Aktion, z. B. „freigegeben“ oder „gesperrt“
+- betroffenes Objekt (Art und Kennung, für den Link)
+- Begründung (optional)
+- Aufbewahrungsklasse: „Geld“ (10 Jahre) oder „Standard“ (3 Jahre)
+- Löschdatum, das sich aus der Klasse ergibt
+- Zusatzangaben, z. B. Betrag oder alter und neuer Wert
+
+Regeln für die Tabelle:
+- **Nur anfügen:** Niemand kann Einträge ändern oder löschen, auch Admins nicht und auch nicht über die Schnittstelle. Admins dürfen nur lesen, und nur mit Zwei-Faktor (bestehende Admin-Prüfung aus PROJ-2).
+- **Schreiben** geht nur über eine zentrale Datenbank-Funktion „Admin-Aktion protokollieren“. Spätere Features rufen sie im selben Schritt auf wie ihre eigentliche Änderung. Es entsteht also nie eine Änderung ohne Protokolleintrag und nie ein Eintrag ohne Änderung.
+- **Anmelde-Ereignisse** (angemeldet, abgemeldet, abgewiesen) schreibt der Server der Web-App. Bei abgewiesenen Konten fehlen ja gerade die Admin-Rechte.
+- **Aufräumen:** Ein täglicher Datenbank-Job löscht Einträge, deren Löschdatum erreicht ist. Er nutzt denselben Zeitplaner wie die Gewerbenachweise in PROJ-1.
+
+**Admin-Sitzungen (für die 8 Stunden Inaktivität).** Kleine Tabelle mit je einer Zeile pro Admin-Anmeldung:
+- Sitzungskennung
+- Konto
+- Beginn
+- letzte Aktivität
+
+Der Türsteher aktualisiert „letzte Aktivität“ höchstens alle paar Minuten. Liegt sie mehr als 8 Stunden zurück, meldet er ab und speichert die zuletzt geöffnete Seite als Rücksprungziel. Die Tabelle ist nur für den Server zugänglich.
+
+**Umgebung:** Ob Test oder Live, steht schon in der Einstellung `NEXT_PUBLIC_APP_ENV` aus PROJ-1. Daraus ergeben sich das Testband und die Anzeige „Live“.
+
+### C) Abläufe
+**Anmeldung auf admin.lokaly.de**
+1. E-Mail und Passwort, mit derselben neutralen Fehlermeldung und Bremse wie auf lokaly.de.
+2. Der Server prüft die Rolle. Ohne Admin-Rolle meldet er sofort wieder ab, zeigt „Kein Zugang“ und protokolliert „abgewiesen“.
+3. Mit Admin-Rolle folgt der Code. Ohne eingerichteten zweiten Faktor folgt zuerst die Einrichtung.
+4. Erfolgreich: Der Server protokolliert „angemeldet“, legt die Admin-Sitzung an und öffnet die Start- bzw. Rücksprungseite.
+
+**Bei jeder Seite** prüft der Türsteher:
+- ob die Adresse admin.lokaly.de ist
+- ob jemand angemeldet ist
+- ob das Konto Admin ist
+- ob der Code eingegeben wurde
+- ob es nicht länger als 8 Stunden inaktiv war
+
+Fehlt etwas, geht es zur Admin-Anmeldung. Zusätzlich prüft die Datenbank bei jedem Datenabruf selbst Rolle und Zwei-Faktor (PROJ-2). Selbst ein Fehler im Türsteher gibt also keine Daten frei.
+
+**Schutz vor Suchmaschinen und Einbettung:** Für admin.lokaly.de setzt der Türsteher zwei Anweisungen:
+- „Nicht indizieren“ für Suchmaschinen
+- „Nicht in fremde Seiten einbetten“
+
+Zusätzlich gibt es eine eigene robots-Datei, die alles sperrt.
+
+### D) Technische Entscheidungen (warum)
+- **Eine App mit zwei Adressen statt zwei Projekten:** Das Design-System, die Anmeldebausteine und die Datenbankanbindung gibt es nur einmal. Die Trennung entsteht durch die Adresse, die getrennte Anmeldung und die doppelte Rechteprüfung. Ein eigenes Projekt brächte nur doppelten Pflegeaufwand.
+- **Inaktivität in einer eigenen Tabelle statt einer Supabase-Einstellung:** Die passende Supabase-Einstellung gibt es nur im kostenpflichtigen Tarif, und sie würde für alle Konten gelten. Kunden sollen aber angemeldet bleiben.
+- **Protokoll in der Datenbank, nur anfügbar, mit Schreibfunktion:** Nur so lässt sich garantieren, dass eine Änderung und ihr Eintrag immer zusammen gespeichert werden und niemand Einträge verändert.
+- **Aufräumen per Datenbank-Job:** Löschfristen werden automatisch eingehalten, ohne dass jemand daran denken muss.
+- **Bereichs-Verzeichnis:** Neue Admin-Features brauchen keine Änderung an Menü oder Startseite.
+- **Keine E-Mail-Links auf admin.lokaly.de:** Bestätigung, Passwort-Zurücksetzung und Ähnliches bleiben auf lokaly.de. Dadurch muss in Supabase keine zusätzliche Adresse freigegeben werden.
+
+### E) Pakete
+Keine neuen Pakete. Alles Nötige ist vorhanden: shadcn/ui (Sidebar, Table, Card, Select, Pagination, Badge), Supabase und die Bausteine aus PROJ-2.
+
+### F) Arbeitspakete
+- **/frontend:**
+  - Weiche nach Adresse im Türsteher
+  - Admin-Anmeldung, Admin-Rahmen mit Seitenleiste, Startseite mit Kacheln aus dem Verzeichnis, Protokollseite
+  - Fehlerseite, robots-Datei, Schutz-Anweisungen
+- **/backend:**
+  - Tabellen Admin-Protokoll und Admin-Sitzungen mit Regeln
+  - Funktion „Admin-Aktion protokollieren“
+  - Protokollieren der Anmelde-Ereignisse
+  - täglicher Aufräum-Job
+  - Neue Einstellung für die Admin-Adresse (z. B. `ADMIN_HOST`). Sie kommt in `.env.local.example`; das trägt der Gründer selbst ein.
+
+### G) Manuelle Schritte für den Gründer (Anleitung folgt in /deploy)
+- In Vercel die Adressen admin.lokaly.de und admin-test.lokaly.de dem Projekt zuordnen.
+- Beim Anbieter von lokaly.de die beiden Subdomains auf Vercel zeigen lassen (je ein DNS-Eintrag).
 
 ## QA Test Results
 _To be added by /qa_
