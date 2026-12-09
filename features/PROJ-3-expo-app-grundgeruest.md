@@ -1,6 +1,6 @@
 # PROJ-3: Expo-App-Grundgerüst
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2026-12-08
 **Last Updated:** 2026-12-08
 
@@ -295,7 +295,138 @@ Bausteine (Knopf, Eingabefeld, Passwortfeld, Code-Feld, Karte, Hinweis, Dialog) 
 - Neue Umgebungsvariablen (Website, erst mit Apple-Konto bzw. App-Signatur): `APPLE_TEAM_ID`, `ANDROID_CERT_FINGERPRINTS`.
 
 ## QA Test Results
-_To be added by /qa_
+
+**Getestet:** 2026-12-09
+**App:** Web-Vorschau der Expo-App in Handygröße (390 × 844, Chrome), verbunden mit dem Testprojekt `qtmkqdovskvviccecucg`
+**Tester:** QA Engineer (AI)
+**Automatisch:** `npm run test:e2e:app` (22 Tests, `tests/app/PROJ-3-expo-app-grundgeruest.spec.ts`), App-Unit-Tests (Jest), Server-Funktion live gegen das Testprojekt (15 Prüfungen, im Backend-Schritt)
+
+> **Ohne echtes Handy nicht prüfbar** (markiert als ⏸ blockiert): native Apple-/Google-Anmeldung, App-Links aus E-Mails, Notch/Navigationsleiste, Update-Sperre (nur iPhone/Android), Korrektur-Updates und Installation der Test-App (brauchen Expo-Konto/EAS bzw. Apple-Entwicklerkonto). Diese Punkte prüft der Gründer mit Expo Go bzw. der eigenen Test-App.
+
+### Acceptance Criteria Status
+
+#### Start und Navigation
+- [x] Erster Start ohne Anmeldung: Einkaufs-Tabs Entdecken · Suche · Merkliste · Konto, „Entdecken“ ausgewählt
+- [x] Tabs ohne Inhalt zeigen Platzhalter im LOKALY-Design
+- [x] Merkliste ohne Konto: Einladung „Anmelden oder registrieren“, danach zurück zur Merkliste
+- [x] Lokaly Sans, Tealy nur für die Hauptaktion, immer hell – auch bei dunkler Systemeinstellung
+- [ ] ⏸ Notch, Dynamic Island, Android-Navigationsleiste – nur auf Geräten prüfbar (Code: Abstände aus den sicheren Bereichen; siehe BUG-5)
+
+#### Anmeldung und Konto
+- [x] Ablauf wie im Web: E-Mail → Passwort bzw. „Konto anlegen“ (Vorname, Passwort, Datenschutz-Hinweis); gleiche Meldungen, verrät nicht, ob eine Adresse registriert ist (falsches Passwort, vorhandene Adresse bei „Konto anlegen“)
+- [ ] ⏸ Apple/Google nativ – nur in der eigenen Test-App bzw. auf dem iPhone (in Expo Go erscheint für Google ein freundlicher Hinweis)
+- [x] Passwort vergessen: gleiche Bestätigung für jede Adresse; der Link führt zu „Neues Passwort festlegen“ und das neue Passwort gilt (Mail-Zustellung selbst: wie PROJ-2 blockiert bis zur Brevo-Einrichtung)
+- [x] Zwei-Faktor: Code ist Pflicht, vorher kein Zugriff auf Konto; falscher Code wird abgelehnt
+- [x] Kontoeinstellungen: Vorname, E-Mail (gleiche Adresse abgelehnt), Passwort (altes Passwort geprüft, andere Geräte abgemeldet), verbundene Anmeldungen, Zwei-Faktor einrichten, Konto löschen
+- [x] Admin ohne zweiten Faktor muss ihn zuerst einrichten; kein Admin-Bereich in der App; Zwei-Faktor für Admins nicht abschaltbar
+- [x] Angemeldet bleiben nach Neustart (in der Vorschau geprüft; auf dem Handy verschlüsselt gespeichert, Schlüssel im Schlüsselbund – Code geprüft)
+- [x] Abmelden → Besucher im Einkaufs-Modus
+- [x] Konto löschen → abgemeldet, Besucher, Konto wirklich gelöscht (falsches Passwort abgelehnt)
+
+#### Händler-Modus „Mein Laden“
+- [x] Ohne Händler-Rolle kein Umschalter; „Mein Laden“ auch per direkter Adresse nicht erreichbar
+- [x] Mit Händler-Rolle: Tabs Bestellungen · Produkte · Laden · Konto (Platzhalter), „Zum Einkaufen wechseln“
+- [x] Zuletzt „Mein Laden“ → Start in „Mein Laden“
+- [ ] Rolle entzogen: beim nächsten Anmelden korrekt Einkaufs-Modus ohne Umschalter. **Aber** beim Öffnen der App mit noch gültiger Anmeldung bleibt „Mein Laden“ bis zur Erneuerung (bis 1 Stunde) → BUG-2
+- [x] Gemerkter Modus gilt pro Konto (anderes Konto startet im Einkaufs-Modus; Händler kommt in „Mein Laden“ zurück)
+
+#### Links aus E-Mails
+- [x] Bestätigungs-Link: Adresse bestätigt, angemeldet, Willkommens-Hinweis (Bildschirm `/auth/bestaetigen` der App; ⏸ Öffnen der App durch den Link braucht Domain + Apple-Team-ID/Android-Fingerabdruck)
+- [x] Passwort-Link öffnet „Neues Passwort festlegen“ (gleiche Einschränkung ⏸ beim Öffnen durch den Link)
+- [ ] ⏸ Link zur E-Mail-Änderung – nicht ohne echte Mail prüfbar (wie PROJ-2)
+- [x] App nicht installiert / am Computer: Links funktionieren wie bisher auf der Website (PROJ-2-Tests weiter grün; die App beansprucht nur `/auth/bestaetigen`)
+- [x] Abgelaufener/ungültiger Link: verständliche Meldung mit Weg zu einem neuen Link
+
+#### Verbindung und Updates
+- [x] Ohne Internet: Hinweis „Keine Internetverbindung“ mit „Erneut versuchen“, App bleibt bedienbar und angemeldet (aber beim Speichern siehe BUG-3)
+- [x] Verbindung zurück: Hinweis verschwindet, Seiten laden normal
+- [ ] ⏸ Update-Sperre – nur auf iPhone/Android aktiv (Tabelle, Admin-Befehl und Versionsvergleich sind getestet)
+- [ ] ⏸ Korrektur-Updates – brauchen Expo-Konto/EAS
+
+#### Test und Live
+- [x] Test-App: Testprojekt und Hinweis „Testumgebung“ (Live-Variante noch nicht baubar, ohne Live-Projekt)
+- [ ] ⏸ Installation der Test-App ohne Store – braucht Expo-Konto (Android) bzw. Apple-Entwicklerkonto (iPhone)
+
+### Edge Cases Status
+- [x] Händler in „Mein Laden“ meldet sich ab → Besucher im Einkaufs-Modus; beim nächsten Anmelden wieder „Mein Laden“
+- [ ] Händler-Rolle kommt hinzu / wird entzogen, während die App offen ist → greift erst mit der Erneuerung der Anmeldung (bis 1 Stunde), wie in der Spec erlaubt; beim Entziehen siehe BUG-2
+- [x] E-Mail-Link öffnet die App, aber ein anderes Konto war angemeldet → Konto aus der Mail ist angemeldet, Konto-Tab zeigt dessen Adresse
+- [ ] Verbindung bricht beim Speichern ab → keine Rückmeldung, solange offline; danach allgemeine Fehlermeldung; nichts doppelt gespeichert → BUG-3
+- [x] Konto anderswo gelöscht → alte Anmeldung ist für den Server wirkungslos (401), die App zeigt nach dem Erneuern den Besucher-Zustand
+- [ ] ⏸ Apple „E-Mail verbergen“, große Schrift, alte Betriebssysteme – nur auf Geräten prüfbar
+- [ ] Direkter Aufruf der Anmelde-Karte (z. B. „Link ungültig“ → „Zur Anmeldung“) → BUG-1
+- [ ] Direkter Aufruf von `/konto/einstellungen` beim App-Start → BUG-4
+
+### Security Audit Results
+- [x] Geschützte Bereiche: Besucher erreichen weder Kontoeinstellungen noch „Mein Laden“ (auch nicht per direkter Adresse); Kunden ohne Rolle kommen nicht in „Mein Laden“
+- [x] Rechte prüft die Datenbank: Mindestversionen für alle lesbar, aber weder mit noch ohne Konto änderbar
+- [x] Konto löschen: ohne Anmeldung 401, Admin 403, Passwort Pflicht; nach dem Löschen ist die alte Anmeldung wirkungslos
+- [x] Eingaben werden als Text angezeigt: Vorname mit HTML/Skript (`<img onerror>`, `<b>`) wird nicht ausgeführt
+- [x] Rücksprung-Ziel nach der Anmeldung nur innerhalb der App (externe Adresse wird ignoriert)
+- [x] Keine geheimen Schlüssel im App-Paket (iPhone- und Android-Bündel durchsucht; „sb_secret_“ kommt nur als Prüftext der Supabase-Bibliothek vor)
+- [x] Anmeldung auf dem Handy verschlüsselt (AES-Schlüssel im Schlüsselbund/Keystore, „nach erstem Entsperren“)
+- [x] Fehlermeldungen verraten nicht, ob eine Adresse registriert ist
+- [ ] Hinweis (kein Fehler): Die Passwortprüfung von „Konto löschen“ läuft vom Supabase-Server aus; die Begrenzung der Anmeldeversuche pro Gerät greift dort nur eingeschränkt. Voraussetzung für einen Angriff ist bereits eine gültige Anmeldung des Kontos.
+
+### Regression
+- [x] Website: Vitest 67/67, Playwright PROJ-2 35/35 (Chrome). Ein erster Lauf direkt nach den App-Tests hatte 1 Fehlschlag bei 17 statt 6 Minuten Laufzeit (Supabase-Anmeldebegrenzung durch viele Anmeldungen kurz hintereinander); Wiederholung vollständig grün
+- [x] Middleware-Änderung (`/.well-known/` ausgenommen) ohne Auswirkung auf Anmeldung und geschützte Seiten
+- [x] App: Typprüfung, Lint, Jest 5/5
+
+### Bugs Found
+
+#### BUG-1: Anmelde-Karte schließt sich nach der Anmeldung nicht, wenn sie direkt geöffnet wurde
+- **Severity:** Medium
+- **Steps to Reproduce:**
+  1. App über einen ungültigen E-Mail-Link öffnen → „Dieser Link funktioniert nicht mehr“ → „Zur Anmeldung“ (oder `/anmelden` direkt aufrufen)
+  2. Mit E-Mail und Passwort anmelden
+  3. Erwartet: Karte schließt sich, Konto-Tab bzw. vorheriger Bildschirm
+  4. Tatsächlich: Man ist angemeldet, sieht aber weiter „Mit Passwort anmelden“; erst „Schließen“ führt weiter
+- **Ursache (Hinweis):** Ohne Rücksprung-Ziel und ohne darunterliegenden Bildschirm wird nach dem Anmelden nicht weiternavigiert
+- **Priority:** Fix before deployment
+
+#### BUG-2: Entzogene Händler-Rolle wirkt beim Öffnen der App erst nach Erneuerung der Anmeldung
+- **Severity:** Low
+- **Steps to Reproduce:**
+  1. Händler wechselt zu „Mein Laden“
+  2. Gründer entzieht die Rolle (`npm run admin -- revoke … merchant`)
+  3. App neu öffnen
+  4. Erwartet (Spec): Einkaufs-Modus, kein Umschalter
+  5. Tatsächlich: „Mein Laden“ bleibt sichtbar, bis die Anmeldung erneuert wird (bis 1 Stunde); beim nächsten Anmelden korrekt
+- **Hinweis:** Daten sind geschützt (die Datenbank prüft die Rolle). Lösung z. B.: beim App-Start die Anmeldung einmal erneuern
+- **Priority:** Fix in next sprint
+
+#### BUG-3: Speichern ohne Internet gibt keine Rückmeldung
+- **Severity:** Medium
+- **Steps to Reproduce:**
+  1. Kontoeinstellungen öffnen, Internet trennen
+  2. Vornamen ändern → „Speichern“
+  3. Erwartet (Edge Case): Meldung „Keine Internetverbindung“ mit „Erneut versuchen“, Eingabe bleibt
+  4. Tatsächlich: nichts passiert, solange offline (Eingabe bleibt); nach der Rückkehr der Verbindung „Das hat leider nicht geklappt …“; nichts gespeichert, nichts doppelt
+- **Hinweis:** In der Web-Vorschau beobachtet; betrifft voraussichtlich alle Formulare, die die Datenbank direkt aufrufen. Auf dem Handy nachprüfen
+- **Priority:** Fix before deployment
+
+#### BUG-4: Direkter Aufruf der Kontoeinstellungen beim App-Start landet auf „Entdecken“
+- **Severity:** Low
+- **Steps to Reproduce:**
+  1. Angemeldet, App über `/konto/einstellungen` starten (z. B. später per Link)
+  2. Erwartet: Kontoeinstellungen
+  3. Tatsächlich: „Entdecken“ – der geschützte Bereich wird geprüft, bevor der Zwei-Faktor-Stand bekannt ist
+- **Hinweis:** Aktuell verlinkt nichts direkt dorthin (E-Mail-Änderung führt zum Konto-Tab). Wird relevant für spätere Links (z. B. Push-Nachrichten, PROJ-28)
+- **Priority:** Fix in next sprint
+
+#### BUG-5: Tab-Beschriftungen unten knapp
+- **Severity:** Low
+- **Steps to Reproduce:** Web-Vorschau in Handygröße → Unterkante der Tab-Beschriftungen leicht abgeschnitten
+- **Hinweis:** Möglicherweise nur in der Vorschau (dort fehlt der untere Sicherheitsabstand); auf dem Handy prüfen
+- **Priority:** Nice to have
+
+### Summary
+- **Acceptance Criteria:** 30 geprüft – 23 bestanden, 1 teilweise (BUG-2), 6 blockiert (nur auf Geräten bzw. mit Expo-/Apple-Konto prüfbar; bei 2 bestandenen Link-Kriterien ist zusätzlich das Öffnen der App durch den Link blockiert)
+- **Bugs Found:** 5 total (0 critical, 0 high, 2 medium, 3 low)
+- **Security:** Pass (ein Hinweis zur Passwortprüfung in der Server-Funktion, kein Fehler)
+- **Production Ready:** YES – keine Critical/High-Bugs. Empfehlung: BUG-1 und BUG-3 vor dem Test mit Händlern beheben, danach Gerätetest mit Expo Go
+- **Recommendation:** BUG-1 und BUG-3 beheben, dann Gerätetest der blockierten Punkte
 
 ## Deployment
 _To be added by /deploy_
