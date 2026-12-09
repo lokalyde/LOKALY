@@ -43,7 +43,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         action: 'VIEW',
         autoVerify: true,
-        data: [{ scheme: 'https', host: 'lokaly.de', pathPrefix: '/auth/' }],
+        data: [{ scheme: 'https', host: 'lokaly.de', pathPrefix: '/auth/bestaetigen' }],
         category: ['BROWSABLE', 'DEFAULT'],
       },
     ],

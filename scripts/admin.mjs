@@ -1,9 +1,10 @@
-// PROJ-2: Admin commands for the founder (roles and two-factor reset).
+// PROJ-2/PROJ-3: Admin commands for the founder (roles, two-factor reset, app minimum version).
 //
 //   npm run admin -- grant <email> [admin|merchant]
 //   npm run admin -- revoke <email> [admin|merchant]
 //   npm run admin -- reset-2fa <email>
 //   npm run admin -- show <email>
+//   npm run admin -- app-version [ios|android <1.2.0> [store-link]]
 //
 // Uses the secret key from the env file; shows which project it acts on and
 // asks for confirmation before changing anything.
@@ -55,6 +56,8 @@ async function main() {
   console.log(`Projekt: ${projectRef(url)} · ${envLabel}`)
 
   const admin = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  if (args.command === 'app-version') return appVersion(admin, args)
+
   const user = await findUserByEmail(admin, args.email)
   if (!user) {
     console.error(`✗ Kein Konto mit der Adresse ${args.email} gefunden.`)
@@ -102,6 +105,30 @@ async function main() {
   if (args.command === 'revoke') {
     console.log('  Wirkt spätestens nach 1 Stunde auf allen Geräten (beim nächsten Erneuern der Anmeldung).')
   }
+}
+
+async function showAppVersions(admin) {
+  const { data, error } = await admin.from('app_versions').select('platform, min_version, store_url').order('platform')
+  if (error) throw error
+  for (const row of data) {
+    const blocked = row.min_version === '0.0.0' ? 'keine Sperre' : `älter als ${row.min_version} gesperrt`
+    console.log(`${row.platform.padEnd(8)} ${blocked} · Store-Link: ${row.store_url ?? '–'}`)
+  }
+}
+
+async function appVersion(admin, args) {
+  if (!args.platform) return showAppVersions(admin)
+  const what =
+    args.version === '0.0.0'
+      ? `Sperre für ${args.platform} aufheben`
+      : `${args.platform}: alle App-Versionen älter als ${args.version} sperren (Nutzer sehen „Bitte aktualisiere LOKALY“)`
+  if (!(await confirm(`${what}?`))) return console.log('Abgebrochen.')
+  const row = { platform: args.platform, min_version: args.version }
+  if (args.storeUrl) row.store_url = args.storeUrl
+  const { error } = await admin.from('app_versions').upsert(row, { onConflict: 'platform' })
+  if (error) throw error
+  console.log('✓ Gespeichert. Gilt beim nächsten Start der App (spätestens nach einer Stunde).')
+  await showAppVersions(admin)
 }
 
 main().catch((error) => {

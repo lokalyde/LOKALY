@@ -7,7 +7,7 @@ Bauplan der Datenbank. Gilt für das Testprojekt **„LOKALY Test“** (`qtmkqdo
 | Ordner | Inhalt |
 |---|---|
 | `migrations/` | Jede Änderung an der Datenstruktur als nummerierter Schritt. **Nie nachträglich ändern** – Korrekturen immer als neue Migration. |
-| `functions/` | Hintergrund-Funktionen (Edge Functions), z. B. `cleanup-trade-documents` |
+| `functions/` | Server-Funktionen (Edge Functions): `cleanup-trade-documents` (täglicher Aufräum-Job), `delete-account` (Konto löschen aus der App) |
 | `seed/` | Beispieldaten-Module (nur Testprojekt), registriert in `seed/modules.mjs` |
 
 ## Befehle
@@ -16,6 +16,7 @@ Bauplan der Datenbank. Gilt für das Testprojekt **„LOKALY Test“** (`qtmkqdo
 |---|---|
 | `npm run verify:supabase` | Prüft `.env.local`, die Verbindung und die Sicherheitsregeln. Gibt keine Schlüssel aus. |
 | `npm run admin -- grant <email> [admin\|merchant]` | Rolle vergeben (Standard: admin). Zeigt Projekt und fragt nach „ja“. Auch `revoke`, `reset-2fa` (Handy verloren), `show`. Live: `node --env-file=.env.live scripts/admin.mjs …` |
+| `npm run admin -- app-version [ios\|android <1.2.0> [store-link]]` | Mindestversion der App anzeigen bzw. setzen: Ältere Versionen zeigen „Bitte aktualisiere LOKALY“. `0.0.0` = keine Sperre. |
 | `npm run seed:test` | Setzt die Beispieldaten im Testprojekt zurück. Bricht ab, wenn nicht `NEXT_PUBLIC_APP_ENV=test` **und** ein bekanntes Testprojekt eingestellt ist (`scripts/lib/seed-guard.mjs`). |
 
 ## Einstellungen (`.env.local`)
@@ -96,6 +97,19 @@ Die Links zeigen auf `{{ .SiteURL }}/auth/bestaetigen` und funktionieren dadurch
 - Eine entzogene Rolle wirkt spätestens nach 1 Stunde (beim Erneuern der Anmeldung); Sitzungen sofort beenden bietet Supabase per Befehl nicht an.
 - Gelöschte Konten: Profil verschwindet sofort, Gewerbenachweise werden zur sofortigen Löschung eingeplant und vom täglichen Aufräum-Job entfernt.
 
+## App (PROJ-3)
+
+- **Mindestversion:** Tabelle `app_versions` (eine Zeile je `ios`/`android`). Lesen darf jeder, ändern nur der Admin-Befehl `npm run admin -- app-version …`.
+- **Konto löschen:** Edge Function `delete-account`. Gleiche Regeln wie auf der Website: Passwort bzw. Apple/Google-Anmeldung in den letzten 10 Minuten, Admins gesperrt, Gewerbenachweise werden zur Löschung eingeplant. Antwort `{ ok: true }` oder `{ ok: false, error: "…" }`.
+- **Links aus E-Mails öffnen die App:** Die Website liefert `/.well-known/apple-app-site-association` und `/.well-known/assetlinks.json` aus, sobald diese Werte in der Hosting-Umgebung (Vercel) gesetzt sind. Ohne sie öffnen die Links einfach die Website.
+
+| Name | Wert | Woher |
+|---|---|---|
+| `APPLE_TEAM_ID` | 10 Zeichen, z. B. `AB12CD34EF` | Apple-Entwicklerkonto → Membership |
+| `ANDROID_CERT_FINGERPRINTS` | SHA-256-Fingerabdruck(e) `AA:BB:…`, mehrere mit Komma | `npx eas-cli credentials` (Android) bzw. Google Play → App-Signatur |
+
+Die App beansprucht nur Links unter `lokaly.de/auth/bestaetigen` – alles andere (auch die Google-/Apple-Anmeldung im Browser) bleibt auf der Website.
+
 ## Testprojekt wurde pausiert
 
 Supabase pausiert Projekte im kostenlosen Tarif, wenn sie etwa eine Woche kaum genutzt werden (z. B. über Weihnachten). Etwa eine Woche vorher kommt eine Warn-E-Mail an den Besitzer der Organisation, nach dem Pausieren eine Bestätigung. Daten gehen dabei nicht verloren. Das Live-Projekt (Pro-Tarif) wird nie pausiert.
@@ -119,6 +133,7 @@ Supabase pausiert Projekte im kostenlosen Tarif, wenn sie etwa eine Woche kaum g
    `select vault.create_secret('https://<projekt-id>.supabase.co', 'project_url');`
    (Der Code `cleanup_cron_token` wird von der Migration automatisch erzeugt.)
 4. Edge Function `functions/cleanup-trade-documents` veröffentlichen, **mit `verify_jwt = false`**.
+   Edge Function `functions/delete-account` veröffentlichen, **mit `verify_jwt = true`** (Standard).
 5. Neue API-Schlüssel erzeugen und in die Einstellungen der Live-Umgebung eintragen (`NEXT_PUBLIC_APP_ENV=live`).
 6. **Keine** Beispieldaten laden (der Befehl verweigert es ohnehin).
 7. `npm run verify:supabase` gegen die Live-Einstellungen ausführen, Security Advisor prüfen.

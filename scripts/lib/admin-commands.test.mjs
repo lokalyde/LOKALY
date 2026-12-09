@@ -42,3 +42,25 @@ describe('projectRef', () => {
     expect(projectRef('kaputt')).toBeNull()
   })
 })
+
+describe('app-version', () => {
+  it('without arguments shows the current values', () => {
+    expect(parseArgs(['app-version'])).toEqual({ command: 'app-version' })
+  })
+  it('sets a minimum version, optionally with a store link', () => {
+    expect(parseArgs(['app-version', 'ios', '1.2.0'])).toEqual({ command: 'app-version', platform: 'ios', version: '1.2.0' })
+    expect(parseArgs(['app-version', 'android', '0.0.0', 'https://play.google.com/store/apps/details?id=de.lokaly.app'])).toEqual({
+      command: 'app-version',
+      platform: 'android',
+      version: '0.0.0',
+      storeUrl: 'https://play.google.com/store/apps/details?id=de.lokaly.app',
+    })
+  })
+  it('rejects bad platforms, versions and links', () => {
+    expect(() => parseArgs(['app-version', 'windows', '1.0.0'])).toThrow(UsageError)
+    expect(() => parseArgs(['app-version', 'ios'])).toThrow(UsageError)
+    expect(() => parseArgs(['app-version', 'ios', '1.2'])).toThrow(UsageError)
+    expect(() => parseArgs(['app-version', 'ios', '1.2.0', 'http://x.de'])).toThrow(UsageError)
+    expect(() => parseArgs(['app-version', 'ios', '1.2.0', 'https://x.de', 'mehr'])).toThrow(UsageError)
+  })
+})

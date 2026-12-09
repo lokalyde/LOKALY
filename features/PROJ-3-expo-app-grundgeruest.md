@@ -278,6 +278,22 @@ Bausteine (Knopf, Eingabefeld, Passwortfeld, Code-Feld, Karte, Hinweis, Dialog) 
 - Website nach dem Umbau: Vitest 54/54, Produktions-Build, Playwright 35/35 (Chrome).
 - Noch offen auf echten Geräten: Darstellung der Tab-Beschriftung (in der Web-Vorschau unten knapp), Notch/Navigationsleiste, Apple/Google, App-Links.
 
+## Implementation Notes (Backend)
+**Stand 2026-12-09 – Server-Teile gebaut und im Testprojekt geprüft.**
+
+- **Tabelle `app_versions`** (Migration `20261209090000_app_versions.sql`): je Plattform `min_version` (Format 1.2.0) und `store_url` (nur https). RLS an; lesen dürfen alle (auch ohne Konto), ändern nur mit dem geheimen Schlüssel. Start: `0.0.0` = keine Sperre.
+- **Admin-Befehl:** `npm run admin -- app-version` zeigt die Werte, `npm run admin -- app-version ios 1.2.0 [store-link]` setzt sie (fragt nach „ja“).
+- **Edge Function `delete-account`** (`supabase/functions/delete-account/`, `verify_jwt = true`): Nutzer wird beim Auth-Server geprüft; Admins → 403; Passwort-Konten brauchen das Passwort, Apple/Google-Konten eine Anmeldung in den letzten 10 Minuten; Gewerbenachweise werden eingeplant; Konto und Profil werden gelöscht. Die Regeln liegen in `rules.ts` (Vitest-Tests).
+- **Verknüpfungsdateien** `/.well-known/apple-app-site-association` und `/.well-known/assetlinks.json` (Website): erscheinen erst, wenn `APPLE_TEAM_ID` bzw. `ANDROID_CERT_FINGERPRINTS` gesetzt sind, sonst 404. Die Middleware lässt `/.well-known/` aus.
+- **Korrektur aus dem Frontend:** Die Android-App beansprucht nur noch `/auth/bestaetigen` (vorher `/auth/`). Sonst hätte „Mit Google anmelden“ im Handy-Browser mitten im Ablauf die App geöffnet.
+
+**Geprüft gegen das Testprojekt** (Testkonten danach gelöscht): Mindestversionen lesbar ohne Konto, nicht änderbar mit und ohne Konto; „Konto löschen“ ohne Anmeldung 401, ohne/mit falschem Passwort 400, ungültige Eingabe 400, Admin 403 (Konto bleibt), mit richtigem Passwort gelöscht inkl. Profil, Gewerbenachweis eingeplant, alte Anmeldung danach wirkungslos. Security Advisor: keine neuen Hinweise.
+
+**Offen / Hinweise**
+- Die Website nutzt für „Konto löschen“ weiter ihre eigene Server-Aktion (gleiche Regeln). Später kann sie auf die Funktion umgestellt werden; dann gibt es die Logik nur einmal.
+- Die Passwortprüfung der Funktion läuft vom Supabase-Server aus. Die Begrenzung der Anmeldeversuche pro Gerät greift dort daher nur bedingt. Das Risiko ist gering, weil ein Angreifer dafür bereits die Anmeldung des Kontos bräuchte.
+- Neue Umgebungsvariablen (Website, erst mit Apple-Konto bzw. App-Signatur): `APPLE_TEAM_ID`, `ANDROID_CERT_FINGERPRINTS`.
+
 ## QA Test Results
 _To be added by /qa_
 
