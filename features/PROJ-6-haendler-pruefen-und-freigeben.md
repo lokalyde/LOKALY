@@ -1,6 +1,6 @@
 # PROJ-6: Admin-Panel: Händler prüfen und freigeben
 
-## Status: Approved
+## Status: In Progress
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 
@@ -408,6 +408,12 @@ Persönliche Texte werden maskiert, Zeilenumbrüche bleiben erhalten. 6 Unit-Tes
 - Die Texte der Ablehnungsgründe und Mails sind Entwürfe (siehe Open Questions).
 - App (Expo): Die Händler-Ansicht der Kontoseite folgt mit den App-Bildschirmen aus PROJ-5.
 
+**Nachbesserung nach QA (2026-12-10)**
+- **BUG-1 behoben:** Unter „Bestätigungen“ steht jetzt bei beiden Häkchen der Zeitpunkt („am 10.12.2026, 21:46 Uhr“), bei den Bedingungen zusätzlich die Fassung (z. B. `entwurf-2026-12`). Die Werte lieferte die Datenbank schon. Neu ist das Feld `confirmations` in den Detaildaten (`review.ts`, `data.ts`), das an `application-details.tsx` weitergereicht wird. Die gemeinsame Antragsstruktur aus PROJ-5 bleibt unverändert.
+- **BUG-2 behoben:** Migration `20261210170000_seller_review_qa_fixes.sql` (im Testprojekt angewendet). `submit_seller_application` legt die Eingangsbestätigung jetzt über `private.enqueue_application_email` an, also mit `application_id`. Scheitert sie, zeigt der Antrag „Mail nicht zugestellt“. Inhalt und Empfänger der Mail sind unverändert.
+- **BUG-3 offen:** Dafür müssen sich die Zugriffsregeln für Läden ändern, und das braucht die Zustimmung des Gründers. Geplant ist das vor PROJ-12.
+- Tests: Die E2E-Reihe hat jetzt 29 Tests (neu: „Eingangsbestätigung nicht zugestellt“, erweitert: „Antrag ansehen“ prüft Zeitpunkt und Fassung). Chrome 29/29, PROJ-5-Reihe 31/31, Unit-Tests 128/128, Lint ohne Fehler.
+
 ## QA Test Results
 
 **Tested:** 2026-12-10
@@ -438,7 +444,7 @@ Persönliche Texte werden maskiert, Zeilenumbrüche bleiben erhalten. 6 Unit-Tes
 - [x] „Entwürfe“ mit „Zuletzt geändert“, nur ansehen, keine Entscheidungs-Knöpfe
 
 #### Antrag ansehen
-- [ ] BUG-1: Alle Angaben, Status mit Datum und Verlauf sind da. Bei den Bestätigungen fehlen aber Zeitpunkt und Bedingungs-Version.
+- [x] Alle Angaben, Status mit Datum und Verlauf, Bestätigungen mit Zeitpunkt und Bedingungs-Version (BUG-1 behoben, erneute QA ausstehend)
 - [x] Fotos groß im Dialog, PDF im Browser. Kurzlebiger signierter Link, das Einbetten ist erlaubt, „In neuem Tab öffnen“ ist vorhanden.
 - [x] Hinweis auf frühere Anträge mit Ergebnis, in der Liste die Marke „Früherer Antrag“
 - [x] Region einstellen: gespeichert und im Protokoll. Sonst sind keine Angaben änderbar.
@@ -486,7 +492,7 @@ Persönliche Texte werden maskiert, Zeilenumbrüche bleiben erhalten. 6 Unit-Tes
 - [x] **Zwei Admins:** Wer zuerst entscheidet, gewinnt. Die Meldung nennt den Namen (Zweita), der getippte Text bleibt stehen.
 - [x] **Zurückgezogen während der Prüfung:** Freigeben wird mit „zurückgezogen“ abgelehnt, es entsteht keine Rolle.
 - [x] **Konto während der Prüfung gelöscht:** Der Dialog meldet „gibt es nicht mehr“, die Seite zeigt den Leerzustand, und die Suche findet nichts mehr.
-- [x] **Mail nicht zugestellt:** Bei einer gescheiterten Entscheidungs-Mail erscheint der Hinweis in Liste und Antrag, mit Telefonnummer. Siehe aber BUG-2.
+- [x] **Mail nicht zugestellt:** Bei einer gescheiterten Entscheidungs-Mail erscheint der Hinweis in Liste und Antrag, mit Telefonnummer. Seit der Behebung von BUG-2 gilt das auch für die Eingangsbestätigung.
 - [x] **Freigegebene Person ist angemeldet:** Die Kontoseite zeigt „Ladenseite einrichten“.
 - [x] **Freigabe entzogen, Person ist angemeldet:** Der Laden ist sofort unsichtbar, auch mit der alten Anmeldung.
 - [x] **Außerhalb der Startregion bzw. unklare PLZ:** „Region zuordnen“ erscheint, Freigeben ist trotzdem möglich.
@@ -509,6 +515,7 @@ Persönliche Texte werden maskiert, Zeilenumbrüche bleiben erhalten. 6 Unit-Tes
 ### Bugs Found
 
 #### BUG-1: Bestätigungen ohne Zeitpunkt und Bedingungs-Version
+- **Status:** Behoben (2026-12-10, /backend)
 - **Severity:** Medium
 - **Steps to Reproduce:**
   1. Einen abgesendeten Antrag im Admin-Panel öffnen.
@@ -517,6 +524,7 @@ Persönliche Texte werden maskiert, Zeilenumbrüche bleiben erhalten. 6 Unit-Tes
 - **Priority:** Fix before deployment. Das ist ein Akzeptanzkriterium und für Nachweise bei Streitfällen wichtig.
 
 #### BUG-2: Gescheiterte Eingangsbestätigung wird nicht als „Mail nicht zugestellt“ angezeigt
+- **Status:** Behoben (2026-12-10, /backend)
 - **Severity:** Low
 - **Steps to Reproduce:**
   1. Antrag absenden. Die Mail „antrag_eingegangen“ geht raus und scheitert (Status `fehlgeschlagen`).

@@ -2,7 +2,7 @@ import { craftName, highlightName, OTHER_CRAFT } from '@shared/seller-applicatio
 import { WEEKDAY_NAMES, WEEKDAYS } from '@shared/seller-application/schemas'
 import type { SellerApplication } from '@shared/seller-application/application'
 import { Badge } from '@/components/ui/badge'
-import { CHANGE_LABELS, type ChangeKey } from '@/lib/seller-review/review'
+import { CHANGE_LABELS, type ChangeKey, type Confirmations } from '@/lib/seller-review/review'
 import { cn } from '@/lib/utils'
 
 /**
@@ -25,6 +25,18 @@ function Section({ title, changed, children }: { title: string; changed?: boolea
   )
 }
 
+const timeFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' })
+
+function When({ at, version }: { at: string | null; version?: string | null }) {
+  if (!at) return null
+  return (
+    <span className="block pl-5 text-sm text-pebble">
+      am <time dateTime={at}>{timeFormat.format(new Date(at))} Uhr</time>
+      {version && <> · Fassung {version}</>}
+    </span>
+  )
+}
+
 function Missing() {
   return <span className="text-pebble">Keine Angabe</span>
 }
@@ -39,7 +51,17 @@ function ExternalLink({ href, children }: { href: string; children: React.ReactN
   )
 }
 
-export function ApplicationDetails({ application: a, email, changes }: { application: SellerApplication; email: string; changes: ChangeKey[] }) {
+export function ApplicationDetails({
+  application: a,
+  email,
+  changes,
+  confirmations,
+}: {
+  application: SellerApplication
+  email: string
+  changes: ChangeKey[]
+  confirmations: Confirmations
+}) {
   const changed = (key: ChangeKey) => changes.includes(key)
   const craft = (slug: string) => (slug === OTHER_CRAFT && a.otherCraft ? `Sonstiges: ${a.otherCraft}` : craftName(slug))
   const instagram = a.instagram.replace(/^@/, '')
@@ -153,8 +175,14 @@ export function ApplicationDetails({ application: a, email, changes }: { applica
 
       <Section title="Bestätigungen">
         <ul className="space-y-1">
-          <li>{a.confirmedOwnProduction ? '✓' : '✗'} Eigene Herstellung bestätigt</li>
-          <li>{a.acceptedTerms ? '✓' : '✗'} Bedingungen für Verkäufer:innen akzeptiert</li>
+          <li>
+            {a.confirmedOwnProduction ? '✓' : '✗'} Eigene Herstellung bestätigt
+            {a.confirmedOwnProduction && <When at={confirmations.ownProductionAt} />}
+          </li>
+          <li>
+            {a.acceptedTerms ? '✓' : '✗'} Bedingungen für Verkäufer:innen akzeptiert
+            {a.acceptedTerms && <When at={confirmations.termsAcceptedAt} version={confirmations.termsVersion} />}
+          </li>
         </ul>
       </Section>
     </div>

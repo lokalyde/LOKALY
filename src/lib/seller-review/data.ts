@@ -121,7 +121,14 @@ function toSubmission(s: SubmissionRow): Submission {
 }
 
 interface DetailRow {
-  application: ApplicationRow & { user_id: string; version: number; decided_at: string | null }
+  application: ApplicationRow & {
+    user_id: string
+    version: number
+    decided_at: string | null
+    confirmed_own_production_at: string | null
+    accepted_terms_at: string | null
+    terms_version: string | null
+  }
   email: string | null
   region: string | null
   files: FileRow[]
@@ -197,6 +204,11 @@ export async function loadReviewDetail(id: string): Promise<ReviewDetail | null>
     rejectionReason: d.rejection_reason,
     rejectionReasons: d.rejection_reasons ?? [],
     mailFailed: d.mail_failed,
+    confirmations: {
+      ownProductionAt: d.application.confirmed_own_production_at ?? null,
+      termsAcceptedAt: d.application.accepted_terms_at ?? null,
+      termsVersion: d.application.terms_version ?? null,
+    },
     ownApplication: d.own_application,
     shop: d.shop,
     decidedAt: d.application.decided_at,

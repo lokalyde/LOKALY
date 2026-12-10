@@ -293,6 +293,10 @@ test('Antrag ansehen: alle Angaben, Status mit Datum und Verlauf', async ({ page
   for (const t of ['Kim InhaberinAnsicht', 'Hauptstraße 5, 23552 Lübeck', '+49451123456', s.email, 'Keramik und Töpferei', 'Wir drehen jede Tasse', 'Eigene Herstellung bestätigt'])
     await expect(page.getByText(t).first()).toBeVisible()
   await expect(page.getByRole('region', { name: 'Verlauf' }).getByText('Antrag abgesendet')).toBeVisible()
+  // Proof in disputes: when each confirmation was given and which terms version.
+  const confirmations = page.getByRole('region', { name: 'Bestätigungen' })
+  await expect(confirmations.getByText(/^am \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2} Uhr$/)).toBeVisible()
+  await expect(confirmations.getByText(/^am .* Uhr · Fassung entwurf-2026-12$/)).toBeVisible()
 })
 
 test('Fotos groß ansehen und Gewerbenachweis (PDF) im Browser, ohne Download', async ({ page }) => {
@@ -605,6 +609,15 @@ test('Konto während der Prüfung gelöscht: „Diesen Antrag gibt es nicht mehr
   await expect(page.getByRole('heading', { name: 'Diesen Antrag gibt es nicht mehr' })).toBeVisible({ timeout: 15_000 })
   await page.goto(`${ADMIN}/verkaeuferinnen?suche=${encodeURIComponent(s.businessName)}`)
   await expect(page.getByText('Nichts gefunden')).toBeVisible()
+})
+
+test('Eingangsbestätigung nicht zugestellt: Hinweis schon in „Zu prüfen“', async ({ page }) => {
+  const s = await seed('Eingangsfehler')
+  const { data } = await svc.from('email_outbox').select('application_id').eq('user_id', s.id).eq('template', 'antrag_eingegangen')
+  expect(data).toEqual([{ application_id: s.appId }])
+  await svc.from('email_outbox').update({ status: 'fehlgeschlagen', last_error: 'Brevo 400' }).eq('user_id', s.id).eq('template', 'antrag_eingegangen')
+  await page.goto(`${ADMIN}/verkaeuferinnen?suche=${encodeURIComponent(s.businessName)}`)
+  await expect(page.getByText('Mail nicht zugestellt')).toBeVisible()
 })
 
 test('Mail nicht zugestellt: Hinweis mit Telefonnummer in Liste und Antrag', async ({ page }) => {

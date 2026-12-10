@@ -298,6 +298,12 @@ export interface EarlierApplication {
   date: string
 }
 
+export interface Confirmations {
+  ownProductionAt: string | null
+  termsAcceptedAt: string | null
+  termsVersion: string | null
+}
+
 export interface ReviewDetail {
   application: SellerApplication
   email: string
@@ -314,6 +320,8 @@ export interface ReviewDetail {
   /** Active reasons for the rejection dialog (from the database). */
   rejectionReasons: RejectionReason[]
   mailFailed: boolean
+  /** When the applicant ticked the two confirmations, and which terms version (proof in disputes). */
+  confirmations: Confirmations
   /** The signed-in admin is the applicant (test application). */
   ownApplication: boolean
   /** Only for approved: shop access state. */

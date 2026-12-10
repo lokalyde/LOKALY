@@ -91,7 +91,7 @@ export default async function SellerReviewDetailPage({ params }: { params: Promi
         <div className="min-w-0 space-y-8">
           <EarlierApplications items={detail.earlier} />
           <div>
-            <ApplicationDetails application={a} email={detail.email} changes={detail.changes} />
+            <ApplicationDetails application={a} email={detail.email} changes={detail.changes} confirmations={detail.confirmations} />
             <ApplicationFiles files={detail.files} changedPhotos={detail.changes.includes('fotos')} changedProofs={detail.changes.includes('nachweise')} />
           </div>
           <ReviewHistory events={detail.history} />
