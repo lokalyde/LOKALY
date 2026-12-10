@@ -1,6 +1,6 @@
 # PROJ-6: Admin-Panel: Händler prüfen und freigeben
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 
@@ -117,6 +117,7 @@ Freigegebenen Händler:innen kann ein Admin die Freigabe auch wieder **entziehen
 - [ ] Texte der Mails (Freigabe, Rückfrage, Ablehnung, Freigabe entzogen, wieder freigeschaltet) abstimmen
 - [ ] Erinnerung, wenn eine Rückfrage lange unbeantwortet bleibt (z. B. nach 14 Tagen)? Und Ablehnung nach längerer Zeit ohne Antwort?
 - [ ] Wie lange wird der Gewerbenachweis nach einer entzogenen Freigabe aufbewahrt? (Vorschlag: wie bei aktiven Händler:innen, solange das Konto besteht)
+- [ ] Feiertage (Schleswig-Holstein) bei „Überfällig“ berücksichtigen? Zum Start nur Mo–Fr.
 
 ## Decision Log
 
@@ -138,12 +139,139 @@ Freigegebenen Händler:innen kann ein Admin die Freigabe auch wieder **entziehen
 ### Technical Decisions
 | Decision | Rationale | Date |
 |----------|-----------|------|
+| Entscheidungen nur über Datenbank-Funktionen (Status, Rolle, Laden, Mail, Verlauf, Protokoll in einem Schritt) | Ganz oder gar nicht; kein Umgehen der Prüfliste über die Schnittstelle; Muster aus PROJ-4/5 | 2026-12-10 |
+| Bearbeitungsstand wird bei jeder Entscheidung mitgeschickt und geprüft | Schutz gegen parallele Admins, Rückzug und Konto-Löschung ohne hängende Sperren | 2026-12-10 |
+| Eingereichte Fassungen bei jedem Absenden speichern (Erweiterung der PROJ-5-Funktion) | Grundlage für „Geändert seit der Rückfrage“ | 2026-12-10 |
+| Interne Notizen am Konto, nicht änderbar oder löschbar | Bleiben nach Freigabe und bei Folgeanträgen sichtbar | 2026-12-10 |
+| Neue Tabelle „Laden“ entsteht bei der Freigabe; Fotos bleiben bis zur Veröffentlichung (PROJ-7) in der vertraulichen Ablage | Nichts öffentlich vor der Veröffentlichung; Freigabe bleibt ein einziger Datenbank-Schritt | 2026-12-10 |
+| Laden-Status „aktiv/entzogen“ ist die maßgebliche Sperre; alle Händler-Rechte (PROJ-7 ff.) prüfen ihn in der Datenbank | Rolle in der Anmeldung kann bis zu 1 Stunde alt sein; der Status wirkt sofort | 2026-12-10 |
+| Kontoseite holt nach Freigabe eine frische Anmeldung | Neue Rolle wirkt beim nächsten Öffnen, wie in der Spec verlangt | 2026-12-10 |
+| Ablehnungsgründe als Datenliste | Liste noch offen, änderbar ohne Code | 2026-12-10 |
+| Liste und Suche über eine Admin-Funktion, die auch die E-Mail-Adresse liefert | E-Mail liegt im geschützten Kontobereich; schnelle Suche über 500+ Anträge | 2026-12-10 |
+| E-Mail-Ausgang verweist auf den Antrag | „Mail nicht zugestellt“ am Antrag anzeigen | 2026-12-10 |
+| „Überfällig“ = mehr als 3 Werktage Mo–Fr, ohne Feiertage | Reicht zum Start, Feiertage später als Liste | 2026-12-10 |
+| Dateien über Links mit wenigen Minuten Gültigkeit, Anzeige durch den Browser | Vertraulich, kein Zusatzpaket | 2026-12-10 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Überblick
+PROJ-6 ist ein neuer Bereich im bestehenden Admin-Panel (PROJ-4). Er trägt sich mit einer Zeile ins Bereichs-Verzeichnis ein und erscheint dadurch automatisch als Reiter „Verkäufer:innen“ und als Kachel auf der Startseite.
+
+Wie in PROJ-4 und PROJ-5 gelten die Regeln **in der Datenbank**:
+- Jede Entscheidung ist eine geprüfte Datenbank-Funktion. Sie kontrolliert Admin-Rolle mit Zwei-Faktor, Status, Prüfliste und Bearbeitungsstand.
+- Sie erledigt alles in einem Schritt, ganz oder gar nicht: Status, Rolle, Laden-Entwurf, Mail in den E-Mail-Ausgang und Eintrag im Admin-Protokoll.
+- Damit ist eine Freigabe ohne Prüfliste auch an der Oberfläche vorbei unmöglich.
+
+Die Seiten laden ihre Daten auf dem Server mit der Anmeldung des Admins. Die Datenbank prüft also bei jedem Abruf selbst, ob ein Admin mit Zwei-Faktor fragt.
+
+### A) Bildschirme und Bausteine
+```
+admin.lokaly.de/verkaeuferinnen
++-- Kopf: Titel „Verkäufer:innen“, Suchfeld (über alle Reiter)
++-- Reiter mit Anzahl: Zu prüfen | Rückfrage | Entwürfe | Freigegeben | Abgelehnt | Zurückgezogen
++-- Liste (Tabelle, ohne Kasten wie das Protokoll)
+|   +-- je Zeile: Ladenname, Ort, Haupt-Gewerk, Region bzw. „Außerhalb der Startregion“,
+|   |   Datum (abgesendet / letzte Änderung / entschieden), Hinweise als Badge:
+|   |   „Überfällig“, „Mail nicht zugestellt“, „Freigabe entzogen“, „Früherer Antrag“
+|   +-- seitenweise (50 je Seite)
++-- Leerzustände je Reiter („Alles geprüft. Keine offenen Anträge.“)
+
+admin.lokaly.de/verkaeuferinnen/<antrag>
++-- Kopf: Ladenname, Status mit Datum, Hinweise (eigener Antrag, Mail nicht zugestellt)
++-- Linke Spalte: Angaben
+|   +-- Laden und Inhaber:in, Adresse, Telefon, E-Mail-Adresse, Website/Instagram
+|   +-- Region (Auswahl: Lübeck, Ostholstein, Außerhalb der Startregion; „Region zuordnen“ wenn leer)
+|   +-- Highlights, Öffnungszeiten, Gewerke, Herstellung
+|   +-- Fotos (Raster, Klick öffnet groß)
+|   +-- Gewerbenachweis (Vorschau im Browser; „Datei kann nicht angezeigt werden“ + Herunterladen)
+|   +-- Bestätigungen mit Zeitpunkt und Version
+|   +-- Nach erneutem Absenden: „Geändert seit der Rückfrage“ markiert die geänderten Angaben
++-- Rechte Spalte (bleibt beim Scrollen sichtbar): Entscheidung
+|   +-- Prüfliste (4 Häkchen)
+|   +-- „Freigeben“ (gesperrt mit Erklärung, bis alle 4 abgehakt sind)
+|   +-- „Rückfrage stellen“ (Dialog mit Text und Zähler)
+|   +-- „Ablehnen“ (Dialog: Grund aus Liste + persönlicher Text)
+|   +-- Bei Freigegebenen stattdessen: „Freigabe entziehen“ bzw. „Wieder freischalten“
++-- Verlauf: abgesendet, Rückfragen, erneut abgesendet, Entscheidungen, Region geändert
++-- Frühere Anträge desselben Kontos mit Ergebnis (Link)
++-- Interne Notizen: Liste mit Datum und Name, Feld „Notiz hinzufügen“
+
+Startseite (PROJ-4): Kachel „Verkäufer:innen prüfen“ mit Zahl „Zu prüfen“ und „davon überfällig“
+```
+
+Bausteine aus shadcn/ui, alle schon installiert: Tabs, Table, Badge, Checkbox, Dialog, AlertDialog (Bestätigen), Textarea, Select, Pagination, Tooltip. Gestaltung wie das übrige Admin-Panel (Airbnb-Leitbild, `PageHeading`, `EmptyState`, `TaskTile`). Optimiert für Desktop, auf dem Tablet stehen die zwei Spalten untereinander.
+
+### B) Daten
+
+**Antrag (bestehend aus PROJ-5), ergänzt um:**
+- Ablehnungsgrund aus der festen Liste (zusätzlich zum vorhandenen persönlichen Text)
+- Bearbeitungsstand (ändert sich bei jeder Änderung; dient dem Erkennen paralleler Bearbeitung)
+
+**Ablehnungsgründe** (neu, als Daten wie Gewerke und Regionen): Kürzel, Text, Reihenfolge, aktiv. So lässt sich die Liste ändern, ohne Code anzufassen.
+
+**Eingereichte Fassungen** (neu): Bei jedem Absenden speichert die Datenbank eine Kopie der Angaben samt Dateiliste. Aus dem Vergleich der letzten beiden Fassungen entsteht „Geändert seit der Rückfrage“. Nur Admins lesen sie. Dafür wird die Absende-Funktion aus PROJ-5 um diesen einen Schritt erweitert.
+
+**Prüf-Verlauf** (neu): je Ereignis Antrag, Art (abgesendet, Rückfrage, erneut abgesendet, freigegeben, abgelehnt, zurückgezogen, Region geändert, Freigabe entzogen, wieder freigeschaltet), Zeitpunkt, Admin, abgehakte Prüfpunkte bzw. Grund und Text. Nur Admins lesen ihn. Das Admin-Protokoll aus PROJ-4 bekommt zusätzlich je Entscheidung einen Eintrag (Bereich „Verkäufer:innen“). Der Verlauf ist die Sicht pro Antrag, das Protokoll die Sicht über alles.
+
+**Interne Notizen** (neu): Konto der Verkäuferin bzw. des Verkäufers, Antrag (zu dem sie geschrieben wurde), Text (max. 2000 Zeichen), Admin mit Name, Zeitpunkt. Sie hängen **am Konto**, nicht nur am Antrag, damit sie nach der Freigabe und bei späteren Anträgen sichtbar bleiben. Nur Admins lesen und fügen hinzu; Ändern und Löschen verweigert die Datenbank wie beim Protokoll.
+
+**Laden** (neu, wird von PROJ-7 und PROJ-12 weiter genutzt):
+- Inhaber-Konto (je Konto höchstens ein Laden), Herkunft (Antrag)
+- Name, Adresse, Region, Telefon, Öffnungszeiten, Highlights, Gewerke, Geschichte (aus „Herstellung“), Website, Instagram
+- Fotos: Verweise auf die Antragsfotos
+- Sichtbarkeit: Entwurf oder veröffentlicht (das Veröffentlichen kommt mit PROJ-7)
+- Freigabe: aktiv oder entzogen, mit Zeitpunkt
+- Lesen: die Inhaberin bzw. der Inhaber und Admins. Öffentlich lesbar nur „veröffentlicht und aktiv“ (Regel entsteht schon jetzt, genutzt ab PROJ-12).
+
+**Rolle:** Die Händler-Rolle steht wie die Admin-Rolle in der Rollenliste des Kontos (PROJ-2). Die Entscheidungs-Funktion setzt bzw. entfernt sie.
+
+**E-Mail-Ausgang (bestehend), ergänzt um:**
+- fünf neue Vorlagen: Freigabe (mit „Ladenseite einrichten“), Rückfrage, Ablehnung, Freigabe entzogen, wieder freigeschaltet
+- Verweis auf den Antrag, damit dort „Mail nicht zugestellt“ erscheinen kann, wenn der Versand endgültig fehlschlägt
+
+### C) Abläufe
+1. **Übersicht und Suche:** Eine Datenbank-Funktion nur für Admins liefert die Liste je Reiter samt Anzahl, Suchtreffer (Ladenname, Ort, Name, E-Mail-Adresse) und den Hinweisen. Die E-Mail-Adresse liegt im geschützten Kontobereich; nur diese Funktion darf sie für Admins herausgeben. „Überfällig“ rechnet die Datenbank: mehr als 3 Werktage (Mo–Fr) seit dem letzten Absenden.
+2. **Antrag öffnen:** Angaben, Dateien, Verlauf, Notizen, frühere Anträge. Fotos und Nachweise kommen als kurzlebige, persönliche Links (wenige Minuten gültig) aus der vertraulichen Ablage; der Browser zeigt PDF und Bilder selbst an.
+3. **Freigeben:** Die Oberfläche schickt die vier Häkchen und den Bearbeitungsstand mit. Die Datenbank prüft alles erneut und erledigt in einem Schritt:
+   - Status „Freigegeben“, Zeitpunkt
+   - Händler-Rolle hinzufügen
+   - Laden-Entwurf aus dem Antrag anlegen (bzw. bei einem früheren, entzogenen Laden nichts doppelt)
+   - Willkommens-Mail in den Ausgang, Eintrag in Verlauf und Protokoll (mit „eigener Antrag“, wenn Admin und Antragsteller:in dieselbe Person sind)
+4. **Rückfrage / Ablehnen:** dieselbe Art Funktion. Ablehnen plant zusätzlich die Löschung des Gewerbenachweises in 30 Tagen über die Löschregel aus PROJ-1 (wie beim Zurückziehen in PROJ-5).
+5. **Parallele Bearbeitung:** Stimmt der mitgeschickte Bearbeitungsstand nicht mehr (anderer Admin hat entschieden, Person hat zurückgezogen oder neu abgesendet, Konto gelöscht), lehnt die Datenbank ab. Die Seite zeigt die passende Meldung („gerade von [Name] bearbeitet“, „zurückgezogen“, „gibt es nicht mehr“) und lädt den neuen Stand. Eingegebene Texte bleiben im Dialog stehen.
+6. **Freigabe entziehen / wieder freischalten:** Funktion mit Begründung. Rolle entfernen bzw. zurückgeben, Laden auf „entzogen“ bzw. „aktiv“ (der vorherige Zustand Entwurf/veröffentlicht bleibt erhalten), Mail, Verlauf, Protokoll. Bestellungen bleiben unberührt.
+7. **Wann die Rolle wirkt:** Die Rolle steckt in der Anmeldung der Person und wird von Supabase spätestens nach einer Stunde erneuert. Damit die Änderung früher greift:
+   - Nach einer Freigabe holt die Kontoseite (Web und App) beim Öffnen eine frische Anmeldung, wenn der Antrag „Freigegeben“ ist, die Rolle aber noch fehlt.
+   - Beim Entziehen ist der Laden sofort unsichtbar, weil die Sichtbarkeit am Laden-Status hängt, nicht an der Rolle.
+   - **Regel für alle späteren Händler-Features (PROJ-7 ff.):** Händler-Rechte prüfen in der Datenbank zusätzlich, dass der Laden „aktiv“ ist. Damit ist ein entzogener Zugang sofort gesperrt, auch wenn die alte Anmeldung noch eine Stunde gilt.
+8. **Mail nicht zustellbar:** Der bestehende Versand (Brevo) markiert eine Mail nach den Wiederholungen als fehlgeschlagen. Antrag und Liste zeigen dann „Mail nicht zugestellt“; die Entscheidung bleibt gültig.
+
+### D) Technische Entscheidungen (warum)
+- **Entscheidungen als Datenbank-Funktionen statt eigener Server-Schnittstellen:** Gleiches Muster wie PROJ-4/5. Nur so laufen Status, Rolle, Laden, Mail und Protokoll garantiert zusammen, und niemand kann Schritte an der Oberfläche vorbei auslassen.
+- **Bearbeitungsstand mitschicken:** Einfachster sicherer Schutz gegen zwei Admins gleichzeitig, ohne Sperren, die hängen bleiben können.
+- **Fassungen beim Absenden speichern:** Nur so lässt sich zuverlässig zeigen, was sich seit der Rückfrage geändert hat. Der Antrag selbst wird ja überschrieben.
+- **Notizen am Konto statt am Antrag:** Bleiben nach der Freigabe und bei Folgeanträgen erhalten, wie in der Spec verlangt.
+- **Fotos bleiben bis zur Veröffentlichung in der vertraulichen Ablage:** Der Laden-Entwurf verweist nur auf die Antragsfotos. In die öffentliche Bildablage kopiert sie erst PROJ-7 beim Veröffentlichen. So ist vor der Veröffentlichung wirklich nichts öffentlich erreichbar, und die Freigabe bleibt ein einziger Datenbank-Schritt.
+- **Laden-Status zusätzlich zur Rolle:** Die Rolle in der Anmeldung kann bis zu einer Stunde alt sein. Der Laden-Status in der Datenbank wirkt sofort. Deshalb ist er die maßgebliche Sperre.
+- **Ablehnungsgründe als Daten:** Die Liste ist noch offen (Open Questions) und kann sich ändern, ohne neuen Code.
+- **„Überfällig“ ohne Feiertage:** Mo–Fr reicht für den Start. Feiertage in Schleswig-Holstein lassen sich später als Liste nachtragen.
+- **PDF-Anzeige durch den Browser:** Kein zusätzliches Paket nötig; Chrome, Firefox und Safari zeigen PDFs selbst an.
+
+### E) Pakete
+Keine neuen Pakete.
+
+### F) Arbeitspakete
+1. **/frontend (Web, Admin-Panel):** Bereich im Verzeichnis und Zähler für die Kachel, Übersicht mit Reitern, Suche und Leerzuständen, Antragsansicht mit Prüfliste, Dialogen, Verlauf, Notizen, Dateivorschau, Hinweis „Geändert seit der Rückfrage“; Kontoseite holt nach der Freigabe eine frische Anmeldung und zeigt „Ladenseite einrichten“ (Ziel kommt mit PROJ-7).
+2. **/backend:** Ablehnungsgründe, eingereichte Fassungen (Erweiterung des Absendens), Prüf-Verlauf, Notizen, Laden, Ergänzungen an Antrag und E-Mail-Ausgang, Regeln (RLS), Funktionen für Liste/Suche, Freigeben, Rückfrage, Ablehnen, Entziehen, Wieder freischalten, Region, Notiz; fünf Mail-Vorlagen im Versanddienst; Beispieldaten fürs Testprojekt (Anträge in allen Status).
+3. **App (Expo):** Nur die Kontoseite: frische Anmeldung nach Freigabe und Hinweis „Ladenseite einrichten“. Das Admin-Panel gibt es nicht in der App.
+4. **Tests:** Unit-Tests für Werktage/„Überfällig“ und den Vergleich der Fassungen; E2E für alle Akzeptanzkriterien inklusive zwei Admins gleichzeitig und Zugriffsschutz.
+
+### G) Manuelle Schritte für den Gründer
+- Ablehnungsgründe und Mail-Texte bestätigen (Open Questions). Bis dahin gelten die Entwürfe.
+- Wie bei PROJ-5: Datenbank-Änderungen mit Lösch-Befehlen spielst du im SQL-Editor ein; ich lege sie dir fertig hin.
 
 ## QA Test Results
 _To be added by /qa_
