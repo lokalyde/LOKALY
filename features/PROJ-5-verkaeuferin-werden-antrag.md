@@ -1,6 +1,6 @@
 # PROJ-5: Händler-Registrierung mit Gewerbenachweis („Verkäufer:in werden“)
 
-## Status: In Review
+## Status: In Progress
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 
@@ -392,6 +392,13 @@ _Stand 2026-12-10, Testprojekt „LOKALY Test“._
 - Beispieldaten fürs Testprojekt (`seed/modules.mjs`) sind noch nicht angelegt. Sie kommen, sobald PROJ-6 Anträge anzeigt.
 - Der Hinweis „E-Mail-Adresse zuerst bestätigen“ erscheint beim Absenden als Meldung. Ein eigener Hinweis beim Öffnen fehlt noch, ist aber selten nötig, weil man sich ohne bestätigte Adresse nicht anmelden kann.
 - Die Bildschirme der App (Expo) fehlen noch.
+
+**Korrekturen nach der ersten QA (2026-12-10, Migration `20261210140000_seller_applications_qa_fixes.sql`, vom Gründer freigegeben)**
+- BUG-1: Im eigenen Ordner sind höchstens 12 Dateien erlaubt, die noch nicht zur Löschung eingeplant sind (neue Regel beim Hochladen). Dateien, die nie zu einem Antrag hinzugefügt wurden, plant der nächtliche Job nach 24 Stunden zur sofortigen Löschung ein.
+- BUG-2: Größe und Dateityp eines Datei-Eintrags übernimmt die Datenbank aus der hochgeladenen Datei, die Angaben des Browsers werden überschrieben.
+- BUG-3: Die ungenutzte Spalte `reviewed_by` ist entfernt. PROJ-6 legt ein Prüf-Protokoll an, das nur Admins lesen.
+- BUG-4 (Mengenbegrenzung) bleibt offen und wird plattformweit gelöst.
+- Eingespielt in zwei Teilen: Upload-Grenze und Dateiprüfung über das Werkzeug, Aufräum-Job und Entfernen der Spalte durch den Gründer im SQL-Editor (enthält Lösch-Befehle).
 
 ## QA Test Results
 
