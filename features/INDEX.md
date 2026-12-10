@@ -21,7 +21,7 @@
 | PROJ-2 | Anmeldung und Rollen | Registrierung/Login, Rollen Kunde, Händler, Admin | P0 | PROJ-1 | Approved | [Spec](PROJ-2-anmeldung-und-rollen.md) | 2026-12-07 |
 | PROJ-3 | Expo-App-Grundgerüst | Native App: Navigation, Design-System (Lokaly Sans, Tealy), Anmeldung | P0 | PROJ-2 | Approved | [Spec](PROJ-3-expo-app-grundgeruest.md) | 2026-12-07 |
 | PROJ-4 | Admin-Panel: Grundgerüst | Eigener Web-Bereich nur für Admins, Navigation, Startübersicht | P0 | PROJ-2 | Approved | [Spec](PROJ-4-admin-panel-grundgeruest.md) | 2026-12-07 |
-| PROJ-5 | Händler-Registrierung mit Gewerbenachweis | „Verkäufer:in werden“: mehrstufiger Antrag (Airbnb-Vorbild) mit Laden, Highlights, Öffnungszeiten, Gewerk, Fotos und Gewerbeanmeldung; Web und App | P0 | PROJ-2, PROJ-3 | In Progress | [Spec](PROJ-5-verkaeuferin-werden-antrag.md) | 2026-12-07 |
+| PROJ-5 | Händler-Registrierung mit Gewerbenachweis | „Verkäufer:in werden“: mehrstufiger Antrag (Airbnb-Vorbild) mit Laden, Highlights, Öffnungszeiten, Gewerk, Fotos und Gewerbeanmeldung; Web und App | P0 | PROJ-2, PROJ-3 | Approved | [Spec](PROJ-5-verkaeuferin-werden-antrag.md) | 2026-12-07 |
 | PROJ-6 | Admin-Panel: Händler prüfen und freigeben | Prüfung von Gewerbenachweis und Wertschöpfung, Freigabe/Ablehnung | P0 | PROJ-4, PROJ-5 | Roadmap | – | 2026-12-07 |
 | PROJ-7 | Ladenseite bearbeiten | Shop-Editor nach Vorbild des Airbnb-Inserate-Editors: übernimmt die Antragsangaben, Geschichte, Fotos, Adresse, Highlights, Öffnungszeiten inkl. Sonderzeiten | P0 | PROJ-5 | Roadmap | – | 2026-12-07 |
 | PROJ-8 | Versand- und Abholoptionen pro Shop | Händler legt fest: Versand, Abholung oder beides, inkl. Versandkosten | P0 | PROJ-7 | Roadmap | – | 2026-12-07 |

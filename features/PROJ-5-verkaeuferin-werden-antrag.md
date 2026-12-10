@@ -1,6 +1,6 @@
 # PROJ-5: Händler-Registrierung mit Gewerbenachweis („Verkäufer:in werden“)
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 
@@ -402,10 +402,10 @@ _Stand 2026-12-10, Testprojekt „LOKALY Test“._
 
 ## QA Test Results
 
-**Tested:** 2026-12-10
+**Tested:** 2026-12-10 (Runde 1), 2026-12-10 (Runde 2: Nachprüfung der Korrekturen aus `69b9ece`)
 **App URL:** http://localhost:3000 (Testprojekt `qtmkqdovskvviccecucg`)
 **Tester:** QA Engineer (AI)
-**Automatisiert:** `tests/PROJ-5-verkaeuferin-werden-antrag.spec.ts` (28 Tests, je Akzeptanzkriterium einer, dazu Randfälle und Darstellung), 117 Unit-Tests (`npm test`), Red-Team-Skript gegen die Datenbank (25 Prüfungen, danach gelöscht)
+**Automatisiert:** `tests/PROJ-5-verkaeuferin-werden-antrag.spec.ts` (31 Tests, je Akzeptanzkriterium einer, dazu Randfälle, Darstellung und die drei Korrekturen), 117 Unit-Tests (`npm test`), Red-Team-Skripte gegen die Datenbank (Runde 1: 25 Prüfungen, Runde 2: 8 Prüfungen plus Lasttest, danach gelöscht)
 
 ### Acceptance Criteria Status
 
@@ -467,7 +467,7 @@ _Stand 2026-12-10, Testprojekt „LOKALY Test“._
 - [x] Gewerk Getränke: keine Besonderheiten
 
 ### Cross-Browser und Darstellung
-- [x] Chrome (Desktop): 28/28
+- [x] Chrome (Desktop): 28/28 (Runde 2: 31/31 mit den neuen Tests)
 - [x] Safari (WebKit, iPhone 13): 28/28
 - [x] Firefox (Desktop): 28/28 (zwei Tests fielen einmal unter Volllast aus – Seite blieb auf „Wird geladen“; einzeln 6/6 grün, daher Last am Entwicklungsserver)
 - [x] 375 / 768 / 1440 px: kein seitliches Scrollen auf Name, Öffnungszeiten, Gewerk, Fotos, Überblick (siehe BUG-10 zur Animation)
@@ -479,14 +479,16 @@ _Stand 2026-12-10, Testprojekt „LOKALY Test“._
 - [x] Dateien: fremde Datei-Verknüpfungen, Überschreiben (upsert), Löschen außerhalb des Protokolls abgelehnt; HTML-Datei abgelehnt
 - [x] Eingaben: `javascript:`-Website abgelehnt; SQL-Zeichen als Text gespeichert; HTML im Ladennamen wird als Text angezeigt (kein Skript)
 - [x] Admin ohne zweiten Faktor sieht nichts; mit zweitem Faktor sieht er Antrag und Nachweis, darf aber über die Schnittstelle nichts ändern
-- [ ] BUG-1: unbegrenzte Uploads in den eigenen Ordner
-- [ ] BUG-2: Größe/Typ im Datei-Eintrag nicht mit der echten Datei abgeglichen
-- [ ] BUG-3: Kennung des prüfenden Admins für Antragstellende sichtbar
-- [ ] BUG-4: keine Mengenbegrenzung beim Speichern
+- [x] BUG-1 behoben: höchstens 12 Dateien im eigenen Ordner (13. und 14. abgelehnt), Kopieren umgeht die Grenze nicht, Hilfsfunktion nicht über die Schnittstelle aufrufbar, normaler Ablauf mit 3 Fotos + 3 Nachweisen klappt (Restpunkt siehe BUG-11)
+- [x] BUG-2 behoben: falsche Größe/Typ werden durch die Werte der gespeicherten Datei ersetzt; Eintrag ohne Datei abgelehnt
+- [x] BUG-3 behoben: keine Prüfer-Kennung im Antrag und in den Ergebnissen der Antrags-Funktionen
+- [ ] BUG-4: keine Mengenbegrenzung beim Speichern (bewusst offen, plattformweite Lösung)
+- [ ] BUG-11: gleichzeitige Uploads können die 12er-Grenze knapp überschreiten
 
 ### Bugs Found
 
 #### BUG-1: Unbegrenzte Datei-Uploads in den eigenen Speicherordner
+- **Status:** Behoben in `69b9ece`, in Runde 2 bestätigt
 - **Severity:** High
 - **Steps to Reproduce:**
   1. Mit einem Konto einen Entwurf anlegen
@@ -496,16 +498,19 @@ _Stand 2026-12-10, Testprojekt „LOKALY Test“._
 - **Priority:** Fix before deployment
 
 #### BUG-2: Größe und Dateityp im Datei-Eintrag ungeprüft
+- **Status:** Behoben in `69b9ece`, in Runde 2 bestätigt
 - **Severity:** Low
 - **Steps to Reproduce:** Datei hochladen, Eintrag mit falscher `size_bytes`/`mime_type` anlegen → wird gespeichert. Admins sehen in PROJ-6 ggf. falsche Angaben
 - **Priority:** Fix in next sprint (spätestens mit PROJ-6)
 
 #### BUG-3: Prüfer-Kennung für Antragstellende lesbar
+- **Status:** Behoben in `69b9ece`, in Runde 2 bestätigt
 - **Severity:** Low
 - **Steps to Reproduce:** Eigenen geprüften Antrag über die Schnittstelle lesen → `reviewed_by` enthält die interne Kennung des Admins
 - **Priority:** Fix in next sprint (spätestens mit PROJ-6)
 
 #### BUG-4: Keine Mengenbegrenzung
+- **Status:** Offen (bewusst, plattformweite Lösung)
 - **Severity:** Low
 - **Steps to Reproduce:** 40 Speichervorgänge gleichzeitig senden → alle angenommen
 - **Priority:** Nice to have (allgemeine Lösung für die ganze Plattform)
@@ -543,6 +548,15 @@ _Stand 2026-12-10, Testprojekt „LOKALY Test“._
 - **Steps to Reproduce:** Bei 375 px Breite einen Schritt wechseln → während der Einblendung (0,35 s) ragt der Inhalt ca. 2 px seitlich heraus
 - **Priority:** Nice to have
 
+#### BUG-11: Gleichzeitige Uploads überschreiten die 12er-Grenze knapp
+- **Severity:** Low
+- **Steps to Reproduce:**
+  1. Entwurf anlegen
+  2. 40 bzw. 100 Uploads gleichzeitig in den eigenen Ordner schicken
+  3. Expected: höchstens 12 angenommen
+  4. Actual: 14 bzw. 15 angenommen, danach wird alles abgelehnt. Die Grenze wird also nur um wenige Dateien überschritten, ein dauerhaftes Füllen ist nicht mehr möglich
+- **Priority:** Nice to have
+
 ### Offen außerhalb dieses Features
 - Bildschirme in der App (Expo) fehlen noch
 - Fußbereich-Einstieg (es gibt noch keinen Fußbereich), Landing-Page (PROJ-49), Rechtstext der Bedingungen (PROJ-26)
@@ -552,13 +566,15 @@ _Stand 2026-12-10, Testprojekt „LOKALY Test“._
 - Bestehende E2E-Tests (PROJ-1, 2, 4) in Chrome: alle grün. Die 17 Ausfälle im ersten Lauf kamen nur vom fehlenden Safari-Testbrowser (nachinstalliert)
 - Dieselben Tests in Safari: 25 grün, 12 übersprungen (nur Chrome). Hinweis: `PROJ-4 › Falsche Zugangsdaten` ist in Safari wackelig (1 von 3 rot), weil der Test tippt, bevor die Seite bereit ist – Testproblem aus PROJ-4, kein Rückschritt durch PROJ-5
 - Unit-Tests: 117/117 grün
+- Runde 2: alle E2E-Tests aller Features in Chrome (74 Tests, 2 Browser gleichzeitig): 61 grün, 11 übersprungen, 2 rot. Beide liegen nicht an der App: ein Fehler in der PROJ-5-Testdatei (Testbilder wurden bei mehreren Browsern zu früh weggeräumt, behoben) und `PROJ-2 › Falsche Zugangsdaten` (Seite unter Last nicht in 30 s geladen). Einzeln wiederholt: beide grün
+- Bekannte Schwäche der Testumgebung: Unter Volllast lädt der Entwicklungsserver manchmal zu langsam, dann fallen einzelne Tests zufällig aus. Für verlässliche Läufe höchstens 2 Browser gleichzeitig
 
 ### Summary
-- **Acceptance Criteria:** 34/35 passed (1 Lücke: BUG-5)
-- **Bugs Found:** 10 total (0 critical, 1 high, 0 medium, 9 low)
-- **Security:** Issues found (BUG-1 High, BUG-2 bis 4 Low)
-- **Production Ready:** NO
-- **Recommendation:** BUG-1 zuerst beheben, danach erneut `/qa`
+- **Acceptance Criteria:** 34/35 passed (1 Lücke: BUG-5, Low)
+- **Bugs Found:** 11 total; offen: 0 critical, 0 high, 0 medium, 8 low (BUG-4 bis BUG-11). BUG-1 (High), BUG-2 und BUG-3 sind behoben und bestätigt
+- **Security:** Pass (BUG-4 und BUG-11 Low, bewusst offen)
+- **Production Ready:** YES
+- **Recommendation:** Freigeben. Die Low-Befunde können mit `/frontend` nachgezogen werden; BUG-4 plattformweit lösen
 
 ## Deployment
 _To be added by /deploy_

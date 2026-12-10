@@ -32,13 +32,17 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proj5-'))
 const PHOTO = path.join(dir, 'werkstatt.png')
 const PROOF = path.join(dir, 'gewerbe.pdf')
 const TEXT = path.join(dir, 'notiz.txt')
-// 8x8 PNG drawn in node (no image files in the repository)
-fs.writeFileSync(
-  PHOTO,
-  Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC', 'base64'),
-)
-fs.writeFileSync(PROOF, '%PDF-1.4\n%%EOF')
-fs.writeFileSync(TEXT, 'kein Nachweis')
+/** Test files; written again before each group because workers may tidy up in between. */
+function writeTestFiles() {
+  fs.mkdirSync(dir, { recursive: true })
+  // 8x8 PNG (no image files in the repository)
+  fs.writeFileSync(
+    PHOTO,
+    Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC', 'base64'),
+  )
+  fs.writeFileSync(PROOF, '%PDF-1.4\n%%EOF')
+  fs.writeFileSync(TEXT, 'kein Nachweis')
+}
 const JPG = Buffer.from(
   '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==',
   'base64',
@@ -145,6 +149,7 @@ const nextButton = (page: Page) => page.locator('button[form="antrag-schritt"]')
 test.beforeAll(() => {
   test.skip(!IS_TEST || !URL_ || !SECRET, 'Nur im Testprojekt mit Einstellungen aus .env.local')
   admin = createClient(URL_, SECRET, { auth: { persistSession: false } })
+  writeTestFiles()
 })
 
 test.afterAll(async () => {
@@ -516,6 +521,41 @@ test('Nach dem Absenden lässt sich nichts über die Schnittstelle ändern', asy
   expect((await a.client.from('seller_applications').update({ status: 'freigegeben' }).eq('user_id', a.id)).error).toBeTruthy()
   const up = await a.client.storage.from('trade-documents').upload(`${a.id}/spaeter.jpg`, JPG, { contentType: 'image/jpeg' })
   expect(up.error).toBeTruthy()
+})
+
+test('Hochladen ist auf 12 Dateien pro Konto begrenzt (auch ohne Datei-Eintrag)', async () => {
+  const a = await makeAccount()
+  await a.client.rpc('start_seller_application')
+  const results: string[] = []
+  for (let i = 0; i < 14; i++) {
+    const { error } = await a.client.storage
+      .from('trade-documents')
+      .upload(`${a.id}/antrag-lose-${i}.jpg`, JPG, { contentType: 'image/jpeg' })
+    results.push(error ? error.message : 'ok')
+  }
+  expect(results.filter((r) => r === 'ok'), results.join(' | ')).toHaveLength(12)
+})
+
+test('Größe und Dateityp kommen aus der gespeicherten Datei, nicht aus dem Browser', async () => {
+  const a = await makeAccount()
+  const { data: app } = await a.client.rpc('start_seller_application')
+  const storagePath = `${a.id}/antrag-${app.id.slice(0, 8)}-nachweis-${crypto.randomUUID()}.jpg`
+  await a.client.storage.from('trade-documents').upload(storagePath, JPG, { contentType: 'image/jpeg' })
+  const { data, error } = await a.client
+    .from('seller_application_files')
+    .insert({ application_id: app.id, user_id: a.id, kind: 'nachweis', storage_path: storagePath, file_name: 'x.pdf', size_bytes: 9_999_999, mime_type: 'application/pdf' })
+    .select('size_bytes, mime_type')
+    .single()
+  expect(error).toBeNull()
+  expect(data).toEqual({ size_bytes: JPG.length, mime_type: 'image/jpeg' })
+})
+
+test('Antragstellende sehen keine interne Kennung des prüfenden Admins', async () => {
+  const a = await makeAccount()
+  const { data: started } = await a.client.rpc('start_seller_application')
+  const { data: read } = await a.client.from('seller_applications').select('*').eq('user_id', a.id).single()
+  expect(Object.keys(started)).not.toContain('reviewed_by')
+  expect(Object.keys(read ?? {})).not.toContain('reviewed_by')
 })
 
 test('Konto löschen: Antrag ist weg, Dateien sind zur sofortigen Löschung eingeplant', async ({ page }) => {
