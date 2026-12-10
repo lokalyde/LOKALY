@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isAdmin } from '@shared/auth/roles'
+import { logRejectedSignIn, sessionIdentity, touchAdminSession } from '@/lib/admin/sessions'
 import { ADMIN_BASE, isAdminHost, isInternalAdminPath } from '@/lib/admin/host'
 import { safeNext } from '@/lib/auth/redirect'
 import { checkPublicEnv } from '@/lib/env'
@@ -157,8 +158,11 @@ async function adminGate(request: NextRequest, supabase: ServerClient, claims: C
     return path === ADMIN_SIGN_IN ? serve() : go(ADMIN_SIGN_IN, keepNext())
   }
 
+  const identity = sessionIdentity(claims)
+
   if (!isAdmin(claims)) {
     // Signed in, but not an admin (or the role was removed): end this sign-in on the admin address.
+    if (identity) await logRejectedSignIn(identity.userId)
     await supabase.auth.signOut({ scope: 'local' })
     return go(ADMIN_SIGN_IN, { hinweis: 'kein-zugang' })
   }
@@ -171,7 +175,16 @@ async function adminGate(request: NextRequest, supabase: ServerClient, claims: C
     return path === ADMIN_MFA_SETUP_PAGE ? serve() : go(ADMIN_MFA_SETUP_PAGE, keepNext())
   }
 
-  // Fully signed in with the second factor.
+  // Fully signed in with the second factor: 8 hours without activity end the sign-in.
+  // The first page after sign-in starts the admin session (and logs "Angemeldet").
+  const state = identity ? await touchAdminSession(identity.sessionId, identity.userId) : null
+  if (state === 'abgelaufen' || state === 'beendet') {
+    await supabase.auth.signOut({ scope: 'local' })
+    const back: Record<string, string> = ADMIN_SIGN_IN_PAGES.includes(path) ? {} : { weiter: here }
+    // 'beendet': this sign-in was ended before (signed out or expired) – just sign in again.
+    return go(ADMIN_SIGN_IN, state === 'abgelaufen' ? { hinweis: 'abgelaufen', ...back } : back)
+  }
+
   if (ADMIN_SIGN_IN_PAGES.includes(path)) {
     return go(safeNext(request.nextUrl.searchParams.get('weiter')))
   }

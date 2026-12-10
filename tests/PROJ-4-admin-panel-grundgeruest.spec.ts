@@ -89,8 +89,16 @@ test.beforeAll(async ({ request }) => {
 })
 
 test.afterAll(async () => {
+  // Log entries of the temporary accounts (allowed in the test project only), then the accounts.
+  if (created.length) await admin?.rpc('delete_test_audit_entries', { p_admin_ids: created })
   for (const id of created) await admin?.auth.admin.deleteUser(id).catch(() => undefined)
 })
+
+async function logActions(userId: string) {
+  const { data, error } = await admin.from('admin_audit_log').select('action, area, admin_name, environment, retention').eq('admin_id', userId).order('at')
+  if (error) throw error
+  return data
+}
 
 test('Shop-Adresse: Admin-Bereich existiert dort nicht, Shop-Kopfzeile bleibt', async ({ page }) => {
   const res = await page.goto(SHOP + '/admin')
@@ -129,6 +137,24 @@ test('Konto ohne Admin-Rolle: „Kein Zugang“, danach nicht angemeldet', async
   await expect(alerts(page)).toContainText('Für dieses Konto gibt es keinen Zugang zum Admin-Bereich.')
   await page.goto(ADMIN + '/')
   await expect(page).toHaveURL(ADMIN + '/anmelden')
+  // Logged as rejected
+  expect((await logActions(user.id)).map((e) => e.action)).toContain('Anmeldung abgewiesen (keine Admin-Rolle)')
+  // A normal account cannot read the admin log through the API
+  const customer = createClient(URL_, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '', { auth: { persistSession: false } })
+  await customer.auth.signInWithPassword({ email: user.email!, password })
+  const { data: visible } = await customer.from('admin_audit_log').select('id')
+  expect(visible ?? []).toHaveLength(0)
+})
+
+test('Protokoll ist unveränderlich: Ändern und Löschen werden abgelehnt, auch mit geheimem Schlüssel', async () => {
+  const { data: row } = await admin.from('admin_audit_log').select('id').limit(1).maybeSingle()
+  test.skip(!row, 'Noch kein Eintrag vorhanden')
+  const upd = await admin.from('admin_audit_log').update({ action: 'geändert' }).eq('id', row!.id)
+  expect(upd.error).not.toBeNull()
+  const del = await admin.from('admin_audit_log').delete().eq('id', row!.id)
+  expect(del.error).not.toBeNull()
+  const ins = await admin.from('admin_audit_log').insert({ admin_name: 'x', area: 'test', action: 'x', environment: 'test', delete_after: new Date().toISOString() })
+  expect(ins.error).not.toBeNull()
 })
 
 test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, Abmelden; Shop bleibt getrennt', async ({ page }) => {
@@ -144,7 +170,11 @@ test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, 
   await menu.getByRole('link', { name: 'Protokoll' }).click()
   await expect(page).toHaveURL(ADMIN + '/protokoll')
   await expect(page.getByRole('heading', { name: 'Protokoll' })).toBeVisible()
-  await expect(page.getByText('Noch keine Einträge')).toBeVisible()
+  // The sign-in itself is the first entry
+  await expect(page.getByRole('cell', { name: 'Angemeldet', exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Ada' }).first()).toBeVisible()
+  const first = (await logActions(user.id))[0]
+  expect(first).toMatchObject({ action: 'Angemeldet', area: 'anmeldung', admin_name: 'Ada', environment: 'test', retention: 'standard' })
   // Date range check
   await page.getByLabel('Von').fill('2027-02-10')
   await page.getByLabel('Bis').fill('2027-02-01')
@@ -164,6 +194,7 @@ test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, 
   await page.getByRole('menuitem', { name: 'Abmelden' }).click()
   await expect(page).toHaveURL(/\/anmelden\?hinweis=abgemeldet/)
   await expect(page.getByText('Du bist abgemeldet.')).toBeVisible()
+  expect((await logActions(user.id)).map((e) => e.action)).toContain('Abgemeldet')
   // Next sign-in asks for the code and returns to the page asked for
   await new Promise((r) => setTimeout(r, 31_000)) // a TOTP code can only be used once
   await adminSignIn(page, user.email!, '/protokoll')
@@ -173,6 +204,21 @@ test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, 
   await expect(page.getByRole('button', { name: 'Bestätigen' })).toBeVisible()
   await page.getByLabel('6-stelliger Code').fill(totp(secret))
   await expect(page).toHaveURL(ADMIN + '/')
+
+  // 8 hours without activity: the next page signs out and remembers where the admin was
+  await page.goto(ADMIN + '/protokoll')
+  const { error } = await admin
+    .from('admin_sessions')
+    .update({ last_seen_at: new Date(Date.now() - 9 * 3600_000).toISOString() })
+    .eq('user_id', user.id)
+    .is('ended_at', null)
+  expect(error).toBeNull()
+  await page.reload()
+  await expect(page).toHaveURL(/\/anmelden\?hinweis=abgelaufen&weiter=%2Fprotokoll/)
+  await expect(page.getByText('Du wurdest nach 8 Stunden ohne Aktivität abgemeldet.', { exact: false })).toBeVisible()
+  await page.goto(ADMIN + '/')
+  await expect(page).toHaveURL(ADMIN + '/anmelden')
+  expect((await logActions(user.id)).map((e) => e.action)).toContain('Abgemeldet nach 8 Stunden ohne Aktivität')
 })
 
 test('Anmeldung im Shop gilt nicht im Admin-Bereich', async ({ page }) => {

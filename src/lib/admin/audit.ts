@@ -1,7 +1,10 @@
+import { createClient } from '@/lib/supabase/server'
+
 /**
- * PROJ-4: Reading the admin log (page "Protokoll").
- * The table, its rules and the writing function are added in /backend; until then
- * the log is empty. Filters come from the address (?admin=…&bereich=…&von=…&bis=…&seite=…).
+ * PROJ-4: Reading the admin log (page "Protokoll"), table public.admin_audit_log.
+ * Read with the admin's own sign-in: the database itself only returns entries to
+ * admins with the two-factor code. Filters come from the address
+ * (?admin=…&bereich=…&von=…&bis=…&seite=…); dates are days in German time.
  */
 
 export const LOG_PAGE_SIZE = 50
@@ -55,8 +58,86 @@ export function parseAuditFilters(params: Record<string, string | string[] | und
   }
 }
 
-/** Placeholder until /backend: no log table yet. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const AREA = /^[a-z0-9-]{1,40}$/
+const berlinParts = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Europe/Berlin',
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+})
+
+/** Offset of German time from UTC at this moment, in milliseconds (1 h in winter, 2 h in summer). */
+function berlinOffset(at: Date): number {
+  const p = Object.fromEntries(berlinParts.formatToParts(at).map((x) => [x.type, x.value]))
+  const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second)
+  return wall - Math.floor(at.getTime() / 1000) * 1000
+}
+
+/** Start of a day (YYYY-MM-DD) in German time as an ISO instant; `plusDays` shifts the day. */
+export function berlinDayStart(date: string, plusDays = 0): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const midnightUtc = Date.UTC(y, m - 1, d + plusDays)
+  const guess = midnightUtc - berlinOffset(new Date(midnightUtc))
+  return new Date(midnightUtc - berlinOffset(new Date(guess))).toISOString()
+}
+
+/** Link to the object an entry is about; later admin features add their object types here. */
+export const OBJECT_LINKS: Record<string, (id: string) => string> = {}
+
+export function objectHref(type: string | null, id: string | null): string | null {
+  if (!type || !id) return null
+  const link = OBJECT_LINKS[type]
+  return link ? link(encodeURIComponent(id)) : null
+}
+
+type Row = {
+  id: string
+  at: string
+  admin_name: string
+  area: string
+  action: string
+  object_type: string | null
+  object_id: string | null
+  object_label: string | null
+  reason: string | null
+}
+
+/** One page of the log (newest first) plus the names for the "Admin" filter. */
 export async function loadAuditLog(filters: AuditFilters): Promise<AuditPage> {
-  void filters
-  return { entries: [], total: 0, admins: [] }
+  const supabase = await createClient()
+  const from = (filters.page - 1) * LOG_PAGE_SIZE
+
+  let query = supabase
+    .from('admin_audit_log')
+    .select('id, at, admin_name, area, action, object_type, object_id, object_label, reason', { count: 'exact' })
+    .order('at', { ascending: false })
+    .order('id', { ascending: false })
+    .range(from, from + LOG_PAGE_SIZE - 1)
+  if (filters.admin && UUID.test(filters.admin)) query = query.eq('admin_id', filters.admin)
+  if (filters.area && AREA.test(filters.area)) query = query.eq('area', filters.area)
+  if (filters.from) query = query.gte('at', berlinDayStart(filters.from))
+  if (filters.to) query = query.lt('at', berlinDayStart(filters.to, 1))
+
+  const [{ data, count, error }, admins] = await Promise.all([query, supabase.rpc('admin_audit_admins')])
+  if (error) throw new Error('Das Protokoll konnte nicht geladen werden.')
+
+  return {
+    entries: ((data ?? []) as Row[]).map((r) => ({
+      id: r.id,
+      at: r.at,
+      adminName: r.admin_name,
+      area: r.area,
+      action: r.action,
+      objectLabel: r.object_label,
+      objectHref: objectHref(r.object_type, r.object_id),
+      reason: r.reason,
+    })),
+    total: count ?? 0,
+    admins: ((admins.data ?? []) as { admin_id: string; admin_name: string }[]).map((a) => ({ id: a.admin_id, name: a.admin_name })),
+  }
 }

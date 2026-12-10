@@ -306,14 +306,41 @@ _2026-12-09, /frontend_
 - Eigene 404-Seite im Admin-Bereich; shadcn-Texte von Sidebar und Seitenblättern auf Deutsch.
 - Tests: Unit-Tests für `host.ts` und `audit.ts`, E2E `tests/PROJ-4-admin-panel-grundgeruest.spec.ts` (6 Tests, braucht `ADMIN_HOST=admin.localhost`).
 
-**Noch offen für /backend**
-- `loadAuditLog()` in `src/lib/admin/audit.ts` ist ein Platzhalter und liefert immer „keine Einträge“.
-- Tabelle Admin-Protokoll mit Funktion „Admin-Aktion protokollieren“, Protokollieren der Anmelde-Ereignisse, täglicher Aufräum-Job (10/3 Jahre).
-- Admin-Sitzungen mit Abmeldung nach 8 Stunden Inaktivität (die Seite zeigt den Hinweis `?hinweis=abgelaufen` schon an).
+**Für /backend offen gewesen:** Protokoll-Daten, Anmelde-Ereignisse, Aufräum-Job und 8-Stunden-Abmeldung. Alles ist erledigt, siehe Implementation Notes (Backend).
 
 **Neue Einstellungen** (trägt der Gründer in `.env.local.example` / `.env.local` / Vercel ein)
 - `ADMIN_HOST`: lokal `admin.localhost`, Test `admin-test.lokaly.de`, Live `admin.lokaly.de`.
 - `SITE_URL`: Adresse des Shops (für „Passwort vergessen?“ und „Zu lokaly.de“), v. a. auf Test nötig.
+
+## Implementation Notes (Backend)
+- **Migration** `supabase/migrations/20261209150000_admin_audit_log_and_sessions.sql`, im Testprojekt eingespielt am 2026-12-10. Abschnitt 1–3 über den Supabase-Zugang, Abschnitt 4–5 (Aufräum-Job, Test-Aufräumen) vom Gründer im SQL-Editor, weil der Zugang `delete`-Befehle blockiert. Im Live-Projekt die ganze Datei im SQL-Editor ausführen.
+- **Umgebung:** `private.app_settings` merkt sich beim Einspielen „test“ oder „live“, abgeleitet aus dem Vault-Eintrag `project_url`. Jeder Protokolleintrag trägt diese Kennung.
+- **Admin-Protokoll** `public.admin_audit_log`: Nur Admins mit Zwei-Faktor dürfen lesen (RLS). Ein Trigger verweigert Ändern, Leeren und Löschen, auch mit geheimem Schlüssel. Gelöscht werden nur Einträge mit abgelaufener Frist: Geld 10 Jahre, sonst 3 Jahre. Der Name des Admins wird mitgespeichert, damit Einträge gelöschte Konten überdauern.
+- **Schreiben:** Spätere Admin-Features rufen `private.log_admin_action(...)` in ihrer eigenen Datenbankfunktion auf, damit Änderung und Eintrag zusammen gespeichert werden. `p_money = true` bedeutet 10 Jahre Aufbewahrung.
+- **Admin-Sitzungen** `public.admin_sessions` (nur Server):
+  - Der Proxy ruft auf jeder Admin-Seite `touch_admin_session` auf.
+  - Erste Seite nach der Anmeldung: Eintrag „Angemeldet“.
+  - Nach 8 Stunden ohne Aktivität: Abmeldung mit dem Eintrag „Abgemeldet nach 8 Stunden ohne Aktivität“ und Weiterleitung zu `/anmelden?hinweis=abgelaufen&weiter=…`.
+  - Beendete Sitzungen bleiben beendet.
+  - „Abmelden“ schreibt den Eintrag „Abgemeldet“.
+  - Konten ohne Admin-Rolle erzeugen den Eintrag „Anmeldung abgewiesen (keine Admin-Rolle)“.
+  - Fällt die Datenbank kurz aus, bleibt die Seite erreichbar. Die Daten schützt weiterhin RLS.
+- **Aufräum-Job** `cleanup-admin-data-daily` (03:30 UTC): Er löscht abgelaufene Protokolleinträge und Sitzungszeilen, die älter als 2 Tage sind.
+- **Protokoll-Seite** liest echte Daten (`loadAuditLog`):
+  - 50 Einträge je Seite.
+  - Die Tagesgrenzen für Von/Bis gelten nach deutscher Zeit, inklusive Sommerzeit.
+  - Die Admin-Auswahl kommt aus `admin_audit_admins()`.
+  - Bei einem Fehler erscheint „Konnte nicht geladen werden“ mit „Erneut versuchen“ (`(seiten)/error.tsx`).
+- **Nur Testprojekt:** `delete_test_audit_entries` räumt Einträge der automatischen Test-Konten weg. Im Live-Projekt verweigert die Funktion das.
+- **Supabase-Prüfungen:**
+  - „RLS ohne Regeln“ bei `admin_sessions` ist gewollt.
+  - „Unbenutzte Indizes“ ist normal bei neuen Tabellen.
+  - „Schutz vor geleakten Passwörtern“ war schon vorher offen.
+- **Tests:**
+  - 84 Unit-Tests grün, inklusive der Tagesgrenzen nach deutscher Zeit.
+  - Die 7 E2E-Tests für PROJ-4 sind grün: Protokolleinträge, unveränderliches Protokoll, kein Lesezugriff für normale Konten, Abmeldung nach 8 Stunden.
+  - Die 35 E2E-Tests für PROJ-1/2 sind grün.
+  - Der Build läuft durch.
 
 ## QA Test Results
 _To be added by /qa_

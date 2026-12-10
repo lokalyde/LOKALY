@@ -52,6 +52,22 @@ Die alten Schlüssel (`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role`) werden ni
 - Jede Löschung landet in `trade_document_deletion_log` (bleibt dauerhaft als DSGVO-Beleg).
 - Von Hand auslösen (SQL-Editor): dieselbe `net.http_post`-Anweisung wie im Cron-Job ausführen, Ergebnis in `net._http_response`.
 
+## Admin-Protokoll und Admin-Sitzungen (PROJ-4)
+
+- **`admin_audit_log`:**
+  - Kann nur ergänzt werden. Ein Trigger verweigert Ändern und Löschen, auch mit geheimem Schlüssel.
+  - Lesen dürfen nur Admins mit Zwei-Faktor.
+  - Aufbewahrung: Geld-Themen 10 Jahre, alles andere 3 Jahre (`delete_after`).
+  - Spätere Admin-Features schreiben mit `private.log_admin_action(...)` innerhalb ihrer eigenen Datenbankfunktion.
+- **`admin_sessions`:**
+  - Nur der Server hat Zugriff.
+  - Der Proxy meldet jede Admin-Seite mit `touch_admin_session`.
+  - Nach 8 Stunden ohne Aktivität endet die Sitzung.
+- **Aufräum-Job** `cleanup-admin-data-daily`: täglich 03:30 UTC, ruft `private.cleanup_admin_data()` auf.
+- **Umgebung:** `private.app_settings` (test/live) wird beim Einspielen aus dem Vault-Eintrag `project_url` abgeleitet. Im Live-Projekt erst den Vault-Eintrag anlegen, dann die Migration einspielen.
+- **Einspielen:** Die Migration enthält `delete`-Befehle. Der Supabase-Zugang von Claude blockiert sie, deshalb Abschnitt 4–5 im SQL-Editor ausführen.
+- **Nur im Testprojekt:** `delete_test_audit_entries(ids)` räumt die Einträge der automatischen Test-Konten weg.
+
 ## Anmeldung einrichten (PROJ-2, einmalig pro Projekt)
 
 Alles im Supabase-Dashboard des jeweiligen Projekts. Geheimnisse (Brevo-Schlüssel, Google-/Apple-Secret) **nur dort eintragen, nie in den Chat oder ins Repository**.
