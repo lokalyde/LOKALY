@@ -1,6 +1,6 @@
 # PROJ-6: Admin-Panel: Händler prüfen und freigeben
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 
@@ -272,6 +272,69 @@ Keine neuen Pakete.
 ### G) Manuelle Schritte für den Gründer
 - Ablehnungsgründe und Mail-Texte bestätigen (Open Questions). Bis dahin gelten die Entwürfe.
 - Wie bei PROJ-5: Datenbank-Änderungen mit Lösch-Befehlen spielst du im SQL-Editor ein; ich lege sie dir fertig hin.
+
+## Implementation Notes (Frontend)
+_Stand 2026-12-10, Web (Admin-Panel)._
+
+**Gebaut**
+- **Bereich „Verkäufer:innen“:**
+  - Eintrag im Bereichs-Verzeichnis (`src/lib/admin/sections.ts`).
+  - Reiter in der Kopfzeile mit Zähler.
+  - Kachel „Verkäufer:innen prüfen“ auf der Startseite mit „N offen · davon M überfällig“.
+  - Zähler-Verzeichnis (`src/lib/admin/tasks.ts`) und `TaskTile` können jetzt einen Zusatz wie „davon 2 überfällig“ anzeigen; bestehende Zähler funktionieren unverändert.
+- **Übersicht** `/verkaeuferinnen`:
+  - Suchfeld (Laden, Ort, Name, E-Mail; findet über alle Reiter, öffnet den ersten Reiter mit Treffern).
+  - Sechs Reiter mit Anzahl (shadcn Tabs als Pillen, jeder Reiter mit eigener Adresse).
+  - Tabelle mit Laden, Inhaber:in, Ort, Gewerk, Region bzw. „Außerhalb der Startregion“ und Datum (je Reiter: abgesendet, Rückfrage seit, zuletzt geändert, entschieden).
+  - Hinweise „Überfällig“, „Freigabe entzogen“, „Mail nicht zugestellt“ und „Früherer Antrag“.
+  - „Zu prüfen“ und „Rückfrage“ zeigen die ältesten zuerst.
+  - Leerzustände je Reiter und für die Suche, Seitenblättern (50 je Seite).
+- **Antragsansicht** `/verkaeuferinnen/<antrag>`:
+  - **Links:**
+    - alle Angaben (nur lesen)
+    - „Geändert seit der Rückfrage“ mit hervorgehobenen Abschnitten, auch bei Fotos und Nachweis
+    - Fotos im Raster, groß im Dialog
+    - Gewerbenachweis als Vorschau im Browser (PDF und Bild), mit „In neuem Tab öffnen“ und „Herunterladen“
+    - „Datei kann nicht angezeigt werden“, wenn ein Bild nicht lädt
+    - Verlauf und frühere Anträge desselben Kontos
+  - **Rechts** (bleibt am Desktop beim Scrollen stehen):
+    - Prüfliste mit vier Punkten; „Freigeben“ ist gesperrt mit Erklärung, bis alles abgehakt ist
+    - „Rückfrage stellen“ und „Ablehnen“ (Grund + Text) als Dialoge mit Zeichenzähler (2000)
+    - Bestätigungsdialog für „Freigeben“ und „Wieder freischalten“
+    - „Freigabe entziehen“ mit Begründung
+    - Region-Auswahl mit Hinweis „Region zuordnen“
+    - interne Notizen
+  - **Hinweise:** „Mail nicht zugestellt“ (mit Telefonnummer), offene Rückfrage bzw. Ablehnungstext, „eigener Antrag“.
+  - „Diesen Antrag gibt es nicht mehr“ für unbekannte oder gelöschte Anträge.
+- **Zwei Admins gleichzeitig:** Jede Entscheidung schickt den Bearbeitungsstand mit. Ist er veraltet, steht die Meldung („gerade von [Name] bearbeitet“, „zurückgezogen“, „gibt es nicht mehr“) im offenen Dialog, die Seite lädt den neuen Stand, und der getippte Text bleibt stehen. Nach erneutem Absenden beginnt die Prüfliste leer.
+- **Kontoseite (Web):**
+  - Ist der Antrag freigegeben, die Rolle aber noch nicht in der Anmeldung, holt die Karte einmal eine frische Anmeldung.
+  - Danach steht dort „Ladenseite einrichten“. Der Knopf ist noch gesperrt, mit dem Hinweis „Der Shop-Editor kommt in Kürze“; das Ziel kommt mit PROJ-7.
+- **Logik und Tests:** `src/lib/seller-review/review.ts` enthält Reiter, Prüfliste, Ablehnungsgründe (Entwurf), Werktage/„Überfällig“ (Berliner Tage, Mo–Fr) und den Vergleich der Fassungen. 8 neue Unit-Tests; insgesamt 125 grün. Lint und Build sind sauber.
+- Im Browser geprüft (Chrome, 1440/768/375 px, kein seitliches Überlaufen):
+  - Freigeben mit Prüfliste
+  - Rückfrage
+  - Ablehnen nach einem Konflikt mit einem zweiten Tab
+  - Notiz
+  - Suche
+  - PDF-Vorschau und beschädigte Datei
+  - unbekannter Antrag
+
+**Vorläufig bis `/backend`**
+- **Beispieldaten statt Datenbank:** `src/lib/seller-review/mock.ts` hält 10 Beispielanträge in allen Status im Speicher des Servers. Ein Neustart setzt sie zurück. Im Live-Betrieb verweigert der Code das.
+- Diese Teile behalten bei `/backend` ihre Form und wechseln nur die Quelle:
+  - `data.ts` (Laden) und `actions.ts` (Entscheidungen als Server Actions, prüfen Admin-Rolle mit Zwei-Faktor und Eingaben mit Zod) wechseln auf die Datenbank-Funktionen.
+  - Die Ablehnungsgründe kommen dann aus der Datenbank.
+- Die Bestätigungen zeigen noch keinen Zeitpunkt und keine Version. Diese Felder liefert die Datenbank (Spalten aus PROJ-5) erst mit `/backend`.
+- Die Beispiel-PDFs sind direkt in die Seite eingebettet. Grund: admin.lokaly.de verbietet aus Sicherheitsgründen jedes Einbetten, auch von eigenen Adressen, und das bleibt so.
+
+**Für /backend zu beachten**
+- Echte Nachweise kommen als kurzlebige Links aus der Supabase-Ablage. Prüfen, dass Supabase sie in der Vorschau einbetten lässt; sonst bleibt „In neuem Tab öffnen“.
+- Ob die Datei angezeigt werden kann, lässt sich bei PDFs im Browser nicht erkennen. „Herunterladen“ und „In neuem Tab öffnen“ stehen deshalb immer darunter.
+
+**Abweichungen**
+- Reiter sind shadcn Tabs mit Links statt umschaltender Inhalte, damit jeder Reiter eine eigene Adresse hat (Neuladen und „Zurück“ behalten den Platz).
+- App (Expo): Die Kontoseite der App folgt zusammen mit den noch offenen App-Bildschirmen aus PROJ-5.
 
 ## QA Test Results
 _To be added by /qa_

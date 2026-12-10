@@ -1,4 +1,4 @@
-import { House, ScrollText, type LucideIcon } from 'lucide-react'
+import { House, ScrollText, Store, type LucideIcon } from 'lucide-react'
 
 /**
  * PROJ-4: Directory of the admin areas. Navigation and start page are built from this list.
@@ -17,7 +17,10 @@ export interface AdminSection {
 }
 
 /** Work areas, in menu order. PROJ-6, PROJ-19, PROJ-25, PROJ-47 … add themselves here. */
-export const ADMIN_SECTIONS: AdminSection[] = []
+export const ADMIN_SECTIONS: AdminSection[] = [
+  // PROJ-6: review and approve sellers
+  { id: 'verkaeuferinnen', title: 'Verkäufer:innen', href: '/verkaeuferinnen', icon: Store, taskLabel: 'Verkäufer:innen prüfen' },
+]
 
 /** Always present: start page (top) and admin log (bottom). */
 export const START_SECTION: AdminSection = { id: 'start', title: 'Start', href: '/', icon: House }

@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { RotateCw } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
-import { countOpenTasks } from '@/lib/admin/tasks'
+import { loadOpenTasks } from '@/lib/admin/tasks'
 import type { AdminSection } from '@/lib/admin/sections'
 
 const card = 'flex items-center gap-4 rounded-xl bg-snow p-4 shadow-[0_2px_10px_rgba(0,0,0,0.08)]'
@@ -26,10 +26,10 @@ function IconBox({ section, count }: { section: AdminSection; count?: number }) 
  * Loads its own count, so one slow area does not hold up the others.
  */
 export async function TaskTile({ section }: { section: AdminSection }) {
-  const count = await countOpenTasks(section.id)
+  const tasks = await loadOpenTasks(section.id)
   const title = section.taskLabel ?? section.title
 
-  if (count === null) {
+  if (tasks === null) {
     return (
       <div className={card}>
         <IconBox section={section} />
@@ -45,10 +45,11 @@ export async function TaskTile({ section }: { section: AdminSection }) {
     )
   }
 
+  const { count, note } = tasks
   return (
     <Link
       href={section.href}
-      aria-label={`${title}: ${count} offen`}
+      aria-label={`${title}: ${count} offen${note ? `, ${note}` : ''}`}
       className={`${card} transition-shadow duration-200 hover:shadow-[0_6px_16px_rgba(0,0,0,0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:animate-fade-in`}
     >
       <IconBox section={section} count={count} />
@@ -57,6 +58,7 @@ export async function TaskTile({ section }: { section: AdminSection }) {
         <p className="truncate text-base font-semibold text-ink">{title}</p>
         <p className={count > 0 ? 'text-sm font-medium text-tealy' : 'text-sm text-pebble'}>
           {count === 0 ? 'Nichts offen' : count === 1 ? '1 offen' : `${count} offen`}
+          {note ? <span className="font-normal text-pebble"> · {note}</span> : null}
         </p>
       </div>
     </Link>

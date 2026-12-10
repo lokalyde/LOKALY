@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { missingSteps, resumeStep, STATUS_LABELS, type SellerApplication } from '@shared/seller-application/application'
 import { LoadingDots } from '@/components/loading-dots'
 import {
@@ -18,12 +19,24 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { createClient } from '@/lib/supabase/client'
 import { ApplicationProvider, BASE, stepHref, useApplication } from './application-context'
 
 /** PROJ-5: "Verkäufer:in werden" on the account settings page (start, continue, state). */
 export function SellerApplicationCard({ userId, isMerchant }: { userId: string; isMerchant: boolean }) {
   if (isMerchant) {
-    return <p className="text-sm text-pebble">Du verkaufst bereits auf LOKALY. Deine Ladenseite bearbeitest du bald hier im Konto.</p>
+    // PROJ-6: approved. The shop editor (PROJ-7) takes over from here.
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-pebble">Du bist als Verkäufer:in freigegeben. Als Nächstes richtest du deine Ladenseite ein.</p>
+        <div className="space-y-1.5">
+          <Button className="rounded-lg" disabled>
+            Ladenseite einrichten
+          </Button>
+          <p className="text-xs text-pebble">Der Shop-Editor kommt in Kürze. Wir sagen dir per Mail Bescheid.</p>
+        </div>
+      </div>
+    )
   }
   return (
     <ApplicationProvider userId={userId}>
@@ -55,6 +68,21 @@ function CardBody() {
   const { application, loadError, reload, run, setApplication } = useApplication()
   const [busy, setBusy] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
+  const router = useRouter()
+  const refreshed = React.useRef(false)
+  const approved = application?.status === 'freigegeben'
+
+  // PROJ-6: approved, but this sign-in does not carry the merchant role yet (it is renewed
+  // only about once an hour). Fetch a fresh sign-in once, then the page shows "Ladenseite einrichten".
+  React.useEffect(() => {
+    if (!approved || refreshed.current) return
+    refreshed.current = true
+    createClient()
+      .auth.refreshSession()
+      .then(({ error }) => {
+        if (!error) router.refresh()
+      })
+  }, [approved, router])
 
   if (loadError) {
     return (
