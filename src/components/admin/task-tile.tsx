@@ -36,6 +36,7 @@ export async function TaskTile({ section }: { section: AdminSection }) {
         <div className="min-w-0 space-y-0.5">
           <p className="text-xs text-pebble">{section.title}</p>
           <p className="truncate text-base font-semibold text-ink">{title}</p>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full reload loads the counts again */}
           <a href="/" className="inline-flex items-center gap-1 text-sm text-destructive underline underline-offset-4" role="status">
             <RotateCw className="h-3.5 w-3.5" aria-hidden="true" /> Konnte nicht geladen werden – erneut versuchen
           </a>

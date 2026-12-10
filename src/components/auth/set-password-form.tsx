@@ -30,7 +30,7 @@ export function SetPasswordForm() {
     }
     // A reset usually means the old password may be known to someone else: sign out everywhere else.
     await supabase.auth.signOut({ scope: 'others' })
-    window.location.href = '/?passwort=neu'
+    window.location.assign('/?passwort=neu')
   }
 
   return (

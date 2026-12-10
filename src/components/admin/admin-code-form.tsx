@@ -42,7 +42,7 @@ export function AdminCodeForm({ next }: { next: string | null }) {
       return
     }
     setLeaving(true)
-    window.location.href = safeNext(next)
+    window.location.assign(safeNext(next))
   }
 
   const submit = form.handleSubmit(onSubmit)

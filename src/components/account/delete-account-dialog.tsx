@@ -55,7 +55,7 @@ export function DeleteAccountDialog({ hasPassword, isAdmin }: DeleteAccountDialo
         setPending(false)
         return
       }
-      window.location.href = '/?konto=geloescht'
+      window.location.assign('/?konto=geloescht')
     } catch {
       setError(GENERIC_ERROR)
       setPending(false)

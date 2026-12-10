@@ -48,7 +48,7 @@ export function AdminSignInForm({ next, notice, shopUrl }: AdminSignInFormProps)
     }
     // Full page load, so the proxy sees the new sign-in and asks for the code.
     setLeaving(true)
-    window.location.href = safeNext(next)
+    window.location.assign(safeNext(next))
   }
 
   return (

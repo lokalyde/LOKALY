@@ -41,7 +41,7 @@ export function FirstNameForm({ next, defaultValue = '', submitLabel = 'Speicher
       return
     }
     if (next !== undefined) {
-      window.location.href = safeNext(next)
+      window.location.assign(safeNext(next))
       return
     }
     setSaved(true)

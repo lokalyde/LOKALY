@@ -118,7 +118,7 @@ export function AdminMfaSetup() {
       return
     }
     setLeaving(true)
-    window.location.href = '/'
+    window.location.assign('/')
   }
 
   const submit = form.handleSubmit(verify)

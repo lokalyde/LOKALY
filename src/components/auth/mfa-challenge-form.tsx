@@ -39,7 +39,7 @@ export function MfaChallengeForm({ next }: MfaChallengeFormProps) {
       form.reset({ code: '' })
       return
     }
-    window.location.href = safeNext(next)
+    window.location.assign(safeNext(next))
   }
 
   return (

@@ -163,7 +163,7 @@ function PasswordStep({ email, next }: { email: string; next?: string | null }) 
       return
     }
     // Full page load so the server (and the two-factor check) sees the new sign-in.
-    window.location.href = safeNext(next)
+    window.location.assign(safeNext(next))
   }
 
   return (
