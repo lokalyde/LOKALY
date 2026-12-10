@@ -157,6 +157,19 @@ test('Protokoll ist unveränderlich: Ändern und Löschen werden abgelehnt, auch
   expect(ins.error).not.toBeNull()
 })
 
+test('Rolle entzogen: die Datenbank gibt sofort keine Admin-Daten mehr heraus', async () => {
+  const user = await makeUser('entzug', { roles: ['admin'], firstName: 'Eva' })
+  const client = createClient(URL_, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '', { auth: { persistSession: false, autoRefreshToken: false } })
+  await client.auth.signInWithPassword({ email: user.email!, password })
+  const { data: factor } = await client.auth.mfa.enroll({ factorType: 'totp' })
+  expect((await client.auth.mfa.challengeAndVerify({ factorId: factor!.id, code: totp(factor!.totp.secret) })).error).toBeNull()
+  await admin.rpc('log_admin_sign_in_rejected', { p_user_id: user.id }) // at least one entry
+  expect((await client.from('admin_audit_log').select('id')).data?.length).toBeGreaterThan(0)
+  // Same sign-in (token still says "admin"), role removed on the account
+  await admin.auth.admin.updateUserById(user.id, { app_metadata: { roles: [] } })
+  expect((await client.from('admin_audit_log').select('id')).data ?? []).toHaveLength(0)
+})
+
 test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, Abmelden; Shop bleibt getrennt', async ({ page }) => {
   test.setTimeout(150_000)
   const user = await makeUser('admin', { roles: ['admin'], firstName: 'Ada' })

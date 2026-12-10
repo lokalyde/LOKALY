@@ -1,6 +1,6 @@
 # PROJ-4: Admin-Panel: Grundgerüst
 
-## Status: In Review
+## Status: Approved
 **Created:** 2026-12-09
 **Last Updated:** 2026-12-09
 
@@ -373,8 +373,8 @@ _2026-12-09, /frontend_
 - [x] Throttling after repeated failures: Supabase's limits plus the message „Zu viele Versuche …“ (code review). Not run under load, so the test project is not locked.
 - [x] „Passwort vergessen?“ leads to lokaly.de.
 - [x] The shop sign-in and the admin sign-in stay separate.
-- [ ] BUG-1: The 8-hour sign-out works on its own, but is bypassed after the nightly cleanup.
-- [ ] BUG-2: Role removal. The pages are left within 1 hour as specified, but the data stays readable until then.
+- [x] 8-hour sign-out, including after the nightly cleanup (BUG-1 fixed, re-test 2026-12-10).
+- [x] Role removal: the database returns nothing immediately (E2E), and the pages are left within 1 hour at the latest (BUG-2 fixed).
 - [x] "Abmelden" leads to the admin sign-in.
 
 #### Layout und Navigation
@@ -409,7 +409,7 @@ _2026-12-09, /frontend_
 - [x] Lost connection: the log page shows „Konnte nicht geladen werden“ with „Erneut versuchen“.
 - [x] Invalid filter values (`von=abc`, `seite=-5`) are ignored. Exceptions are BUG-3 and BUG-4.
 - [x] Very old log: indexes on time, admin, section and deletion date. The daily cleanup is in place.
-- [ ] BUG-1: A session idle for more than 2 days counts as new again.
+- [x] A session idle for more than 2 days ends as "abgelaufen" (BUG-1 fixed).
 
 ### Security Audit Results
 - [x] Signed out: no admin page, only redirects to the sign-in page.
@@ -421,8 +421,8 @@ _2026-12-09, /frontend_
 - [x] Sign-out from another site (other origin): 403.
 - [x] Open redirect via `weiter`: an outside address is not followed.
 - [x] No secrets in the browser; the secret key is only used server-side.
-- [ ] BUG-1 (High): the 8-hour sign-out can be bypassed.
-- [ ] BUG-2 (Medium): admin data stays readable for up to 1 hour after the role is removed.
+- [x] 8-hour sign-out cannot be bypassed (BUG-1 fixed).
+- [x] Role removal takes effect in the database immediately (BUG-2 fixed).
 
 ### Bugs Found
 
@@ -475,12 +475,24 @@ _2026-12-09, /frontend_
 - Firefox and Safari automatically: Playwright only has Chrome here, the WebKit download hung. The founder checked the sign-in page in Safari by hand.
 - Tiles and counters on the home page, and log entries from features: only testable from PROJ-6 on.
 
-### Summary
-- **Acceptance Criteria:** 25/31 passed. 2 failed (BUG-1, BUG-2). 4 can only be tested once PROJ-6 exists (tiles, „Alles erledigt“, tile errors, entries from features).
-- **Bugs Found:** 6 total (0 critical, 1 high, 1 medium, 4 low)
-- **Security:** Issues found (BUG-1, BUG-2)
-- **Production Ready:** NO
-- **Recommendation:** Fix BUG-1 first. Decide on BUG-2: fix it or adjust the AC. Then run /qa again.
+### Re-Test after fixes (2026-12-10)
+- **BUG-1:** A session whose start was dated 3 days back and that has no row ends: it is "abgelaufen" (logged), then "beendet". An unknown session is "beendet" too. Checked directly in the database, because aging a session cannot be automated through the API.
+- **BUG-2:** Right after `revoke`, the same token reads 0 entries, and after re-granting it reads them again. New permanent E2E test „Rolle entzogen …“.
+- **BUG-3/4:** E2E checks: `?seite=99999` leads to `/protokoll`, and invalid filter values show „Alle Admins“ / „Alle Bereiche“.
+- **BUG-5/6:** Calling sign-out without a session writes no entry. Unit tests cover the object links.
+- **Red team on the fixes:**
+  - `private.is_admin()` is now security definer. It sits in the private schema, which is not exposed, and only returns true or false.
+  - All 9 RLS rules call it once per query (`(select private.is_admin())`).
+  - The Supabase advisors show nothing new.
+- **Regression:**
+  - 86 unit tests and the build are green.
+  - PROJ-4 E2E: 8/8.
+  - PROJ-1/2 E2E: 35/35. Two runs timed out on the first pass; the targeted re-run passed.
+- **Note, not a bug:** The admin tab menu exists twice in the code, once for desktop and once for mobile, and the matching one is chosen with CSS. On a very slow dev server, a test once saw both before the styles were loaded. Users are not affected.
 
-## Deployment
-_To be added by /deploy_
+### Summary
+- **Acceptance Criteria:** 27/31 passed, 0 failed. 4 can only be tested once PROJ-6 exists (tiles, „Alles erledigt“, tile errors, entries from features).
+- **Bugs Found:** 6 total (0 critical, 1 high, 1 medium, 4 low), all fixed and re-tested.
+- **Security:** Pass
+- **Production Ready:** YES
+- **Recommendation:** Deploy. When PROJ-6 is tested, also check the tiles on the home page and log entries written by features.
