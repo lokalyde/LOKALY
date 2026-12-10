@@ -106,6 +106,7 @@ export default async function SellerReviewDetailPage({ params }: { params: Promi
               businessName={a.businessName || 'Ohne Namen'}
               shopAccess={detail.shop?.access ?? null}
               ownApplication={detail.ownApplication}
+              rejectionReasons={detail.rejectionReasons}
             />
             <div className="border-t border-linen pt-6">
               <RegionSelect id={a.id} version={detail.version} region={detail.region} />

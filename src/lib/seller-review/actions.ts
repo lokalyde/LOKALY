@@ -2,21 +2,19 @@
 
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { isAdmin } from '@shared/auth/roles'
-import { getOwnFirstName } from '@/lib/auth/profile'
 import { createClient } from '@/lib/supabase/server'
-import { mockAddNote, mockApprove, mockAskQuestion, mockReinstate, mockReject, mockRevoke, mockSetRegion } from './mock'
-import { CHECKLIST, REJECTION_REASONS, TEXT_MAX, type DecisionResult } from './review'
+import { CHECKLIST, decisionError, TEXT_MAX, type DecisionResult } from './review'
 
 /**
- * PROJ-6: Decisions of the review area as server actions.
- * Every decision carries the version the admin saw; a changed application is refused
- * (two admins at once, withdrawn, deleted). FRONTEND STAGE: changes the demo data.
- * /backend calls the database functions instead, which check everything again.
+ * PROJ-6: Decisions of the review area as server actions. Inputs are checked with Zod,
+ * then the database functions check everything again (admin with two-factor, status,
+ * checklist, version) and do status, role, shop, mail, history and admin log in one step.
+ * Every decision carries the version the admin saw: two admins at once, withdrawn and
+ * deleted applications are refused with a clear message.
  */
 
-const id = z.string().min(1).max(100)
-const version = z.string().min(1).max(100)
+const id = z.string().uuid()
+const version = z.coerce.number().int().min(1).max(2_000_000_000)
 const text = (what: string) =>
   z
     .string()
@@ -30,7 +28,7 @@ const schemas = {
   reject: z.object({
     id,
     version,
-    reason: z.enum(REJECTION_REASONS.map((r) => r.slug) as [string, ...string[]], { message: 'Bitte wähle einen Grund aus.' }),
+    reason: z.string().regex(/^[a-z0-9_]{1,60}$/, 'Bitte wähle einen Grund aus.'),
     text: text('einen persönlichen Text'),
   }),
   revoke: z.object({ id, version, text: text('eine Begründung') }),
@@ -39,70 +37,97 @@ const schemas = {
   note: z.object({ id, text: text('eine Notiz') }),
 }
 
-async function currentAdmin(): Promise<{ name: string } | null> {
-  const supabase = await createClient()
-  const { data } = await supabase.auth.getClaims()
-  const claims = data?.claims
-  if (!claims || !isAdmin(claims) || claims.aal !== 'aal2') return null
-  return { name: (await getOwnFirstName(supabase, claims.sub)) ?? 'Admin' }
-}
-
-const forbidden: DecisionResult = { ok: false, code: 'forbidden', message: 'Dafür fehlen dir die Rechte. Bitte melde dich neu an.' }
-
-function invalid(error: z.ZodError): DecisionResult {
-  return { ok: false, code: 'invalid', message: error.issues[0]?.message ?? 'Bitte prüfe deine Eingaben.' }
-}
-
-function done(result: DecisionResult, applicationId: string): DecisionResult {
+function refresh(applicationId: string) {
   revalidatePath('/admin/verkaeuferinnen')
   revalidatePath(`/admin/verkaeuferinnen/${applicationId}`)
   revalidatePath('/admin')
-  return result
 }
 
-async function run<S extends z.ZodType<{ id: string }>>(
+async function call<S extends z.ZodType<{ id: string }>>(
   schema: S,
   input: unknown,
-  apply: (data: z.infer<S>, admin: { name: string }) => DecisionResult
+  fn: string,
+  args: (data: z.infer<S>) => Record<string, unknown>,
+  success: string
 ): Promise<DecisionResult> {
-  const admin = await currentAdmin()
-  if (!admin) return forbidden
   const parsed = schema.safeParse(input)
-  if (!parsed.success) return invalid(parsed.error)
+  if (!parsed.success) return { ok: false, code: 'invalid', message: parsed.error.issues[0]?.message ?? 'Bitte prüfe deine Eingaben.' }
   try {
-    return done(apply(parsed.data, admin), parsed.data.id)
+    const supabase = await createClient()
+    const { error } = await supabase.rpc(fn, args(parsed.data))
+    refresh(parsed.data.id)
+    if (error) {
+      const result = decisionError(error)
+      if (result.ok === false && result.code === 'failed') console.error(`[verkaeuferinnen] ${fn} fehlgeschlagen`, error)
+      return result
+    }
+    return { ok: true, message: success }
   } catch (error) {
-    console.error('[verkaeuferinnen] Entscheidung fehlgeschlagen', error)
+    console.error(`[verkaeuferinnen] ${fn} fehlgeschlagen`, error)
     return { ok: false, code: 'failed', message: 'Das hat nicht geklappt. Bitte versuch es noch einmal.' }
   }
 }
 
 export async function approveApplication(input: { id: string; version: string; checklist: string[] }) {
-  return run(schemas.approve, input, (d, admin) => mockApprove(d.id, d.version, d.checklist as never, admin))
+  return call(
+    schemas.approve,
+    input,
+    'admin_approve_seller_application',
+    (d) => ({ p_id: d.id, p_version: d.version, p_checklist: d.checklist }),
+    'Freigegeben. Die Willkommens-Mail ist unterwegs.'
+  )
 }
 
 export async function askQuestion(input: { id: string; version: string; text: string }) {
-  return run(schemas.question, input, (d, admin) => mockAskQuestion(d.id, d.version, d.text, admin))
+  return call(
+    schemas.question,
+    input,
+    'admin_ask_seller_question',
+    (d) => ({ p_id: d.id, p_version: d.version, p_text: d.text }),
+    'Die Rückfrage ist gestellt. Die Verkäufer:in bekommt eine Mail.'
+  )
 }
 
 export async function rejectApplication(input: { id: string; version: string; reason: string; text: string }) {
-  return run(schemas.reject, input, (d, admin) => mockReject(d.id, d.version, d.reason, d.text, admin))
+  return call(
+    schemas.reject,
+    input,
+    'admin_reject_seller_application',
+    (d) => ({ p_id: d.id, p_version: d.version, p_reason: d.reason, p_text: d.text }),
+    'Der Antrag ist abgelehnt. Die Verkäufer:in bekommt eine Mail.'
+  )
 }
 
 export async function revokeApproval(input: { id: string; version: string; text: string }) {
-  return run(schemas.revoke, input, (d, admin) => mockRevoke(d.id, d.version, d.text, admin))
+  return call(
+    schemas.revoke,
+    input,
+    'admin_revoke_seller',
+    (d) => ({ p_id: d.id, p_version: d.version, p_text: d.text }),
+    'Die Freigabe ist entzogen. Der Laden ist ab sofort nicht mehr sichtbar.'
+  )
 }
 
 export async function reinstateApproval(input: { id: string; version: string }) {
-  return run(schemas.reinstate, input, (d, admin) => mockReinstate(d.id, d.version, admin))
+  return call(
+    schemas.reinstate,
+    input,
+    'admin_reinstate_seller',
+    (d) => ({ p_id: d.id, p_version: d.version }),
+    'Wieder freigeschaltet. Der Laden ist im vorherigen Zustand.'
+  )
 }
 
 export async function setRegion(input: { id: string; version: string; region: string }) {
-  return run(schemas.region, input, (d, admin) =>
-    mockSetRegion(d.id, d.version, d.region === 'ausserhalb' ? null : (d.region as 'luebeck' | 'ostholstein'), admin)
+  return call(
+    schemas.region,
+    input,
+    'admin_set_seller_region',
+    (d) => ({ p_id: d.id, p_version: d.version, p_region: d.region }),
+    'Region gespeichert.'
   )
 }
 
 export async function addNote(input: { id: string; text: string }) {
-  return run(schemas.note, input, (d, admin) => mockAddNote(d.id, d.text, admin))
+  return call(schemas.note, input, 'admin_add_seller_note', (d) => ({ p_id: d.id, p_text: d.text }), 'Notiz gespeichert.')
 }

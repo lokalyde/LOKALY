@@ -89,7 +89,9 @@ export function berlinDayStart(date: string, plusDays = 0): string {
 }
 
 /** Link to the object an entry is about; later admin features add their object types here. */
-export const OBJECT_LINKS: Record<string, (id: string) => string> = {}
+export const OBJECT_LINKS: Record<string, (id: string) => string> = {
+  'seller-application': (id) => `/verkaeuferinnen/${id}`,
+}
 
 export function objectHref(type: string | null, id: string | null): string | null {
   if (!type || !id) return null

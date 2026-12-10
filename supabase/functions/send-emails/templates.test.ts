@@ -21,4 +21,24 @@ describe('Mail-Vorlagen', () => {
     const mail = renderMail('antrag_eingegangen', { business_name: '<script>' }, 'live')
     expect(mail.html).not.toContain('<script>')
   })
+
+  it('PROJ-6: Freigabe mit Link zum Konto', () => {
+    const mail = renderMail('verkaeufer_freigegeben', { first_name: 'Kim', business_name: 'Töpferei Meer' }, 'live')
+    expect(mail.subject).toContain('freigegeben')
+    expect(mail.html).toContain('Ladenseite einrichten')
+    expect(mail.html).toContain('https://lokaly.de/konto/einstellungen#verkaeufer')
+  })
+
+  it('PROJ-6: Rückfrage, Ablehnung und Entzug zeigen den persönlichen Text sicher an', () => {
+    for (const template of ['antrag_rueckfrage', 'antrag_abgelehnt', 'freigabe_entzogen'] as const) {
+      const mail = renderMail(template, { text: 'Zeile 1\n<b>Zeile 2</b> {{params.x}}' }, 'test')
+      expect(mail.html).toContain('Zeile 1<br />&lt;b&gt;Zeile 2&lt;/b&gt; &#123;&#123;params.x&#125;&#125;')
+      expect(mail.html).not.toContain('<b>Zeile 2</b>')
+    }
+    expect(renderMail('antrag_rueckfrage', { text: 'x' }, 'test').html).toContain('https://test.lokaly.de/verkaeufer-werden/antrag')
+  })
+
+  it('PROJ-6: Wieder freigeschaltet', () => {
+    expect(renderMail('wieder_freigeschaltet', { business_name: 'Laden' }, 'live').subject).toContain('wieder freigeschaltet')
+  })
 })

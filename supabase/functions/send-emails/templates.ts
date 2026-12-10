@@ -1,7 +1,15 @@
-// PROJ-5: Mail texts for the e-mail outbox (LOKALY design, same frame as supabase/templates).
+// PROJ-5/PROJ-6: Mail texts for the e-mail outbox (LOKALY design, same frame as supabase/templates).
 // Pure functions: used by the Edge Function "send-emails" and tested with Vitest.
 
-export type TemplateName = 'antrag_eingegangen' | 'entwurf_wird_geloescht'
+export type TemplateName =
+  | 'antrag_eingegangen'
+  | 'entwurf_wird_geloescht'
+  // PROJ-6: decisions of the review
+  | 'verkaeufer_freigegeben'
+  | 'antrag_rueckfrage'
+  | 'antrag_abgelehnt'
+  | 'freigabe_entzogen'
+  | 'wieder_freigeschaltet'
 
 export interface RenderedMail {
   subject: string
@@ -20,6 +28,13 @@ export function escapeHtml(value: unknown): string {
     // Brevo replaces {{ … }} placeholders; user text must never trigger that.
     .replace(/\{/g, '&#123;')
     .replace(/\}/g, '&#125;')
+}
+
+/** A personal text by an admin: escaped, line breaks kept, set off as a quote. */
+function quote(text: unknown): string {
+  const value = String(text ?? '').trim()
+  if (!value) return ''
+  return `<br /><br /><span style="display:block;border-left:3px solid #00626d;padding:4px 0 4px 12px;color:#222222;">${escapeHtml(value).replace(/\r?\n/g, '<br />')}</span>`
 }
 
 function germanDate(iso: unknown): string {
@@ -77,5 +92,55 @@ export function renderMail(template: TemplateName, payload: Record<string, unkno
         ),
       }
     }
+    case 'verkaeufer_freigegeben':
+      return {
+        subject: 'Willkommen bei LOKALY – du bist freigegeben',
+        html: frame(
+          'Du bist freigegeben!',
+          `${hello}<br /><br />wir freuen uns sehr: „${shop}“ ist ab jetzt Teil von LOKALY. Aus deinem Antrag haben wir schon einen Entwurf deiner Ladenseite angelegt. Du musst also nichts doppelt eingeben.<br /><br />Als Nächstes richtest du deine Ladenseite ein. Sichtbar wird sie erst, wenn du sie selbst veröffentlichst.`,
+          { label: 'Ladenseite einrichten', href: `${site}/konto/einstellungen#verkaeufer` },
+          'Du hast diese E-Mail bekommen, weil wir deinen Antrag als Verkäufer:in bei LOKALY geprüft haben.',
+        ),
+      }
+    case 'antrag_rueckfrage':
+      return {
+        subject: 'Eine Rückfrage zu deinem Antrag bei LOKALY',
+        html: frame(
+          'Wir haben eine Rückfrage',
+          `${hello}<br /><br />danke für deinen Antrag für „${shop}“. Bevor wir entscheiden können, brauchen wir noch etwas von dir:${quote(payload.text)}<br /><br />Ergänze deine Angaben im Antrag und sende ihn danach erneut ab.`,
+          { label: 'Antrag ergänzen', href: `${site}/verkaeufer-werden/antrag` },
+          'Du hast diese E-Mail bekommen, weil du über dein LOKALY-Konto einen Antrag als Verkäufer:in gestellt hast.',
+        ),
+      }
+    case 'antrag_abgelehnt':
+      return {
+        subject: 'Dein Antrag bei LOKALY',
+        html: frame(
+          'Leider können wir deinen Antrag nicht freigeben',
+          `${hello}<br /><br />danke für dein Interesse an LOKALY und die Zeit, die du in den Antrag für „${shop}“ gesteckt hast. Wir haben ihn sorgfältig geprüft und können ihn leider nicht freigeben:${quote(payload.text)}<br /><br />Wenn sich etwas ändert, kannst du jederzeit einen neuen Antrag stellen. Deine Angaben bleiben dafür 30 Tage erhalten.`,
+          { label: 'Antrag ansehen', href: `${site}/verkaeufer-werden/antrag/status` },
+          'Du hast diese E-Mail bekommen, weil du über dein LOKALY-Konto einen Antrag als Verkäufer:in gestellt hast.',
+        ),
+      }
+    case 'freigabe_entzogen':
+      return {
+        subject: 'Deine Freigabe bei LOKALY wurde aufgehoben',
+        html: frame(
+          'Dein Laden ist vorerst nicht sichtbar',
+          `${hello}<br /><br />wir haben die Freigabe für „${shop}“ aufgehoben. Dein Laden ist ab sofort nicht mehr auf LOKALY zu sehen. Laufende Bestellungen bleiben erhalten, wir melden uns dazu bei dir.${quote(payload.text)}<br /><br />Wenn du Fragen hast, antworte uns gern über das Kontaktformular.`,
+          { label: 'Zu deinem Konto', href: `${site}/konto/einstellungen` },
+          'Du hast diese E-Mail bekommen, weil du auf LOKALY als Verkäufer:in eingetragen bist.',
+        ),
+      }
+    case 'wieder_freigeschaltet':
+      return {
+        subject: 'Du bist bei LOKALY wieder freigeschaltet',
+        html: frame(
+          'Willkommen zurück!',
+          `${hello}<br /><br />„${shop}“ ist wieder freigeschaltet. Deine Ladenseite ist im selben Zustand wie vorher: War sie veröffentlicht, ist sie jetzt wieder sichtbar.`,
+          { label: 'Zu deinem Konto', href: `${site}/konto/einstellungen#verkaeufer` },
+          'Du hast diese E-Mail bekommen, weil du auf LOKALY als Verkäufer:in eingetragen bist.',
+        ),
+      }
   }
 }

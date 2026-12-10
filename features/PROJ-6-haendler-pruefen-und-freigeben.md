@@ -336,6 +336,78 @@ _Stand 2026-12-10, Web (Admin-Panel)._
 - Reiter sind shadcn Tabs mit Links statt umschaltender Inhalte, damit jeder Reiter eine eigene Adresse hat (Neuladen und „Zurück“ behalten den Platz).
 - App (Expo): Die Kontoseite der App folgt zusammen mit den noch offenen App-Bildschirmen aus PROJ-5.
 
+## Implementation Notes (Backend)
+
+**Datenbank** (`supabase/migrations/20261210160000_seller_review.sql`, im Testprojekt eingespielt)
+- **Neue Tabellen**, alle mit RLS:
+  - `rejection_reasons`: 5 Gründe als Daten, nur Admins lesen
+  - `seller_application_submissions`: Kopie der Angaben bei jedem Absenden, für „Geändert seit der Rückfrage“
+  - `seller_review_events`: Verlauf
+  - `seller_review_notes`: interne Notizen. Sie sind unveränderlich, auch für den Service-Schlüssel. Nur das Lösen der Verknüpfung beim Löschen eines Kontos ist erlaubt.
+  - `shops`: Laden-Entwurf. Die Inhaberin liest nur, solange der Zugang aktiv ist. Alle lesen veröffentlichte und aktive Läden. Ändern ist erst mit PROJ-7 möglich.
+- **`seller_applications`**: neue Spalten `version` (zählt bei jeder Änderung hoch, per Trigger) und `rejection_category`.
+- **`email_outbox`**: neue Spalte `application_id` und 5 neue Vorlagen.
+- **Alle Entscheidungen** laufen über geprüfte Datenbank-Funktionen (`admin_*`, security definer). Jede prüft Admin-Rolle und Zwei-Faktor sowie den Bearbeitungsstand (`conflict` mit Name, `withdrawn`, `not_found`) und erledigt in einem Schritt:
+  - Status setzen
+  - Händlerrolle in `app_metadata` setzen oder entfernen
+  - Laden anlegen bzw. Zugang ändern
+  - Verlauf und Admin-Protokoll schreiben
+  - Mail in die Warteschlange stellen
+  - bei Ablehnung: Nachweise zur Löschung in 30 Tagen vormerken
+- **Sofortige Sperre beim Entziehen:** Die Anmeldung behält die alte Rolle bis zu 1 Stunde. Deshalb gilt für Zugriffe der Zugang des Ladens (`private.is_active_merchant()`).
+- **Lesen:**
+  - `admin_seller_review_list`: Reiter, Suche nach Name, Ort und E-Mail, 50 pro Seite, Zähler je Status
+  - `admin_seller_review_count`: offen und überfällig, für die Aufgaben-Kachel
+  - `admin_seller_review_detail`: alles für die Detailseite
+- **PROJ-5 angepasst:** `submit_seller_application` legt die Kopie und den Verlaufseintrag an, `withdraw_seller_application` den Eintrag „zurückgezogen“.
+
+**Web**
+- `data.ts` und `actions.ts` rufen die Datenbank-Funktionen auf. Die Beispieldaten (`mock.ts`) sind gelöscht.
+- Server Actions prüfen Eingaben mit Zod und übersetzen Datenbank-Meldungen in Sätze (`decisionError` in `review.ts`).
+- Ablehnungsgründe kommen aus der Datenbank.
+- Fotos und Nachweise sind kurzlebige signierte Links (5 Minuten). Supabase erlaubt das Einbetten, die PDF-Vorschau funktioniert also auch mit echten Dateien.
+- Einträge im Admin-Protokoll verlinken auf den Antrag (Objektart `seller-application`).
+
+**E-Mails:** Die Edge Function `send-emails` (Version 2) hat die Vorlagen:
+- `verkaeufer_freigegeben`
+- `antrag_rueckfrage`
+- `antrag_abgelehnt`
+- `freigabe_entzogen`
+- `wieder_freigeschaltet`
+
+Persönliche Texte werden maskiert, Zeilenumbrüche bleiben erhalten. 6 Unit-Tests.
+
+**Geprüft gegen die Testdatenbank** (temporäres Skript, 56 Prüfungen grün, Testkonten danach gelöscht):
+- **Zugriff:**
+  - Admin ohne Zwei-Faktor, Kund:in und Nutzer:innen ohne Anmeldung werden abgewiesen
+  - Kund:innen lesen keine der neuen Tabellen
+- **Liste, Suche und Detail:** Suche auch nach E-Mail, Region aus der PLZ, signierte Links
+- **Rückfrage mit Konflikt** einer zweiten Admin (mit Name), danach erneutes Absenden mit zweiter Kopie
+- **Region und Notiz;** Notizen lassen sich nicht ändern oder löschen
+- **Freigabe:**
+  - gesperrt, solange die Prüfliste unvollständig ist
+  - Händlerrolle gesetzt, Laden-Entwurf aus dem Antrag angelegt, Mail in der Warteschlange
+  - Andere sehen den Entwurf nicht, der Antrag ist nicht mehr änderbar
+- **Entziehen und Freischalten:**
+  - Rolle und Zugang wechseln
+  - Mit der alten Sitzung ist der Laden sofort unsichtbar
+- **Ablehnung:** unbekannter Grund abgewiesen, Nachweise zur Löschung vorgemerkt, keine Freigabe danach möglich
+- **Protokoll:** alle 7 Aktionen eingetragen
+
+**Im Browser geprüft** (temporärer Playwright-Lauf mit echtem Antrag und Admin mit Zwei-Faktor): Liste mit Suche, Detailseite mit Datei-Links, Ablehnen mit den 5 Gründen aus der Datenbank, Link im Protokoll.
+
+**Fehler unterwegs behoben:**
+- Die Detailseite lud nicht, weil die Umwandlung der Antragsdaten in einer reinen Browser-Datei lag. Sie liegt jetzt in `src/lib/seller-application/rows.ts`. `store.ts` reicht sie weiter, PROJ-5 bleibt unverändert.
+- Das Admin-Protokoll erlaubt als Objektart nur `[a-z0-9-]`. Die Funktionen schrieben `seller_application`, die Objektart heißt jetzt `seller-application` (Migration `seller_review_audit_object_type`).
+
+**Supabase-Sicherheitshinweise:**
+- „Signed-in users can execute SECURITY DEFINER function“ ist für die `admin_*`- und Antrags-Funktionen gewollt: Jede prüft Rolle bzw. eigenes Konto selbst, für Nutzer:innen ohne Anmeldung sind sie gesperrt.
+- Keine neuen Warnungen sonst.
+
+**Offen**
+- Die Texte der Ablehnungsgründe und Mails sind Entwürfe (siehe Open Questions).
+- App (Expo): Die Händler-Ansicht der Kontoseite folgt mit den App-Bildschirmen aus PROJ-5.
+
 ## QA Test Results
 _To be added by /qa_
 

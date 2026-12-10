@@ -89,15 +89,6 @@ export interface RejectionReason {
   name: string
 }
 
-/** Draft list (spec, Open Questions). Comes from the database once /backend is done. */
-export const REJECTION_REASONS: RejectionReason[] = [
-  { slug: 'keine_eigene_herstellung', name: 'Keine eigene Herstellung' },
-  { slug: 'kein_gewerbe', name: 'Kein Gewerbe angemeldet' },
-  { slug: 'kein_laden', name: 'Kein Ladengeschäft und keine Werkstatt mit Verkauf' },
-  { slug: 'sortiment', name: 'Sortiment passt nicht zu LOKALY' },
-  { slug: 'sonstiges', name: 'Sonstiges' },
-]
-
 export const TEXT_MAX = 2000
 
 // --- Overdue (more than 3 working days Mo–Fr) -------------------------------------------
@@ -320,6 +311,8 @@ export interface ReviewDetail {
   /** Areas changed since the last question (only after a re-submission). */
   changes: ChangeKey[]
   rejectionReason: string | null
+  /** Active reasons for the rejection dialog (from the database). */
+  rejectionReasons: RejectionReason[]
   mailFailed: boolean
   /** The signed-in admin is the applicant (test application). */
   ownApplication: boolean
@@ -333,3 +326,30 @@ export interface ReviewDetail {
 export type DecisionResult =
   | { ok: true; message: string }
   | { ok: false; code: 'conflict' | 'withdrawn' | 'gone' | 'invalid' | 'forbidden' | 'failed'; message: string }
+
+/** Database messages → sentences for people. */
+export function decisionError(error: { message?: string; details?: string | null; code?: string }): DecisionResult {
+  const name = error.details?.trim()
+  switch (error.message) {
+    case 'conflict':
+      return { ok: false, code: 'conflict', message: `Dieser Antrag wurde gerade${name ? ` von ${name}` : ''} bearbeitet. Du siehst jetzt den neuen Stand.` }
+    case 'withdrawn':
+      return { ok: false, code: 'withdrawn', message: 'Der Antrag wurde zurückgezogen.' }
+    case 'not_found':
+      return { ok: false, code: 'gone', message: 'Diesen Antrag gibt es nicht mehr.' }
+    case 'invalid_status':
+      return { ok: false, code: 'invalid', message: 'Das geht in diesem Status nicht (mehr). Lade die Seite neu, um den aktuellen Stand zu sehen.' }
+    case 'checklist_incomplete':
+      return { ok: false, code: 'invalid', message: 'Freigeben geht erst, wenn alle vier Punkte der Prüfliste abgehakt sind.' }
+    case 'invalid_reason':
+      return { ok: false, code: 'invalid', message: 'Bitte wähle einen Grund aus.' }
+    case 'invalid_text':
+      return { ok: false, code: 'invalid', message: `Bitte schreib einen Text (höchstens ${TEXT_MAX} Zeichen).` }
+    case 'invalid_region':
+      return { ok: false, code: 'invalid', message: 'Diese Region gibt es nicht.' }
+  }
+  if (error.message === 'forbidden' || error.code === '42501') {
+    return { ok: false, code: 'forbidden', message: 'Dafür fehlen dir die Rechte. Bitte melde dich neu an.' }
+  }
+  return { ok: false, code: 'failed', message: 'Das hat nicht geklappt. Bitte versuch es noch einmal.' }
+}

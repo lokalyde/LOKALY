@@ -29,7 +29,7 @@ import {
   rejectApplication,
   revokeApproval,
 } from '@/lib/seller-review/actions'
-import { CHECKLIST, checklistComplete, REJECTION_REASONS, TEXT_MAX, type ChecklistKey, type DecisionResult } from '@/lib/seller-review/review'
+import { CHECKLIST, checklistComplete, TEXT_MAX, type ChecklistKey, type DecisionResult, type RejectionReason } from '@/lib/seller-review/review'
 
 /**
  * PROJ-6: Decision column of an application: checklist, "Freigeben", "Rückfrage stellen",
@@ -48,6 +48,7 @@ interface DecisionPanelProps {
   businessName: string
   shopAccess: 'aktiv' | 'entzogen' | null
   ownApplication: boolean
+  rejectionReasons: RejectionReason[]
 }
 
 const primary = 'h-12 w-full rounded-lg bg-tealy text-base font-semibold text-snow hover:bg-tealy/90'
@@ -63,7 +64,7 @@ function Counter({ value }: { value: string }) {
   )
 }
 
-export function DecisionPanel({ id, version, status, businessName, shopAccess, ownApplication }: DecisionPanelProps) {
+export function DecisionPanel({ id, version, status, businessName, shopAccess, ownApplication, rejectionReasons }: DecisionPanelProps) {
   const router = useRouter()
   const [checked, setChecked] = React.useState<{ version: string; keys: Partial<Record<ChecklistKey, boolean>> }>({ version, keys: {} })
   const keys = checked.version === version ? checked.keys : {}
@@ -266,7 +267,7 @@ export function DecisionPanel({ id, version, status, businessName, shopAccess, o
                       <SelectValue placeholder="Grund auswählen" />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl">
-                      {REJECTION_REASONS.map((r) => (
+                      {rejectionReasons.map((r) => (
                         <SelectItem key={r.slug} value={r.slug}>
                           {r.name}
                         </SelectItem>
