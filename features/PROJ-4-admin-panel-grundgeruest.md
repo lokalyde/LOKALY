@@ -1,6 +1,6 @@
 # PROJ-4: Admin-Panel: Grundgerüst
 
-## Status: In Progress
+## Status: In Review
 **Created:** 2026-12-09
 **Last Updated:** 2026-12-09
 
@@ -343,7 +343,135 @@ _2026-12-09, /frontend_
   - Der Build läuft durch.
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-12-10
+**App URL:** http://admin.localhost:3000 (Shop: http://localhost:3000), Testprojekt
+**Tester:** QA Engineer (AI)
+
+**How it was tested:**
+- Automatic tests: 84 unit tests, 7 E2E tests for PROJ-4, 35 for PROJ-1/2 – all green.
+- A code review of the proxy, the sign-out route, the migration and the log page.
+- Temporary browser and API tests with throwaway accounts. They were all deleted afterwards, along with their log entries.
+
+### Acceptance Criteria Status
+
+#### Adresse und Anmeldung
+- [x] Without sign-in, every admin page leads to the plain admin sign-in. It has no "Registrieren", Apple or Google.
+- [x] Wrong credentials show a neutral message.
+- [x] With two-factor set up, the code is required before anything else.
+- [x] Without two-factor, the setup comes first: QR code, then confirming the code.
+- [x] An account without the admin role sees „Kein Zugang“ with a link to lokaly.de and is signed out again.
+- [x] Throttling after repeated failures: Supabase's limits plus the message „Zu viele Versuche …“ (code review). Not run under load, so the test project is not locked.
+- [x] „Passwort vergessen?“ leads to lokaly.de.
+- [x] The shop sign-in and the admin sign-in stay separate.
+- [ ] BUG-1: The 8-hour sign-out works on its own, but is bypassed after the nightly cleanup.
+- [ ] BUG-2: Role removal. The pages are left within 1 hour as specified, but the data stays readable until then.
+- [x] "Abmelden" leads to the admin sign-in.
+
+#### Layout und Navigation
+- [x] Header with logo, "Admin", the tabs, and the round menu button showing the first name and „Abmelden“.
+- [x] Sections as tabs or in the menu (only "Start" and "Protokoll" exist yet; the logic is in `sections.ts`).
+- [x] The active tab is dark and underlined.
+- [x] At 375 px no sideways scrolling; at 768 px the same.
+- [x] Unknown address: „Seite nicht gefunden“ with status 404.
+
+#### Startseite mit Aufgaben
+- [x] „Hallo [Vorname]“ and the welcome note, as long as no section exists.
+- [~] Tiles, „Alles erledigt“, the error state of a tile and up-to-date counters are built, but can only be tested once the first section exists (PROJ-6).
+
+#### Admin-Protokoll
+- [x] Entries for sign-in, sign-out and rejected sign-ins.
+- [x] Newest first, by page (50), with filters for admin, section and period (with the order check).
+- [x] Entries cannot be changed or deleted, not even with the secret key (E2E). A normal account reads 0 rows.
+- [x] „Noch keine Einträge“ when the log is empty.
+- [~] Entries from later admin features: `private.log_admin_action` is in place. It can only be tested with PROJ-6.
+
+#### Test und Live
+- [x] Band „Testumgebung“ on every page, including the sign-in page.
+- [x] "Live" label in the header (code review; the live address does not exist yet).
+
+#### Schutz
+- [x] Pages are only served after the server check (role, code, session). Data is checked by RLS. The exception is BUG-2.
+- [x] `X-Robots-Tag: noindex` and `robots.txt` with "Disallow".
+- [x] `X-Frame-Options: DENY` and `frame-ancestors 'none'`.
+
+### Edge Cases Status
+- [x] Several tabs: they share one sign-in. Signing out in one tab ends the others on their next click, because the session is "beendet".
+- [x] Lost connection: the log page shows „Konnte nicht geladen werden“ with „Erneut versuchen“.
+- [x] Invalid filter values (`von=abc`, `seite=-5`) are ignored. Exceptions are BUG-3 and BUG-4.
+- [x] Very old log: indexes on time, admin, section and deletion date. The daily cleanup is in place.
+- [ ] BUG-1: A session idle for more than 2 days counts as new again.
+
+### Security Audit Results
+- [x] Signed out: no admin page, only redirects to the sign-in page.
+- [x] Non-admin: no access, signed out, logged. Reads 0 log rows through the API.
+- [x] Admin log is append-only: update, delete and insert are refused, even with the secret key.
+- [x] `touch_admin_session`, `end_admin_session`, `log_admin_sign_in_rejected` and `delete_test_audit_entries` can only be run by the server. The test cleanup refuses to run on live.
+- [x] XSS: the first name `<img src=x onerror=alert(1)>` is shown as text and nothing runs.
+- [x] SQL injection through the filters: the values are checked and ignored.
+- [x] Sign-out from another site (other origin): 403.
+- [x] Open redirect via `weiter`: an outside address is not followed.
+- [x] No secrets in the browser; the secret key is only used server-side.
+- [ ] BUG-1 (High): the 8-hour sign-out can be bypassed.
+- [ ] BUG-2 (Medium): admin data stays readable for up to 1 hour after the role is removed.
+
+### Bugs Found
+
+#### BUG-1: 8-hour sign-out is bypassed after the nightly cleanup
+- **Severity:** High
+- **Steps to Reproduce:**
+  1. An admin signs in fully and closes the browser without signing out. The cookies remain.
+  2. After more than 2 days, the job `cleanup-admin-data-daily` deletes the session row (`last_seen_at` older than 2 days).
+  3. The admin opens admin.lokaly.de again.
+  4. Expected: signed out after 8 hours of inactivity; sign in again with password and code.
+  5. Actual: `touch_admin_session` no longer finds the row, treats the session as "neu" and serves the page with no sign-in. The log gets a second, false "Angemeldet" entry. Reproduced by deleting the row by hand.
+- **Note:** Fix ideas:
+  - The cleanup only deletes sessions that were ended (signed out or expired). Idle open sessions are not deleted, only marked as ended.
+  - Or, if the row is missing, compare with when the Supabase session started.
+- **Priority:** Fix before deployment
+
+#### BUG-2: Removed admin can read admin data for up to 1 hour
+- **Severity:** Medium
+- **Steps to Reproduce:**
+  1. An admin is signed in with the code (token aal2 with role admin).
+  2. The founder runs `npm run admin -- revoke <email>`.
+  3. With the same token, the person reads `admin_audit_log` through the API.
+  4. Expected (AC): no data from the moment the role is removed („Datenbank prüft“).
+  5. Actual: rows are still returned (4 of 4), because `private.is_admin()` only reads the role from the token, which stays valid for up to 1 hour.
+- **Note:** Either check the role in the database as well (`auth.users.raw_app_meta_data`), or change the AC to "at the latest after 1 hour" (product decision). This affects every later admin section.
+- **Priority:** Fix before deployment, or adjust the AC
+
+#### BUG-3: Page number beyond the end shows an error
+- **Severity:** Low
+- **Steps to Reproduce:** Open `/protokoll?seite=99999`. Expected: an empty page or the last page. Actual: „Konnte nicht geladen werden“, because the database rejects the range.
+- **Priority:** Nice to have
+
+#### BUG-4: Invalid admin or section in the address shows empty filter buttons
+- **Severity:** Low
+- **Steps to Reproduce:** Open `/protokoll?admin=keine-id&bereich=x`. Expected: „Alle Admins“ / „Alle Bereiche“. Actual: two dark, empty buttons, and the dev overlay shows "1 Issue". The filter itself is correctly ignored.
+- **Priority:** Nice to have
+
+#### BUG-5: Signing out half-way through the sign-in is logged as "Abgemeldet"
+- **Severity:** Low
+- **Steps to Reproduce:** Enter password and e-mail, then sign out on the code page before entering the code. Expected: no entry, or one that fits. Actual: "Abgemeldet" without a matching "Angemeldet". `end_admin_session` writes the entry even when no admin session was ended.
+- **Priority:** Nice to have
+
+#### BUG-6: Object links can be looked up through built-in object names (hardening)
+- **Severity:** Low
+- **Steps to Reproduce:** `objectHref('constructor', 'x')` returns a value, because `OBJECT_LINKS` is a plain object. Only admin functions can write entries, so there is no attack path today.
+- **Note:** Use `Object.hasOwn(OBJECT_LINKS, type)`.
+- **Priority:** Nice to have
+
+### Not tested
+- Firefox and Safari automatically: Playwright only has Chrome here, the WebKit download hung. The founder checked the sign-in page in Safari by hand.
+- Tiles and counters on the home page, and log entries from features: only testable from PROJ-6 on.
+
+### Summary
+- **Acceptance Criteria:** 25/31 passed. 2 failed (BUG-1, BUG-2). 4 can only be tested once PROJ-6 exists (tiles, „Alles erledigt“, tile errors, entries from features).
+- **Bugs Found:** 6 total (0 critical, 1 high, 1 medium, 4 low)
+- **Security:** Issues found (BUG-1, BUG-2)
+- **Production Ready:** NO
+- **Recommendation:** Fix BUG-1 first. Decide on BUG-2: fix it or adjust the AC. Then run /qa again.
 
 ## Deployment
 _To be added by /deploy_
