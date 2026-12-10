@@ -1,6 +1,6 @@
 # PROJ-6: Admin-Panel: Händler prüfen und freigeben
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 
@@ -409,7 +409,135 @@ Persönliche Texte werden maskiert, Zeilenumbrüche bleiben erhalten. 6 Unit-Tes
 - App (Expo): Die Händler-Ansicht der Kontoseite folgt mit den App-Bildschirmen aus PROJ-5.
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-12-10
+**App URL:** http://admin.localhost:3000 (Admin-Panel), http://localhost:3000 (Kontoseite)
+**Tester:** QA Engineer (AI)
+**Umgebung:** Testprojekt „LOKALY Test“. Alle Testkonten, Dateien, Löschpläne und Protokolleinträge wurden danach gelöscht.
+
+**Automatische Tests**
+- Neue E2E-Reihe `tests/PROJ-6-haendler-pruefen-und-freigeben.spec.ts` mit 28 Tests.
+  - Chrome: 28/28.
+  - Firefox und Safari Desktop: 56/56, gestartet mit `PROJ6_ALL_BROWSERS=1`.
+  - Mobile Safari überspringt die Reihe, weil der Admin-Bereich für den Desktop gebaut ist. Die Breite 375 px prüft ein eigener Test in Chrome.
+- Unit-Tests: 128/128.
+- Regression (bestehende E2E): 71 bestanden, 2 rot. Beide Tests waren veraltet, weil PROJ-6 die Stellen absichtlich geändert hat. Sie sind angepasst und laufen grün:
+  - PROJ-4: Die Admin-Startseite zeigt jetzt die Kachel statt des Willkommenstexts.
+  - PROJ-5: Die Kontoseite für Händler:innen zeigt jetzt „Ladenseite einrichten“.
+- **Leistung:** Mit 500 Anträgen lädt die Liste in 60–190 ms, die Suche in rund 65 ms und der Zähler in rund 140 ms. Gefordert sind unter 2 Sekunden.
+
+### Acceptance Criteria Status
+
+#### Übersicht
+- [x] Kachel „Verkäufer:innen prüfen“ mit Anzahl und „davon N überfällig“, Klick führt zur Übersicht
+- [x] Sechs Reiter mit Anzahl, „Zu prüfen“ voreingestellt
+- [x] „Zu prüfen“: älteste zuerst, mit Ort, Gewerk, Region bzw. „Außerhalb der Startregion“ und Datum
+- [x] „Überfällig“ nach mehr als 3 Werktagen
+- [x] Suche nach Ladenname, Ort, Name der Inhaber:in und E-Mail über alle Reiter
+- [x] Leerzustände: freundliche Texte je Reiter und bei der Suche
+- [x] „Entwürfe“ mit „Zuletzt geändert“, nur ansehen, keine Entscheidungs-Knöpfe
+
+#### Antrag ansehen
+- [ ] BUG-1: Alle Angaben, Status mit Datum und Verlauf sind da. Bei den Bestätigungen fehlen aber Zeitpunkt und Bedingungs-Version.
+- [x] Fotos groß im Dialog, PDF im Browser. Kurzlebiger signierter Link, das Einbetten ist erlaubt, „In neuem Tab öffnen“ ist vorhanden.
+- [x] Hinweis auf frühere Anträge mit Ergebnis, in der Liste die Marke „Früherer Antrag“
+- [x] Region einstellen: gespeichert und im Protokoll. Sonst sind keine Angaben änderbar.
+
+#### Entscheiden
+- [x] „Freigeben“ ist gesperrt, bis alle vier Prüfpunkte abgehakt sind, mit Erklärung
+- [x] Freigeben setzt:
+  - Status
+  - Händler-Rolle
+  - Laden-Entwurf mit Name, Telefon, Website, Instagram, Geschichte, Fotos und Region (nicht öffentlich)
+  - Willkommens-Mail
+- [x] Rückfrage:
+  - Text ist Pflicht, mehr als 2000 Zeichen werden abgewiesen
+  - Danach stimmen Status und Text, und die Person kann ihre Rückfrage lesen
+  - Mail und Protokoll sind da
+- [x] Ablehnen, auch aus „Rückfrage“ heraus:
+  - Grund und Text sind Pflicht, die 5 Gründe kommen aus der Datenbank
+  - Mail ist da
+  - Beide Dateien sind zur Löschung in 30 Tagen vorgemerkt
+- [x] Protokoll: Admin, Zeitpunkt, Antrag, Entscheidung, Prüfliste bzw. Ablehnungsgrund
+- [x] Erneut abgesendet: „Geändert seit der Rückfrage“ erscheint, die Prüfliste ist wieder leer
+
+#### Nach der Freigabe
+- [x] Freigabe entziehen:
+  - Begründung ist Pflicht
+  - Die Rolle ist weg, und der Laden ist sofort unsichtbar, auch für die noch angemeldete Person
+  - Mail und Protokoll sind da
+- [x] Wieder freischalten: Die Rolle ist zurück, der Laden ist im vorherigen Zustand (veröffentlicht bleibt veröffentlicht), Mail und Protokoll sind da
+- [ ] Laufende Bestellungen bleiben erhalten: noch nicht prüfbar, Bestellungen kommen mit PROJ-15/19. Entziehen löscht nichts, nur der Zugang ändert sich.
+
+#### Notizen
+- [x] Notiz mit Name und Datum. HTML wird als Text angezeigt. Andere Konten sehen keine Notizen. Ändern ist nicht möglich, auch mit dem Service-Schlüssel nicht, und Löschen auch nicht.
+- [x] Notizen sind nach der Freigabe weiter sichtbar
+
+#### Schutz
+- [x] Ohne Admin-Rolle, ohne Zwei-Faktor oder ohne Anmeldung sind Liste, Detail, Notizen, Entscheidungen, Verlauf und fremde Nachweise gesperrt
+- [x] An der Oberfläche vorbei wird alles abgewiesen:
+  - Freigabe mit unvollständiger oder doppelter Prüfliste
+  - Freigabe aus dem Entwurf
+  - erfundener Grund
+  - mehr als 2000 Zeichen
+  - Entziehen oder Freischalten im falschen Status
+
+### Edge Cases Status
+- [x] **Zwei Admins:** Wer zuerst entscheidet, gewinnt. Die Meldung nennt den Namen (Zweita), der getippte Text bleibt stehen.
+- [x] **Zurückgezogen während der Prüfung:** Freigeben wird mit „zurückgezogen“ abgelehnt, es entsteht keine Rolle.
+- [x] **Konto während der Prüfung gelöscht:** Der Dialog meldet „gibt es nicht mehr“, die Seite zeigt den Leerzustand, und die Suche findet nichts mehr.
+- [x] **Mail nicht zugestellt:** Bei einer gescheiterten Entscheidungs-Mail erscheint der Hinweis in Liste und Antrag, mit Telefonnummer. Siehe aber BUG-2.
+- [x] **Freigegebene Person ist angemeldet:** Die Kontoseite zeigt „Ladenseite einrichten“.
+- [x] **Freigabe entzogen, Person ist angemeldet:** Der Laden ist sofort unsichtbar, auch mit der alten Anmeldung.
+- [x] **Außerhalb der Startregion bzw. unklare PLZ:** „Region zuordnen“ erscheint, Freigeben ist trotzdem möglich.
+- [x] **Abgelehnte Person stellt neuen Antrag:** Er erscheint unter „Zu prüfen“ mit Hinweis. Übernimmt sie den alten Nachweis, entfällt dessen Löschfrist (geprüft im Code und in PROJ-5).
+- [x] **Eigener Antrag:** Er ist prüfbar, Hinweis und Verlauf zeigen „eigener Antrag“, das Protokoll vermerkt `eigener_antrag: true`.
+- [x] **Rückfrage bleibt unbeantwortet:** Der Antrag bleibt unter „Rückfrage“ und lässt sich jederzeit ablehnen.
+- [x] **Datei lässt sich nicht anzeigen:** Das wurde in /frontend geprüft. „Herunterladen“ und „In neuem Tab öffnen“ sind immer da.
+
+### Security Audit Results
+- [x] **Anmeldung:** Alle `admin_*`-Funktionen sind für Nutzer:innen ohne Anmeldung gesperrt.
+- [x] **Rechte:** Rolle und Zwei-Faktor werden in jeder Funktion geprüft. Kund:innen lesen keine Prüfungs-Tabellen und keine fremden Nachweise.
+- [x] **Umgehen der Oberfläche:** Prüfliste, Status, Grund, Textlänge und Bearbeitungsstand prüft die Datenbank selbst.
+- [x] **Suche:** Sonderzeichen (`%`, `_`, `\`) werden maskiert, die Suche ist auf 100 Zeichen begrenzt, die Seitenzahl ist begrenzt. Eine Einschleusung von SQL ist nicht möglich.
+- [x] **Schadcode (XSS):** Notizen und Texte erscheinen als Text. Mail-Texte werden maskiert (Unit-Tests).
+- [x] **Notizen:** Sie sind unveränderlich (Trigger), es gibt keine Rechte zum Einfügen, Ändern oder Löschen.
+- [x] **Dateien:** Signierte Links gelten 5 Minuten. Der Admin-Bereich bleibt für fremde Seiten nicht einbettbar.
+- [x] **Begrenzung von Anfragen:** Nicht nötig, weil nur Admins mit Zwei-Faktor zugreifen können.
+- [ ] **BUG-3 (Low):** Veröffentlichte Läden geben Nutzer:innen ohne Anmeldung alle Spalten preis, darunter Konto-ID, Antrags-ID und interne Ablagepfade der Fotos.
+
+### Bugs Found
+
+#### BUG-1: Bestätigungen ohne Zeitpunkt und Bedingungs-Version
+- **Severity:** Medium
+- **Steps to Reproduce:**
+  1. Einen abgesendeten Antrag im Admin-Panel öffnen.
+  2. Expected: Unter „Bestätigungen“ steht, wann die eigene Herstellung bestätigt und die Bedingungen akzeptiert wurden, und welche Bedingungs-Version gilt (Spalten `confirmed_own_production_at`, `accepted_terms_at`, `terms_version` aus PROJ-5).
+  3. Actual: Nur „✓ Eigene Herstellung bestätigt“ und „✓ Bedingungen … akzeptiert“. Die Felder fehlen in der Umwandlung der Daten (`rows.ts`) und in der Anzeige.
+- **Priority:** Fix before deployment. Das ist ein Akzeptanzkriterium und für Nachweise bei Streitfällen wichtig.
+
+#### BUG-2: Gescheiterte Eingangsbestätigung wird nicht als „Mail nicht zugestellt“ angezeigt
+- **Severity:** Low
+- **Steps to Reproduce:**
+  1. Antrag absenden. Die Mail „antrag_eingegangen“ geht raus und scheitert (Status `fehlgeschlagen`).
+  2. Expected: Der Antrag zeigt „Mail nicht zugestellt“, damit der Admin die falsche Adresse früh bemerkt.
+  3. Actual: Kein Hinweis. `submit_seller_application` legt die Mail ohne `application_id` an, der Hinweis wertet nur verknüpfte Mails aus. Entscheidungs-Mails funktionieren richtig.
+- **Priority:** Fix in next sprint
+
+#### BUG-3: Öffentliche Laden-Daten enthalten interne Spalten
+- **Severity:** Low (wirkt erst, wenn PROJ-7 Läden veröffentlicht)
+- **Steps to Reproduce:**
+  1. Ohne Anmeldung `shops` mit `visibility = veroeffentlicht` lesen.
+  2. Expected: nur öffentliche Angaben.
+  3. Actual: Auch `owner_id`, `application_id`, `photo_paths` (Pfade in der vertraulichen Ablage) und `access_changed_at` werden geliefert.
+- **Priority:** Vor PROJ-12 klären: öffentliche Sicht oder Spaltenrechte nur für die öffentlichen Felder.
+
+### Summary
+- **Acceptance Criteria:** 22/24 bestanden, 1 mit Fehler (BUG-1), 1 noch nicht prüfbar (Bestellungen, PROJ-15/19)
+- **Bugs Found:** 3 (0 critical, 0 high, 1 medium, 2 low)
+- **Security:** bestanden. Eine niedrige Empfehlung für später (BUG-3).
+- **Production Ready:** YES. Es gibt keine kritischen oder hohen Fehler.
+- **Recommendation:** BUG-1 vor dem Deploy beheben (kleiner Eingriff), BUG-2 und BUG-3 vor PROJ-12.
 
 ## Deployment
 _To be added by /deploy_

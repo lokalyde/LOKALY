@@ -191,11 +191,12 @@ test('Bestehender Antrag: es öffnet sich derselbe Antrag, kein zweiter', async 
   expect(count).toBe(1)
 })
 
-test('Händler:in: wird zur Kontoübersicht mit „Du verkaufst bereits auf LOKALY“ geleitet', async ({ page }) => {
+test('Händler:in: wird zur Kontoübersicht geleitet, dort „Ladenseite einrichten“ (PROJ-6)', async ({ page }) => {
   const a = await makeAccount({ roles: ['merchant'] })
   await signIn(page, a.email)
   await expect(page).toHaveURL(/\/konto\/einstellungen/, { timeout: 20_000 })
-  await expect(page.getByText('Du verkaufst bereits auf LOKALY.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Du bist als Verkäufer:in freigegeben.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ladenseite einrichten' })).toBeDisabled()
 })
 
 test('Startseite zeigt „So funktioniert’s“, drei Phasen, Dauer-Hinweis und „Los geht’s“', async ({ page }) => {

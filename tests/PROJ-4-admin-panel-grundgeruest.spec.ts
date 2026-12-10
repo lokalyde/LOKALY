@@ -177,7 +177,8 @@ test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, 
   const secret = await setUpSecondFactor(page)
   await expect(page).toHaveURL(ADMIN + '/')
   await expect(page.getByRole('heading', { name: 'Hallo Ada' })).toBeVisible()
-  await expect(page.getByText('Willkommen im Admin-Bereich')).toBeVisible()
+  // Since PROJ-6 the start page shows open tasks instead of the welcome text
+  await expect(page.getByRole('region', { name: 'Offene Aufgaben' }).getByRole('link', { name: /^Verkäufer:innen prüfen/ })).toBeVisible()
   const menu = page.getByRole('navigation', { name: 'Admin-Menü' })
   await expect(menu.getByRole('link', { name: 'Start' })).toHaveAttribute('aria-current', 'page')
   await menu.getByRole('link', { name: 'Protokoll' }).click()
