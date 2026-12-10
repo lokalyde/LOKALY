@@ -1,6 +1,6 @@
 # PROJ-5: Händler-Registrierung mit Gewerbenachweis („Verkäufer:in werden“)
 
-## Status: In Progress
+## Status: In Review
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 
@@ -394,7 +394,164 @@ _Stand 2026-12-10, Testprojekt „LOKALY Test“._
 - Die Bildschirme der App (Expo) fehlen noch.
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-12-10
+**App URL:** http://localhost:3000 (Testprojekt `qtmkqdovskvviccecucg`)
+**Tester:** QA Engineer (AI)
+**Automatisiert:** `tests/PROJ-5-verkaeuferin-werden-antrag.spec.ts` (28 Tests, je Akzeptanzkriterium einer, dazu Randfälle und Darstellung), 117 Unit-Tests (`npm test`), Red-Team-Skript gegen die Datenbank (25 Prüfungen, danach gelöscht)
+
+### Acceptance Criteria Status
+
+#### Einstieg
+- [x] Abgemeldet → Anmeldung → direkt im Antrag (über das Menü). Fußbereich existiert noch nicht, Landing-Page folgt mit PROJ-49
+- [ ] BUG-5: Hinweis „E-Mail zuerst bestätigen“ mit „E-Mail erneut senden“ beim Öffnen fehlt (nur Meldung beim Absenden). Praktisch kaum erreichbar, da unbestätigte Konten sich nicht anmelden können (PROJ-2)
+- [x] Bestehender Antrag öffnet sich, kein zweiter
+- [x] Händler:in → Kontoübersicht mit „Du verkaufst bereits auf LOKALY.“
+- [x] Startseite „So funktioniert’s“, drei Phasen, Dauer-Hinweis, „Los geht’s“
+
+#### Formular und Navigation
+- [x] „Weiter“ prüft und speichert; Fortschrittsbalken wächst, weicher Übergang
+- [x] Fehlende Pflichtangabe: bleibt im Schritt, Meldung am Feld
+- [x] „Überspringen“ bei optionalen Schritten
+- [x] „Zurück“ behält Angaben
+- [x] „Speichern und beenden“ → auf anderem Gerät am ersten offenen Schritt weiter
+- [x] Reduzierte Bewegung: keine Animation
+
+#### Angaben
+- [x] Name 2–80 Zeichen
+- [x] Vor- und Nachname Pflicht
+- [x] 5-stellige PLZ; Adresse außerhalb der Startregion ohne Hinweis und ohne Hindernis (Region bleibt leer)
+- [x] Telefon wird geprüft und als +49… gespeichert (siehe BUG-9: sehr kurze Nummern werden angenommen)
+- [x] Highlights: nur feste Liste, beliebig viele
+- [x] Öffnungszeiten: geöffnet/geschlossen, „Für alle Werktage übernehmen“, Hinweis max. 200, Ende vor Beginn abgelehnt
+- [x] Gewerk: ein Haupt-Gewerk + max. 2 weitere; „Sonstiges“ verlangt Freitext (max. 80)
+- [x] Herstellung 150–2000 Zeichen mit Zähler
+- [x] Fotos 1–3 mit Vorschau, entfernen, Kamera-Knopf
+- [x] Website/Instagram wird geprüft
+- [x] Gewerbeanmeldung 1–3 Dateien, beide Hinweistexte sichtbar
+- [x] Bestätigungen: beide Häkchen Pflicht, Link zu den Bedingungen (Rechtstext selbst fehlt noch, PROJ-26)
+
+#### Absenden und Status
+- [x] Überblick mit allen Angaben und Vorschauen; „Ändern“ führt hin und zurück
+- [x] Absenden → „In Prüfung“, Danke-Seite mit Zwei-Faktor-Empfehlung, Bestätigungs-Mail im Postausgang (Versand braucht noch den Brevo-Schlüssel)
+- [x] In Prüfung: Status mit Datum, nur lesen, Änderung über die Schnittstelle abgelehnt
+- [x] Zurückziehen → „Zurückgezogen“, neuer Antrag vorausgefüllt
+- [x] Rückfrage: Text sichtbar, Angaben änderbar, erneut absenden → In Prüfung
+- [x] Abgelehnt: Begründung und „Neuen Antrag stellen“ (vorausgefüllt)
+- [x] Konto zeigt Bereich „Verkäufer:in werden“ mit Status und Link (Web; App folgt)
+- [x] Entwurf verwerfen löscht Angaben und plant Dateien zur Löschung ein (siehe BUG-6)
+
+#### Schutz und Vertraulichkeit
+- [x] Fremde Konten (auch Händler:innen) und Besucher sehen weder Antrag noch Dateien
+- [x] Nach dem Absenden keine Änderung über die Schnittstelle, auch kein Status-Setzen
+- [x] Falsches Format bzw. > 10 MB abgelehnt mit verständlicher Meldung
+- [x] Konto löschen: Antrag weg, Dateien mit Grund `account_closed` eingeplant
+
+### Edge Cases Status
+- [x] Upload bricht ab → „Erneut versuchen“, übrige Angaben bleiben (E2E mit unterbrochener Verbindung)
+- [x] Zwei Geräte: zweites Gerät zeigt den aktuellen Stand (zuletzt gespeichert gilt)
+- [x] HEIC: bei Fotos erlaubt und im Browser umgewandelt, beim Nachweis wie geplant behandelt (nur Code-Prüfung, keine echte HEIC-Datei getestet)
+- [x] Außerhalb der Startregion: keine abweichenden Texte
+- [x] Unklare PLZ: Region bleibt leer
+- [x] Rückfrage während der Bearbeitung: beim nächsten Öffnen sichtbar, nichts verloren
+- [x] Admin darf einen Antrag stellen, Händler:in wird umgeleitet
+- [x] Alte Entwürfe: Warnung 14 Tage vorher, Löschung nach 6 Monaten (nächtlicher Job; nur Code-Prüfung, nicht mit verschobener Zeit getestet)
+- [x] Abgelehnt + neuer Antrag: 30-Tage-Frist des alten Nachweises endet beim neuen Absenden (Code-Prüfung)
+- [x] Gewerk Getränke: keine Besonderheiten
+
+### Cross-Browser und Darstellung
+- [x] Chrome (Desktop): 28/28
+- [x] Safari (WebKit, iPhone 13): 28/28
+- [x] Firefox (Desktop): 28/28 (zwei Tests fielen einmal unter Volllast aus – Seite blieb auf „Wird geladen“; einzeln 6/6 grün, daher Last am Entwicklungsserver)
+- [x] 375 / 768 / 1440 px: kein seitliches Scrollen auf Name, Öffnungszeiten, Gewerk, Fotos, Überblick (siehe BUG-10 zur Animation)
+
+### Security Audit Results
+- [x] Anmeldung: Antrag nur angemeldet erreichbar
+- [x] Berechtigung: fremde Anträge, Dateien, Postausgang, PLZ-Liste und Löschplan nicht lesbar
+- [x] Manipulation: `user_id`, Region, Status, Rückfragetext und Prüfer nicht selbst setzbar; direktes Anlegen und Löschen verboten
+- [x] Dateien: fremde Datei-Verknüpfungen, Überschreiben (upsert), Löschen außerhalb des Protokolls abgelehnt; HTML-Datei abgelehnt
+- [x] Eingaben: `javascript:`-Website abgelehnt; SQL-Zeichen als Text gespeichert; HTML im Ladennamen wird als Text angezeigt (kein Skript)
+- [x] Admin ohne zweiten Faktor sieht nichts; mit zweitem Faktor sieht er Antrag und Nachweis, darf aber über die Schnittstelle nichts ändern
+- [ ] BUG-1: unbegrenzte Uploads in den eigenen Ordner
+- [ ] BUG-2: Größe/Typ im Datei-Eintrag nicht mit der echten Datei abgeglichen
+- [ ] BUG-3: Kennung des prüfenden Admins für Antragstellende sichtbar
+- [ ] BUG-4: keine Mengenbegrenzung beim Speichern
+
+### Bugs Found
+
+#### BUG-1: Unbegrenzte Datei-Uploads in den eigenen Speicherordner
+- **Severity:** High
+- **Steps to Reproduce:**
+  1. Mit einem Konto einen Entwurf anlegen
+  2. Über die Schnittstelle direkt Dateien in den eigenen Ordner von `trade-documents` hochladen, ohne Datei-Eintrag im Antrag
+  3. Expected: höchstens 3 Fotos + 3 Nachweise, alles andere abgelehnt
+  4. Actual: jede Datei bis 10 MB wird angenommen (6 von 6 im Test); beliebig wiederholbar → Speicherkosten, Missbrauch als Ablage
+- **Priority:** Fix before deployment
+
+#### BUG-2: Größe und Dateityp im Datei-Eintrag ungeprüft
+- **Severity:** Low
+- **Steps to Reproduce:** Datei hochladen, Eintrag mit falscher `size_bytes`/`mime_type` anlegen → wird gespeichert. Admins sehen in PROJ-6 ggf. falsche Angaben
+- **Priority:** Fix in next sprint (spätestens mit PROJ-6)
+
+#### BUG-3: Prüfer-Kennung für Antragstellende lesbar
+- **Severity:** Low
+- **Steps to Reproduce:** Eigenen geprüften Antrag über die Schnittstelle lesen → `reviewed_by` enthält die interne Kennung des Admins
+- **Priority:** Fix in next sprint (spätestens mit PROJ-6)
+
+#### BUG-4: Keine Mengenbegrenzung
+- **Severity:** Low
+- **Steps to Reproduce:** 40 Speichervorgänge gleichzeitig senden → alle angenommen
+- **Priority:** Nice to have (allgemeine Lösung für die ganze Plattform)
+
+#### BUG-5: Hinweis bei unbestätigter E-Mail fehlt beim Öffnen
+- **Severity:** Low
+- **Steps to Reproduce:** Konto mit unbestätigter Adresse öffnet den Antrag → kein Hinweis mit „E-Mail erneut senden“; erst beim Absenden eine Meldung. Durch PROJ-2 kaum erreichbar
+- **Priority:** Nice to have
+
+#### BUG-6: Konto-Karte nach „Entwurf verwerfen“ uneinheitlich
+- **Severity:** Low
+- **Steps to Reproduce:**
+  1. Antrag zurückziehen, „Neuen Antrag stellen“, dann im Konto „Entwurf verwerfen“
+  2. Expected: Karte zeigt denselben Stand wie nach dem Neuladen
+  3. Actual: zuerst „Jetzt loslegen“, nach dem Neuladen „Zurückgezogen“
+- **Priority:** Fix in next sprint
+
+#### BUG-7: Überblick bei „In Prüfung“ zeigt die Danke-Seite
+- **Severity:** Low
+- **Steps to Reproduce:** Antrag in Prüfung, Adresse `/verkaeufer-werden/antrag/ueberblick` öffnen → Danke-Seite statt Status-Seite
+- **Priority:** Fix in next sprint
+
+#### BUG-8: Vorschaubilder verfallen nach einer Stunde
+- **Severity:** Low
+- **Steps to Reproduce:** Überblick offen lassen, nach über 1 Stunde neu anzeigen lassen ohne Neuladen → Vorschauen laden nicht mehr
+- **Priority:** Nice to have
+
+#### BUG-9: Sehr kurze Telefonnummern werden angenommen
+- **Severity:** Low
+- **Steps to Reproduce:** Schritt „Telefon“, `12345` eingeben → angenommen (ohne Vorwahl nicht erreichbar)
+- **Priority:** Nice to have
+
+#### BUG-10: Kurzes seitliches Überstehen beim Schrittwechsel auf dem Handy
+- **Severity:** Low
+- **Steps to Reproduce:** Bei 375 px Breite einen Schritt wechseln → während der Einblendung (0,35 s) ragt der Inhalt ca. 2 px seitlich heraus
+- **Priority:** Nice to have
+
+### Offen außerhalb dieses Features
+- Bildschirme in der App (Expo) fehlen noch
+- Fußbereich-Einstieg (es gibt noch keinen Fußbereich), Landing-Page (PROJ-49), Rechtstext der Bedingungen (PROJ-26)
+- Mail-Versand braucht den Brevo-Schlüssel
+
+### Regression
+- Bestehende E2E-Tests (PROJ-1, 2, 4) in Chrome: alle grün. Die 17 Ausfälle im ersten Lauf kamen nur vom fehlenden Safari-Testbrowser (nachinstalliert)
+- Dieselben Tests in Safari: 25 grün, 12 übersprungen (nur Chrome). Hinweis: `PROJ-4 › Falsche Zugangsdaten` ist in Safari wackelig (1 von 3 rot), weil der Test tippt, bevor die Seite bereit ist – Testproblem aus PROJ-4, kein Rückschritt durch PROJ-5
+- Unit-Tests: 117/117 grün
+
+### Summary
+- **Acceptance Criteria:** 34/35 passed (1 Lücke: BUG-5)
+- **Bugs Found:** 10 total (0 critical, 1 high, 0 medium, 9 low)
+- **Security:** Issues found (BUG-1 High, BUG-2 bis 4 Low)
+- **Production Ready:** NO
+- **Recommendation:** BUG-1 zuerst beheben, danach erneut `/qa`
 
 ## Deployment
 _To be added by /deploy_
