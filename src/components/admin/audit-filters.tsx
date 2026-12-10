@@ -68,6 +68,8 @@ export function AuditFiltersForm({ filters, admins, areas }: AuditFiltersProps) 
           </SelectTrigger>
           <SelectContent className={menu}>
             <SelectItem value={ALL}>Alle Admins</SelectItem>
+            {/* A valid id from an old link that has no entries (any more): keep the pill readable. */}
+            {admin !== ALL && !admins.some((a) => a.id === admin) && <SelectItem value={admin}>Unbekannter Admin</SelectItem>}
             {admins.map((a) => (
               <SelectItem key={a.id} value={a.id}>
                 {a.name}
@@ -87,6 +89,7 @@ export function AuditFiltersForm({ filters, admins, areas }: AuditFiltersProps) 
           </SelectTrigger>
           <SelectContent className={menu}>
             <SelectItem value={ALL}>Alle Bereiche</SelectItem>
+            {area !== ALL && !areas.some((a) => a.id === area) && <SelectItem value={area}>Unbekannter Bereich</SelectItem>}
             {areas.map((a) => (
               <SelectItem key={a.id} value={a.id}>
                 {a.title}

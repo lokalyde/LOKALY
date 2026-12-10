@@ -342,6 +342,15 @@ _2026-12-09, /frontend_
   - Die 35 E2E-Tests für PROJ-1/2 sind grün.
   - Der Build läuft durch.
 
+## Bug Fixes after QA (2026-12-10)
+- **BUG-1 (High), 8-hour sign-out bypassed:** Migration `20261210090000_admin_qa_fixes.sql`. When the admin-session row is missing, `touch_admin_session` checks when Supabase started the session. Older than 8 hours means "abgelaufen" (logged). A session Supabase no longer knows counts as "beendet". Verified with a session dated 3 days back.
+- **BUG-2 (Medium), role removal:** `private.is_admin()` now also checks the role on the account itself (security definer). Verified: right after `revoke` the same token reads 0 instead of 2 entries, and after re-granting it reads them again. This applies to every RLS rule that uses `is_admin`. PROJ-1/2 regression run.
+- **BUG-3 (Low):** A page number beyond the end now goes to the last page.
+- **BUG-4 (Low):** Invalid admin or section values are dropped when the filters are read. An unknown, valid id shows „Unbekannter Admin“ / „Unbekannter Bereich“.
+- **BUG-5 (Low):** "Abgemeldet" is only logged when an admin session was actually ended.
+- **BUG-6 (Low):** Object links only use their own entries (`Object.hasOwn`).
+- **Tests:** unit tests for filter validation and object links, E2E checks for page number and invalid filters.
+
 ## QA Test Results
 
 **Tested:** 2026-12-10

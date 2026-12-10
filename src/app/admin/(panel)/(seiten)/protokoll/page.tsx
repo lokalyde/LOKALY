@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { ScrollText } from 'lucide-react'
 import { EmptyState } from '@/components/admin/empty-state'
 import { PageHeading } from '@/components/admin/page-heading'
@@ -35,6 +36,8 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
   const filters = parseAuditFilters(await searchParams)
   const { entries, total, admins } = await loadAuditLog(filters)
   const pages = Math.max(1, Math.ceil(total / LOG_PAGE_SIZE))
+  // Page number beyond the end (old link, entries filtered away): go to the last page.
+  if (filters.page > pages) redirect(pageHref(filters, pages))
   const filtered = Boolean(filters.admin || filters.area || filters.from || filters.to)
   const areaTitle = (id: string) => LOG_AREAS.find((a) => a.id === id)?.title ?? id
 

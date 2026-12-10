@@ -36,6 +36,8 @@ export interface AuditPage {
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const AREA = /^[a-z0-9-]{1,40}$/
 
 /** Reads and cleans the filters from the address; anything odd is ignored. */
 export function parseAuditFilters(params: Record<string, string | string[] | undefined>): AuditFilters {
@@ -49,17 +51,17 @@ export function parseAuditFilters(params: Record<string, string | string[] | und
     return v && DATE.test(v) && !Number.isNaN(Date.parse(v)) ? v : null
   }
   const page = Number.parseInt(one('seite') ?? '1', 10)
+  const admin = one('admin')
+  const area = one('bereich')
   return {
-    admin: one('admin'),
-    area: one('bereich'),
+    admin: admin && UUID.test(admin) ? admin.toLowerCase() : null,
+    area: area && AREA.test(area) ? area : null,
     from: date('von'),
     to: date('bis'),
     page: Number.isFinite(page) && page > 0 ? Math.min(page, 10_000) : 1,
   }
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const AREA = /^[a-z0-9-]{1,40}$/
 const berlinParts = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Europe/Berlin',
   hourCycle: 'h23',
@@ -91,7 +93,8 @@ export const OBJECT_LINKS: Record<string, (id: string) => string> = {}
 
 export function objectHref(type: string | null, id: string | null): string | null {
   if (!type || !id) return null
-  const link = OBJECT_LINKS[type]
+  // Own entries only: names like "constructor" must not reach built-in object properties.
+  const link = Object.hasOwn(OBJECT_LINKS, type) ? OBJECT_LINKS[type] : undefined
   return link ? link(encodeURIComponent(id)) : null
 }
 
@@ -112,19 +115,36 @@ export async function loadAuditLog(filters: AuditFilters): Promise<AuditPage> {
   const supabase = await createClient()
   const from = (filters.page - 1) * LOG_PAGE_SIZE
 
-  let query = supabase
-    .from('admin_audit_log')
-    .select('id, at, admin_name, area, action, object_type, object_id, object_label, reason', { count: 'exact' })
+  const columns = 'id, at, admin_name, area, action, object_type, object_id, object_label, reason'
+  const conditions: ['eq' | 'gte' | 'lt', string, string][] = []
+  if (filters.admin) conditions.push(['eq', 'admin_id', filters.admin])
+  if (filters.area) conditions.push(['eq', 'area', filters.area])
+  if (filters.from) conditions.push(['gte', 'at', berlinDayStart(filters.from)])
+  if (filters.to) conditions.push(['lt', 'at', berlinDayStart(filters.to, 1)])
+
+  let query = supabase.from('admin_audit_log').select(columns, { count: 'exact' })
+  for (const [op, column, value] of conditions) {
+    query = op === 'eq' ? query.eq(column, value) : op === 'gte' ? query.gte(column, value) : query.lt(column, value)
+  }
+  let head = supabase.from('admin_audit_log').select('id', { count: 'exact', head: true })
+  for (const [op, column, value] of conditions) {
+    head = op === 'eq' ? head.eq(column, value) : op === 'gte' ? head.gte(column, value) : head.lt(column, value)
+  }
+
+  const page = query
     .order('at', { ascending: false })
     .order('id', { ascending: false })
     .range(from, from + LOG_PAGE_SIZE - 1)
-  if (filters.admin && UUID.test(filters.admin)) query = query.eq('admin_id', filters.admin)
-  if (filters.area && AREA.test(filters.area)) query = query.eq('area', filters.area)
-  if (filters.from) query = query.gte('at', berlinDayStart(filters.from))
-  if (filters.to) query = query.lt('at', berlinDayStart(filters.to, 1))
-
-  const [{ data, count, error }, admins] = await Promise.all([query, supabase.rpc('admin_audit_admins')])
-  if (error) throw new Error('Das Protokoll konnte nicht geladen werden.')
+  const [first, admins] = await Promise.all([page, supabase.rpc('admin_audit_admins')])
+  let { data, count } = first
+  if (first.error) {
+    // A page beyond the last one: no rows, but the total, so the page can go to the last page.
+    if (first.error.code !== 'PGRST103') throw new Error('Das Protokoll konnte nicht geladen werden.')
+    const total = await head
+    if (total.error) throw new Error('Das Protokoll konnte nicht geladen werden.')
+    data = []
+    count = total.count
+  }
 
   return {
     entries: ((data ?? []) as Row[]).map((r) => ({

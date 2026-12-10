@@ -63,6 +63,8 @@ Die alten Schlüssel (`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role`) werden ni
   - Nur der Server hat Zugriff.
   - Der Proxy meldet jede Admin-Seite mit `touch_admin_session`.
   - Nach 8 Stunden ohne Aktivität endet die Sitzung.
+- **`private.is_admin()`** checks the role in the token and also on the account itself. Removing the role takes effect in the database immediately, not only after the token is refreshed.
+- **Sitzung ohne Zeile:** If a Supabase session is older than 8 hours, it counts as expired. Cleaning up idle sessions therefore does not undo the sign-out.
 - **Aufräum-Job** `cleanup-admin-data-daily`: täglich 03:30 UTC, ruft `private.cleanup_admin_data()` auf.
 - **Umgebung:** `private.app_settings` (test/live) wird beim Einspielen aus dem Vault-Eintrag `project_url` abgeleitet. Im Live-Projekt erst den Vault-Eintrag anlegen, dann die Migration einspielen.
 - **Einspielen:** Die Migration enthält `delete`-Befehle. Der Supabase-Zugang von Claude blockiert sie, deshalb Abschnitt 4–5 im SQL-Editor ausführen.

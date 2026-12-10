@@ -181,6 +181,13 @@ test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, 
   await expect(alerts(page)).toHaveText('„Von“ muss vor „Bis“ liegen.')
   // An impossible range is not applied
   await expect(page).not.toHaveURL(/bis=/)
+  // A page number beyond the end goes to the last page; invalid filter values are ignored
+  await page.goto(ADMIN + '/protokoll?seite=99999')
+  await expect(page).toHaveURL(ADMIN + '/protokoll')
+  await expect(page.getByRole('cell', { name: 'Angemeldet', exact: true }).first()).toBeVisible()
+  await page.goto(ADMIN + '/protokoll?admin=keine-id&bereich=%27%3Bdrop')
+  await expect(page.getByRole('combobox', { name: 'Admin' })).toHaveText('Alle Admins')
+  await expect(page.getByRole('combobox', { name: 'Bereich' })).toHaveText('Alle Bereiche')
   // Unknown page
   const res = await page.goto(ADMIN + '/gibt-es-nicht')
   expect(res?.status()).toBe(404)

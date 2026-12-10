@@ -5,8 +5,8 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
 
 describe('parseAuditFilters', () => {
   it('reads all filters from the address', () => {
-    expect(parseAuditFilters({ admin: 'abc', bereich: 'anmeldung', von: '2027-01-01', bis: '2027-01-31', seite: '3' })).toEqual({
-      admin: 'abc',
+    expect(parseAuditFilters({ admin: '0b5a3c1e-1f2a-4b3c-8d4e-5f6a7b8c9d0e', bereich: 'anmeldung', von: '2027-01-01', bis: '2027-01-31', seite: '3' })).toEqual({
+      admin: '0b5a3c1e-1f2a-4b3c-8d4e-5f6a7b8c9d0e',
       area: 'anmeldung',
       from: '2027-01-01',
       to: '2027-01-31',
@@ -24,8 +24,17 @@ describe('parseAuditFilters', () => {
     expect(parseAuditFilters({ seite: 'abc' }).page).toBe(1)
   })
   it('takes the first value of repeated parameters and trims', () => {
-    expect(parseAuditFilters({ admin: [' x ', 'y'] }).admin).toBe('x')
+    expect(parseAuditFilters({ admin: [' 0b5a3c1e-1f2a-4b3c-8d4e-5f6a7b8c9d0e ', 'y'] }).admin).toBe('0b5a3c1e-1f2a-4b3c-8d4e-5f6a7b8c9d0e')
     expect(parseAuditFilters({ admin: '   ' }).admin).toBeNull()
+  })
+})
+
+describe('parseAuditFilters: invalid admin or section', () => {
+  it('drops values that are not an account id or a section name', () => {
+    const f = parseAuditFilters({ admin: 'keine-id', bereich: "';drop" })
+    expect(f.admin).toBeNull()
+    expect(f.area).toBeNull()
+    expect(parseAuditFilters({ admin: '0B5A3C1E-1F2A-4B3C-8D4E-5F6A7B8C9D0E' }).admin).toBe('0b5a3c1e-1f2a-4b3c-8d4e-5f6a7b8c9d0e')
   })
 })
 
@@ -47,5 +56,9 @@ describe('objectHref', () => {
   it('has no link without a known object type', () => {
     expect(objectHref(null, '1')).toBeNull()
     expect(objectHref('unbekannt', '1')).toBeNull()
+  })
+  it('ignores built-in object names', () => {
+    expect(objectHref('constructor', 'x')).toBeNull()
+    expect(objectHref('__proto__', 'x')).toBeNull()
   })
 })
