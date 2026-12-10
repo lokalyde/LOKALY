@@ -7,7 +7,7 @@ Bauplan der Datenbank. Gilt für das Testprojekt **„LOKALY Test“** (`qtmkqdo
 | Ordner | Inhalt |
 |---|---|
 | `migrations/` | Jede Änderung an der Datenstruktur als nummerierter Schritt. **Nie nachträglich ändern** – Korrekturen immer als neue Migration. |
-| `functions/` | Server-Funktionen (Edge Functions): `cleanup-trade-documents` (täglicher Aufräum-Job), `delete-account` (Konto löschen aus der App) |
+| `functions/` | Server-Funktionen (Edge Functions): `cleanup-trade-documents` (täglicher Aufräum-Job), `delete-account` (Konto löschen aus der App), `send-emails` (E-Mail-Ausgang über Brevo, PROJ-5) |
 | `seed/` | Beispieldaten-Module (nur Testprojekt), registriert in `seed/modules.mjs` |
 
 ## Befehle
@@ -69,6 +69,25 @@ Die alten Schlüssel (`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role`) werden ni
 - **Umgebung:** `private.app_settings` (test/live) wird beim Einspielen aus dem Vault-Eintrag `project_url` abgeleitet. Im Live-Projekt erst den Vault-Eintrag anlegen, dann die Migration einspielen.
 - **Einspielen:** Die Migration enthält `delete`-Befehle. Der Supabase-Zugang von Claude blockiert sie, deshalb Abschnitt 4–5 im SQL-Editor ausführen.
 - **Nur im Testprojekt:** `delete_test_audit_entries(ids)` räumt die Einträge der automatischen Test-Konten weg.
+
+## Verkäufer:innen-Antrag (PROJ-5)
+
+- **Tabellen:** `seller_applications` (ein Antrag je Datensatz, höchstens ein offener je Konto), `seller_application_files` (Fotos und Gewerbeanmeldung), feste Listen `crafts` und `highlights`, `postal_code_regions` (PLZ → Region; unbekannte PLZ = Region leer, ohne Hinweis für die Person).
+- **Rechte:**
+  - Die antragstellende Person liest nur eigene Anträge und Dateien und ändert nur die Antwortfelder, solange der Status „entwurf“ oder „rueckfrage“ ist.
+  - Status, Zeitpunkte und Prüfungsfelder ändern nur die Funktionen `start_`, `submit_`, `withdraw_`, `discard_`, `restart_seller_application` und `remove_seller_application_file`.
+  - Admins (mit Zwei-Faktor) lesen alles. Freigeben, Rückfrage und Ablehnung kommen mit PROJ-6.
+- **Prüfungen in der Datenbank:** Listen, Öffnungszeiten, Telefon (+49…), PLZ, Website/Instagram, max. 3 Dateien je Art, Vollständigkeit beim Absenden (Meldung `incomplete` mit den fehlenden Schritten), bestätigte E-Mail-Adresse.
+- **Dateien:** liegen flach in `trade-documents/<user-id>/antrag-…`. Hochladen nur in den eigenen Ordner und nur, solange der Antrag änderbar ist. Gelöscht wird nie direkt, sondern über `trade_document_retention` (Gründe neu: `withdrawn` = 30 Tage nach Zurückziehen, `discarded` = entfernt oder Entwurf verworfen, sofort) durch den nächtlichen Aufräum-Job, mit Eintrag im Lösch-Protokoll. Beim erneuten Absenden entfällt die Frist übernommener Dateien.
+- **E-Mail-Ausgang `email_outbox`:**
+  - Nur der Server schreibt, Admins lesen.
+  - Der Job `send-emails-every-minute` ruft die Edge Function `send-emails` auf, aber nur, wenn Mails warten.
+  - **Ohne Secret `BREVO_API_KEY`** werden Mails im Testprojekt als `nicht_versendet_test` markiert. Im Live-Projekt bleiben sie wartend, bis der Schlüssel da ist.
+  - Fehlversuche werden mit Pause wiederholt, nach 5 Versuchen gelten sie als `fehlgeschlagen`.
+  - Erledigte Mails werden nach 90 Tagen gelöscht.
+- **Brevo-Schlüssel hinterlegen:** Supabase → Edge Functions → Secrets → `BREVO_API_KEY` (API-Schlüssel aus Brevo → SMTP & API → API Keys). Absender ist `noreply@lokaly.de`, die Domain muss in Brevo bestätigt sein. Im Testprojekt beginnt der Betreff mit „[Test]“.
+- **Alte Entwürfe:** Der Job `cleanup-seller-applications-daily` (03:15 UTC) kündigt Entwürfe ohne Änderung nach etwa 5,5 Monaten per Mail an und löscht sie nach 6 Monaten mitsamt Dateien.
+- **Einspielen:** Die Migration enthält `delete`- und `drop`-Befehle. Der Supabase-Zugang von Claude blockiert sie, deshalb diese Teile im SQL-Editor ausführen.
 
 ## Anmeldung einrichten (PROJ-2, einmalig pro Projekt)
 
@@ -152,6 +171,7 @@ Supabase pausiert Projekte im kostenlosen Tarif, wenn sie etwa eine Woche kaum g
    (Der Code `cleanup_cron_token` wird von der Migration automatisch erzeugt.)
 4. Edge Function `functions/cleanup-trade-documents` veröffentlichen, **mit `verify_jwt = false`**.
    Edge Function `functions/delete-account` veröffentlichen, **mit `verify_jwt = true`** (Standard).
+   Edge Function `functions/send-emails` veröffentlichen, **mit `verify_jwt = false`**, und das Secret `BREVO_API_KEY` setzen.
 5. Neue API-Schlüssel erzeugen und in die Einstellungen der Live-Umgebung eintragen (`NEXT_PUBLIC_APP_ENV=live`).
 6. **Keine** Beispieldaten laden (der Befehl verweigert es ohnehin).
 7. `npm run verify:supabase` gegen die Live-Einstellungen ausführen, Security Advisor prüfen.

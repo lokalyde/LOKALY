@@ -21,7 +21,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ApplicationProvider, BASE, stepHref, useApplication } from './application-context'
 
 /** PROJ-5: "Verkäufer:in werden" on the account settings page (start, continue, state). */
-export function SellerApplicationCard({ userId }: { userId: string }) {
+export function SellerApplicationCard({ userId, isMerchant }: { userId: string; isMerchant: boolean }) {
+  if (isMerchant) {
+    return <p className="text-sm text-pebble">Du verkaufst bereits auf LOKALY. Deine Ladenseite bearbeitest du bald hier im Konto.</p>
+  }
   return (
     <ApplicationProvider userId={userId}>
       <CardBody />

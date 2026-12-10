@@ -335,15 +335,63 @@ _Stand 2026-12-10, Web. Die App-Bildschirme folgen nach `/backend`, wenn die ech
 - Einstieg „Verkäufer:in werden“ im Kopf (Desktop, Textlink) und im Menü (angemeldet und abgemeldet). Einen Fußbereich gibt es noch nicht; der Link kommt dorthin, sobald er existiert. Bis PROJ-49 führen die Einstiege direkt zum Antrag.
 - Gemeinsame Prüfregeln für Web und App in `shared/seller-application` (Felder, Öffnungszeiten, Dateien, Schrittfolge, Fortsetzen, Vollständigkeit) mit 22 Unit-Tests.
 
-**Vorübergehend bis `/backend`**
-- Der Antrag wird nur **im Browser** gespeichert (`src/lib/seller-application/store.ts`, deutlich als vorübergehend markiert). Dateien werden dabei nur als Name und kleine Vorschau festgehalten, nicht hochgeladen. `/backend` ersetzt diesen Speicher durch Supabase (Datenbank + vertrauliche Ablage) hinter derselben Schnittstelle, die Bildschirme bleiben gleich.
-- Keine Bestätigungs-E-Mail, keine PLZ-Region, keine Rückfrage durch Admins (Status „Rückfrage“ ist in Überblick und Konto-Karte schon vorgesehen).
-- „Bedingungen für Verkäufer:innen“ öffnen einen Dialog mit den Kernpunkten als **Entwurf**. Der rechtliche Text fehlt noch (offene Frage, PROJ-26).
+**Nach `/backend` erledigt** (siehe unten)
+- ~~Speichern nur im Browser~~ → Supabase. ~~Keine Bestätigungs-E-Mail~~ → E-Mail-Ausgang. ~~Keine PLZ-Region~~ → PLZ-Liste.
+- Weiter offen: „Bedingungen für Verkäufer:innen“ zeigen nur den Entwurf der Kernpunkte (rechtlicher Text fehlt, PROJ-26).
 
 **Abweichungen und Hinweise**
 - Die Anmeldepflicht prüft die Seite selbst (wie die Kontoeinstellungen). Am Anmelde-Ablauf und am Proxy wurde nichts geändert. Abgemeldete landen auf `/anmelden?weiter=/verkaeufer-werden/antrag` und nach der Anmeldung wieder im Antrag.
 - Nach dem Absenden aus dem Überblick öffnet sich die Danke-Seite. Wer später einen gesendeten Antrag aufruft, landet auf der Status-Seite.
 - Neues shadcn-Bauteil: Toggle. Neues Paket: libphonenumber-js (Telefonnummern prüfen, als +49… speichern).
+
+## Implementation Notes (Backend)
+_Stand 2026-12-10, Testprojekt „LOKALY Test“._
+
+**Datenbank** (Migrationen `20261210120000_seller_applications.sql` und `20261210130000_seller_applications_opening_hours_fix.sql`)
+- Tabellen `seller_applications`, `seller_application_files`, `crafts`, `highlights`, `postal_code_regions`, `email_outbox`; alle mit Row Level Security.
+- **Zugriffsregeln** (vom Gründer am 2026-12-10 freigegeben):
+  - Nur die Person selbst und Admins mit Zwei-Faktor sehen Antrag und Dateien.
+  - Ändern geht nur bei Entwurf oder Rückfrage und nur in den Antwortfeldern.
+  - Status ändern nur geprüfte Funktionen (Starten, Absenden, Zurückziehen, Verwerfen, Neu starten, Datei entfernen).
+  - Hochladen geht nur in den eigenen Ordner und nur, solange der Antrag änderbar ist.
+- Die Datenbank prüft selbst:
+  - Listen, Öffnungszeiten, Telefon, PLZ, Website/Instagram
+  - höchstens 3 Dateien je Art, und eine Datei zählt nur, wenn sie wirklich hochgeladen ist
+  - Vollständigkeit beim Absenden, die Meldung nennt die fehlenden Schritte
+  - bestätigte E-Mail-Adresse
+- Bestätigungen werden mit Zeitpunkt und Version der Bedingungen gespeichert (`entwurf-2026-12`).
+- Die Region wird aus der PLZ erkannt (Lübeck und Ostholstein; PLZ, die nicht eindeutig zuzuordnen sind, bleiben leer). Die Person bekommt keinen Hinweis.
+- Händler:innen (Rolle `merchant`) können keinen zweiten Antrag starten. Die Antragsseiten leiten sie zur Kontoübersicht mit „Du verkaufst bereits auf LOKALY“.
+
+**Dateien und Löschen** (Entscheidung des Gründers: nächtlicher Aufräum-Job)
+- Entfernte Fotos und verworfene Entwürfe verschwinden sofort aus dem Antrag. Die Datei löscht der nächtliche Job aus PROJ-1, mit Eintrag im Lösch-Protokoll.
+- Zurückgezogen: Die Dateien werden 30 Tage später gelöscht. Neu starten übernimmt Angaben und Dateien, und beim erneuten Absenden entfällt die Frist.
+- Neue Löschgründe in der Löschregel aus PROJ-1: `withdrawn`, `discarded`.
+
+**E-Mail** (Entscheidung des Gründers: Ausgang und Versand bauen)
+- Der E-Mail-Ausgang `email_outbox` und die Edge Function `send-emails` (Brevo) sind eingerichtet. Ein Zeitplan prüft jede Minute, ob Mails warten.
+- Vorlagen: „Wir haben deinen Antrag erhalten“ und „Dein Antrag bei LOKALY wird bald gelöscht“ im LOKALY-Design.
+- **Ohne Brevo-Schlüssel** markiert der Versand Mails im Testprojekt als „nicht versendet (Test)“. Im Live-Projekt warten sie, bis der Schlüssel da ist. Anleitung: `supabase/README.md`.
+- Alte Entwürfe: Ankündigung nach etwa 5,5 Monaten ohne Änderung, Löschung nach 6 Monaten (täglicher Job 03:15 UTC).
+
+**Web angebunden**
+- `src/lib/seller-application/store.ts` spricht jetzt mit Supabase, hinter derselben Schnittstelle wie vorher. Der Speicher im Browser ist entfernt.
+- Vorschauen der Fotos kommen als zeitlich begrenzte Links aus der vertraulichen Ablage.
+
+**Tests**
+- Unit-Tests: Umwandlung Bildschirm ↔ Datenbank, Meldungen, Mail-Vorlagen (inkl. Schutz vor eingeschleustem HTML), Listen in Code und Datenbank sind gleich. 117 Tests grün.
+- Prüfung gegen die echte Testdatenbank mit zwei Testkonten: 45 von 45 Punkten bestanden. Geprüft wurden Zugriff durch fremde und abgemeldete Konten, Status selbst setzen, Hochladen in fremde Ordner und Unterordner, Dateigrenzen, Absenden, Mail-Versand, Zurückziehen, Neu starten und Verwerfen samt Löschfristen. Die Testkonten wurden danach gelöscht.
+- Ganzer Antrag im Browser gegen die echte Datenbank, inklusive Fortsetzen auf einem zweiten Gerät: alles bestanden.
+
+**Gefundener und behobener Fehler**
+- Die Prüfung der Öffnungszeiten durfte für normale Konten nicht laufen, dadurch schlug jedes Speichern fehl. Sie läuft jetzt in der Datenbank-Prüfung beim Schreiben (Fix-Migration).
+
+**Abweichungen und offene Punkte**
+- Die Migration enthält Lösch-Befehle und wurde deshalb in zwei Teilen eingespielt. Teil 1 habe ich eingespielt, Teil 2 der Gründer im SQL-Editor. Der Inhalt entspricht der Migrationsdatei.
+- Die PLZ-Liste ist ein Entwurf aus bekannten Postleitzahlen. Die offene Frage „Liste beschaffen (OpenPLZ)“ bleibt bestehen.
+- Beispieldaten fürs Testprojekt (`seed/modules.mjs`) sind noch nicht angelegt. Sie kommen, sobald PROJ-6 Anträge anzeigt.
+- Der Hinweis „E-Mail-Adresse zuerst bestätigen“ erscheint beim Absenden als Meldung. Ein eigener Hinweis beim Öffnen fehlt noch, ist aber selten nötig, weil man sich ohne bestätigte Adresse nicht anmelden kann.
+- Die Bildschirme der App (Expo) fehlen noch.
 
 ## QA Test Results
 _To be added by /qa_

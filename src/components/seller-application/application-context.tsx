@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { stepIndex, type SellerApplication } from '@shared/seller-application/application'
-import { ApplicationError, createLocalStore, type ApplicationStore } from '@/lib/seller-application/store'
+import { ApplicationError, createSupabaseStore, type ApplicationStore } from '@/lib/seller-application/store'
 
 /**
  * PROJ-5: Shared state of the seller application for all steps
@@ -38,7 +38,7 @@ export function useApplication() {
 
 export function ApplicationProvider({ userId, children }: { userId: string; children: React.ReactNode }) {
   const router = useRouter()
-  const store = React.useMemo(() => createLocalStore(userId), [userId])
+  const store = React.useMemo(() => createSupabaseStore(userId), [userId])
   const [application, setApplication] = React.useState<SellerApplication | null | undefined>(undefined)
   const [loadError, setLoadError] = React.useState(false)
   const [direction, setDirection] = React.useState<Direction>('forward')

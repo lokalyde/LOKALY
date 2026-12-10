@@ -9,7 +9,7 @@ import { FirstNameForm } from '@/components/auth/first-name-form'
 import { SellerApplicationCard } from '@/components/seller-application/account-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { getOwnFirstName } from '@/lib/auth/profile'
-import { isAdmin } from '@shared/auth/roles'
+import { isAdmin, rolesFromClaims } from '@shared/auth/roles'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata: Metadata = { title: 'Kontoeinstellungen · LOKALY' }
@@ -67,7 +67,7 @@ export default async function AccountSettingsPage({ searchParams }: { searchPara
       </SettingsSection>
 
       <SettingsSection title="Verkäufer:in werden" id="verkaeufer">
-        <SellerApplicationCard userId={user.id} />
+        <SellerApplicationCard userId={user.id} isMerchant={rolesFromClaims(claimsData?.claims).includes('merchant')} />
       </SettingsSection>
 
       <SettingsSection title="Zwei-Faktor-Anmeldung" id="zwei-faktor">
