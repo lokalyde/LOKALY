@@ -21,18 +21,18 @@
 | PROJ-2 | Anmeldung und Rollen | Registrierung/Login, Rollen Kunde, Händler, Admin | P0 | PROJ-1 | Approved | [Spec](PROJ-2-anmeldung-und-rollen.md) | 2026-12-07 |
 | PROJ-3 | Expo-App-Grundgerüst | Native App: Navigation, Design-System (Lokaly Sans, Tealy), Anmeldung | P0 | PROJ-2 | Approved | [Spec](PROJ-3-expo-app-grundgeruest.md) | 2026-12-07 |
 | PROJ-4 | Admin-Panel: Grundgerüst | Eigener Web-Bereich nur für Admins, Navigation, Startübersicht | P0 | PROJ-2 | Approved | [Spec](PROJ-4-admin-panel-grundgeruest.md) | 2026-12-07 |
-| PROJ-5 | Händler-Registrierung mit Gewerbenachweis | Händler registriert sich, lädt Gewerbeschein hoch, beschreibt lokale Herstellung | P0 | PROJ-2 | Roadmap | – | 2026-12-07 |
+| PROJ-5 | Händler-Registrierung mit Gewerbenachweis | „Verkäufer:in werden“: mehrstufiger Antrag (Airbnb-Vorbild) mit Laden, Highlights, Öffnungszeiten, Gewerk, Fotos und Gewerbeanmeldung; Web und App | P0 | PROJ-2, PROJ-3 | Planned | [Spec](PROJ-5-verkaeuferin-werden-antrag.md) | 2026-12-07 |
 | PROJ-6 | Admin-Panel: Händler prüfen und freigeben | Prüfung von Gewerbenachweis und Wertschöpfung, Freigabe/Ablehnung | P0 | PROJ-4, PROJ-5 | Roadmap | – | 2026-12-07 |
-| PROJ-7 | Ladenseite bearbeiten | Geschichte, Fotos, Adresse, Öffnungszeiten | P0 | PROJ-5 | Roadmap | – | 2026-12-07 |
+| PROJ-7 | Ladenseite bearbeiten | Shop-Editor nach Vorbild des Airbnb-Inserate-Editors: übernimmt die Antragsangaben, Geschichte, Fotos, Adresse, Highlights, Öffnungszeiten inkl. Sonderzeiten | P0 | PROJ-5 | Roadmap | – | 2026-12-07 |
 | PROJ-8 | Versand- und Abholoptionen pro Shop | Händler legt fest: Versand, Abholung oder beides, inkl. Versandkosten | P0 | PROJ-7 | Roadmap | – | 2026-12-07 |
 | PROJ-9 | Stripe-Connect-Einrichtung für Händler | Händler verbindet Stripe-Konto (Identität, IBAN), Provision 0 % | P0 | PROJ-5 | Roadmap | – | 2026-12-07 |
-| PROJ-10 | Produktverwaltung | Produkte mit Fotos (auch per Handykamera), Preis, Beschreibung, Kategorie, Bestand | P0 | PROJ-7 | Roadmap | – | 2026-12-07 |
+| PROJ-10 | Produktverwaltung | Produkte mit Fotos (auch per Handykamera), Preis, Beschreibung, Kategorie, Bestand; Kennzeichnung alkoholischer Getränke (Altersprüfung) | P0 | PROJ-7 | Roadmap | – | 2026-12-07 |
 | PROJ-11 | Produktvarianten | Einfache Attribute wie Farbe/Größe mit eigenem Bestand | P0 | PROJ-10 | Roadmap | – | 2026-12-07 |
 | PROJ-12 | Öffentliche Produkt- und Händlerseiten | Produktdetail- und Ladenseiten für Kunden, nur freigegebene Händler | P0 | PROJ-6, PROJ-10 | Roadmap | – | 2026-12-07 |
 | PROJ-13 | Startseite, Suche, Kategorien und Filter | Suche nach Produkten/Händlern, Filter Ort, Abholung möglich, Preis | P0 | PROJ-12 | Roadmap | – | 2026-12-07 |
 | PROJ-14 | Warenkorb | Produkte/Varianten sammeln, Liefer-/Abholwahl pro Händler | P0 | PROJ-8, PROJ-11 | Roadmap | – | 2026-12-07 |
-| PROJ-15 | Checkout und Zahlung | Gast oder Konto, Zahlung über Stripe Connect | P0 | PROJ-9, PROJ-14 | Roadmap | – | 2026-12-07 |
-| PROJ-16 | Bestellverwaltung für Händler | Eingehende Bestellungen, Status abholbereit/versendet | P0 | PROJ-15 | Roadmap | – | 2026-12-07 |
+| PROJ-15 | Checkout und Zahlung | Gast oder Konto, Zahlung über Stripe Connect; Altersbestätigung bei Alkohol | P0 | PROJ-9, PROJ-14 | Roadmap | – | 2026-12-07 |
+| PROJ-16 | Bestellverwaltung für Händler | Eingehende Bestellungen, Status abholbereit/versendet; Versand bzw. Abholung mit Altersprüfung bei Alkohol | P0 | PROJ-15 | Roadmap | – | 2026-12-07 |
 | PROJ-17 | Click & Collect per QR-Code | Kunde erhält QR-Code, Händler scannt ihn bei Abholung in der App | P0 | PROJ-3, PROJ-16 | Roadmap | – | 2026-12-07 |
 | PROJ-18 | Bestell-E-Mails | Bestätigungen und Status-Mails für Kunden und Händler | P0 | PROJ-15 | Roadmap | – | 2026-12-07 |
 | PROJ-19 | Admin-Panel: Bestellungen überblicken | Alle Bestellungen aller Händler, Status, Eingreifen bei Problemen | P0 | PROJ-4, PROJ-15 | Roadmap | – | 2026-12-07 |
@@ -47,7 +47,7 @@
 | PROJ-28 | Push-Benachrichtigungen | z. B. neue Bestellung (Händler), abholbereit (Kunde) | P1 | PROJ-3, PROJ-16 | Roadmap | – | 2026-12-07 |
 | PROJ-29 | Provision aktivieren | 10 % Provision pro Verkauf über Stripe Connect | P1 | PROJ-15 | Roadmap | – | 2026-12-07 |
 | PROJ-30 | App-Store-Veröffentlichung | Einreichung bei Apple App Store und Google Play | P1 | PROJ-3 | Roadmap | – | 2026-12-07 |
-| PROJ-31 | Erlebnisse: Workshops anlegen und buchen | Händler bieten Termine mit begrenzten Plätzen an, Kunden buchen und zahlen | P1 | PROJ-7, PROJ-15 | Roadmap | – | 2026-12-07 |
+| PROJ-31 | Erlebnisse: Workshops anlegen und buchen | Händler bieten Termine mit begrenzten Plätzen an, Kunden buchen und zahlen; inkl. Landing-Page „Erlebnisse auf LOKALY anbieten“ | P1 | PROJ-7, PROJ-15 | Roadmap | – | 2026-12-07 |
 | PROJ-32 | Workshop-Tickets mit QR-Einlass | Online-Ticket als QR-Code, Scan beim Einlass | P1 | PROJ-17, PROJ-31 | Roadmap | – | 2026-12-07 |
 | PROJ-33 | Newsroom | Neuigkeiten, Händlergeschichten, Presse | P1 | PROJ-22 | Roadmap | – | 2026-12-07 |
 | PROJ-34 | Kasse: Verkauf und Belege | Mobiles Kassieren, Beleg digital/Papier, Bestandsabgleich mit Online-Shop | P1 | PROJ-3, PROJ-11 | Roadmap | – | 2026-12-07 |
@@ -65,12 +65,13 @@
 | PROJ-46 | Geschenkkarte im Checkout einlösen | Guthaben online einlösen, Teil- und Restzahlung, Erstattung bei Widerruf zurück auf die Karte | P0 | PROJ-15, PROJ-45 | Planned | [Spec](PROJ-46-geschenkkarte-im-checkout-einloesen.md) | 2026-12-09 |
 | PROJ-47 | Admin-Panel: Geschenkkarten | Karten suchen, Guthaben-Verlauf einsehen, Karten sperren | P0 | PROJ-4, PROJ-45 | Planned | [Spec](PROJ-47-admin-panel-geschenkkarten.md) | 2026-12-09 |
 | PROJ-48 | Geschenkkarte im Laden einlösen | Händler scannt den Code in der App und zieht den Betrag ab, ohne Kassensystem | P0 | PROJ-3, PROJ-9, PROJ-45 | Planned | [Spec](PROJ-48-geschenkkarte-im-laden-einloesen.md) | 2026-12-09 |
+| PROJ-49 | Landing-Page „Verkäufer:in werden“ | Eigene Seite mit Vorteilen, Kriterien, 0 % Provision, Ablauf, FAQ und Button „Jetzt loslegen“ zum Antrag (PROJ-5) | P0 | PROJ-5 | Roadmap | – | 2026-12-10 |
 
 <!-- Add features above this line -->
 
 ## Empfohlene Bau-Reihenfolge (P0, bis Mitte Februar 2027)
 1. **Fundament:** PROJ-1 → 2 → 3 → 4
-2. **Händlerseite:** PROJ-5 → 6 → 7 → 8 → 9 → 10 → 11
+2. **Händlerseite:** PROJ-5 (+ PROJ-49) → 6 → 7 → 8 → 9 → 10 → 11
 3. **Kundenseite:** PROJ-12 → 13 → 14 → 15
 4. **Nach dem Kauf:** PROJ-16 → 17 → 18 → 19 → 20 → 21
 5. **Inhalte und Betrieb:** PROJ-22 → 23 → 24 → 25 → 26
@@ -78,4 +79,4 @@
 
 Wenn es zeitlich knapp wird, wandern zuerst PROJ-23 (Info-Center) und PROJ-21 (Merkliste) nach P1. PROJ-4, PROJ-19 und PROJ-25 bleiben P0 (nötig für den Betrieb).
 
-## Next Available ID: PROJ-49
+## Next Available ID: PROJ-50

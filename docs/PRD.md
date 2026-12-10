@@ -24,6 +24,7 @@ LOKALY ist ein Online-Marktplatz für Ostholstein und Lübeck. Hier verkaufen au
 |----------|---------|--------|
 | P0 (MVP) | Supabase-Grundlage, Anmeldung und Rollen (Kunde, Händler, Admin) | Planned |
 | P0 (MVP) | Händler-Registrierung mit Gewerbenachweis und manuelle Freigabe durch Admins | Planned |
+| P0 (MVP) | Landing-Page „Verkäufer:in werden“ mit „Jetzt loslegen“ | Planned |
 | P0 (MVP) | Händler-Profil: Ladenseite mit Geschichte, Fotos, Adresse, Öffnungszeiten | Planned |
 | P0 (MVP) | Produktverwaltung: Fotos (auch per Handykamera), Preis, Bestand, Varianten wie Farbe oder Größe | Planned |
 | P0 (MVP) | Produktsuche mit Kategorien und Filtern (Ort, Abholung möglich, Preis) | Planned |
@@ -80,4 +81,4 @@ Hinweis: Ein Start im Frühjahr liegt vor der Hauptsaison, Touristenkäufe sind 
 - Provision im MVP
 - Vollständige Warenwirtschaft (Einkauf, Lieferanten, Inventur, Buchhaltungsexport) — bewusst verworfen zugunsten eines kompakten Kassensystems (P1)
 - Admin-Panel in der App
-- Regionen außerhalb von Ostholstein und Lübeck
+- Aktive Vermarktung außerhalb von Ostholstein und Lübeck (Verkäufer:innen von außerhalb dürfen sich aber anmelden; LOKALY entscheidet im Einzelfall über die Freigabe)
