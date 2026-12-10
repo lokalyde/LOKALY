@@ -1,6 +1,6 @@
 # PROJ-5: Händler-Registrierung mit Gewerbenachweis („Verkäufer:in werden“)
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 
@@ -156,7 +156,8 @@ Er läuft im **Web und in der App**, wird bei jedem Schritt gespeichert und läs
 - [ ] Freischaffende Künstler:innen ohne Gewerbeanmeldung später zulassen? (Nachweis z. B. Finanzamt oder Künstlersozialkasse)
 - [ ] Text der „Bedingungen für Verkäufer:innen“ (rechtlich, gehört zu PROJ-26)
 - [ ] Altersprüfung für Alkohol: geeignetes Verfahren für Kauf, Versand (z. B. Zustellung mit Altersprüfung) und Abholung klären (PROJ-10/15/16)
-- [ ] Zuordnung PLZ → Region: Liste der PLZ für Lübeck und Ostholstein beschaffen
+- [ ] Zuordnung PLZ → Region: Liste der PLZ für Lübeck und Ostholstein beschaffen (offene Daten, z. B. OpenPLZ)
+- [ ] Brevo: API-Schlüssel für Transaktions-Mails (auch fürs Testprojekt gewünscht oder nur Live?)
 
 ## Decision Log
 
@@ -182,12 +183,145 @@ Er läuft im **Web und in der App**, wird bei jedem Schritt gespeichert und läs
 <!-- Added by /architecture -->
 | Decision | Rationale | Date |
 |----------|-----------|------|
+| Antrag als gemeinsamer Datensatz in Supabase, Web und App schreiben direkt (RLS), Statuswechsel nur über geprüfte Datenbank-Funktionen | Gleiche Regeln für Web und App, kein zusätzlicher Server; Admin prüft einen festen Stand | 2026-12-10 |
+| Dateien direkt vom Gerät in die vertrauliche Ablage `trade-documents`, flach im Konto-Ordner | Schnell, ohne Serverlast; bestehende Kontolöschung (listet nur den Konto-Ordner, nicht rekursiv) erfasst sie ohne Umbau | 2026-12-10 |
+| Fotos auf dem Gerät verkleinern und in JPG umwandeln | Upload über Mobilfunk, HEIC überall lesbar, Ablage nimmt nur PDF/JPG/PNG an | 2026-12-10 |
+| Gewerke, Highlights und PLZ→Region als Datentabellen | Erweiterbar ohne Code, später Such-Filter, neue Regionen ohne Umbau | 2026-12-10 |
+| Ein Schritt = eine Adresse (Web) bzw. ein Bildschirm (App); Animationen mit vorhandenen Bewegungsregeln, kein Animationspaket | Zurück/Neuladen/Fortsetzen funktionieren natürlich; schlankes Projekt | 2026-12-10 |
+| Gemeinsame Prüfregeln (shared) für Web, App und Tests, Datenbank prüft zusätzlich | Einmal schreiben, überall gleich | 2026-12-10 |
+| E-Mail-Ausgang (Tabelle) plus Versanddienst über Brevo | Keine verlorenen Mails, nachvollziehbar, im Test prüfbar ohne Versand; Basis für PROJ-18 | 2026-12-10 |
+| Neu starten übernimmt Dateien; Löschfrist übernommener Dateien entfällt beim Absenden | Kein erneutes Hochladen; entspricht PROJ-1-Regel „Frist beginnt nach der nächsten Entscheidung neu“ | 2026-12-10 |
+| Pakete: libphonenumber-js; App: expo-image-picker, expo-image-manipulator, expo-document-picker | Zuverlässige Telefonprüfung; Kamera, Verkleinern und PDF-Auswahl in der App | 2026-12-10 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Überblick
+Der Antrag ist ein **gemeinsamer Datensatz in Supabase**, den Web und App gleich lesen und schreiben. Jeder Schritt speichert sofort. Das macht Fortsetzen auf jedem Gerät möglich.
+
+Die Regeln gelten in der Datenbank, nicht nur in der Oberfläche:
+- wer was sehen darf
+- wann ein Antrag noch änderbar ist
+- ob er vollständig ist
+
+Dadurch gelten Web und App automatisch gleich.
+
+Dateien (Fotos, Gewerbeanmeldung) lädt das Gerät **direkt in die vertrauliche Ablage aus PROJ-1** hoch, nicht über unseren Webserver. Das spart Zeit und Serverlast bei großen Handyfotos.
+
+### A) Bildschirme und Bausteine
+
+```
+Web: lokaly.de/verkaeufer-werden/antrag/<schritt>   (App: gleiche Schritte als eigene Bildschirme)
++-- Antrags-Rahmen (für alle Schritte gleich)
+|   +-- Kopfzeile: Logo, "Speichern und beenden"
+|   +-- Schritt-Bereich (weicher Übergang beim Wechsel, ohne Bewegung bei "reduzierte Bewegung")
+|   +-- Fußzeile: Fortschrittsbalken (3 Phasen), "Zurück", "Weiter" bzw. "Überspringen"
++-- Start "So funktioniert's" (3 Phasen, "Los geht's")
++-- Phasen-Zwischenseiten (große Überschrift je Phase, wie bei Airbnb)
++-- Schritte
+|   +-- Texteingabe (Name, Inhaber:in, Telefon, Website/Instagram)
+|   +-- Adresse (Straße, Nr., PLZ, Ort)
+|   +-- Chip-Auswahl (Highlights, gruppiert)
+|   +-- Öffnungszeiten-Woche (je Tag an/aus, bis zu 2 Zeitspannen, "Für alle Werktage übernehmen", Hinweis)
+|   +-- Kachel-Auswahl (Gewerk: Haupt + bis zu 2 weitere, "Sonstiges" mit Freitext)
+|   +-- Langer Text mit Zähler (Herstellung)
+|   +-- Foto-Hochlader (Kamera/Galerie, Vorschau, Fortschritt, "Erneut versuchen", Entfernen)
+|   +-- Nachweis-Hochlader (wie oben, auch PDF, mit Hinweis zum Schwärzen)
+|   +-- Bestätigungen (zwei Häkchen, Link zu den Bedingungen)
++-- Überblick "Prüfe deinen Antrag" (Abschnitte mit "Ändern", "Antrag absenden")
++-- Danke-Seite (Status, Zwei-Faktor-Empfehlung)
++-- Status-Ansicht (In Prüfung / Rückfrage / Abgelehnt / Zurückgezogen, Angaben nur lesen, Zurückziehen bzw. Neu starten)
+
+Konto (Web /konto, App Konto-Tab)
++-- Karte "Verkäufer:in werden" mit Status und Link
+
+Einstiege: Menü "Verkäufer:in werden" (Web und App), Fußbereich der Website, später Landing-Page (PROJ-49)
+```
+
+Jeder Schritt hat eine eigene Adresse, damit „Zurück“ im Browser, Neuladen und Fortsetzen genau dort landen. Die Bausteine kommen aus shadcn/ui (Eingabefelder, Kacheln aus Card, Chips aus Toggle, Fortschritt aus Progress, Dialog für „Zurückziehen“). Gestaltung nach dem Airbnb-Leitbild in `docs/design-system.md`.
+
+### B) Daten
+
+**Antrag** (ein Datensatz je Antrag; je Konto höchstens ein offener)
+- Konto, Status (Entwurf, In Prüfung, Rückfrage, Freigegeben, Abgelehnt, Zurückgezogen)
+- Letzter erledigter Schritt (für „Weitermachen“)
+- Betrieb: Name, Vor- und Nachname der Inhaberin bzw. des Inhabers
+- Laden: Straße, Hausnummer, PLZ, Ort, erkannte Region (leer, wenn unbekannt)
+- Telefon (einheitlich gespeichert, z. B. +49…)
+- Highlights (Liste aus der festen Auswahl)
+- Öffnungszeiten: je Wochentag geschlossen oder bis zu zwei Zeitspannen, dazu Hinweis (max. 200 Zeichen). Das Format übernimmt später der Shop-Editor (PROJ-7).
+- Gewerke: ein Haupt-Gewerk, bis zu zwei weitere, Freitext bei „Sonstiges“
+- Herstellung (150–2000 Zeichen), Website, Instagram
+- Bestätigungen mit Zeitpunkt und Version der Bedingungen
+- Zeitpunkte: angelegt, zuletzt geändert, abgeschickt, entschieden
+- Für PROJ-6: Rückfrage-Text, Ablehnungsgrund, prüfender Admin
+
+**Antragsdateien** (Fotos und Gewerbeanmeldung)
+- Antrag, Art (Foto oder Nachweis), Ablage-Pfad, Dateiname, Größe, Zeitpunkt
+- Liegen in der vertraulichen Ablage `trade-documents` **direkt im Ordner des Kontos** (z. B. `<konto>/antrag-…-foto-….jpg`). Dort findet sie die bestehende Kontolöschung (PROJ-2) ohne Umbau, denn sie durchsucht nur diesen Ordner und keine Unterordner.
+- Fotos werden erst bei der Freigabe für die Ladenseite übernommen (PROJ-6/7). Bis dahin sind sie nicht öffentlich.
+
+**Feste Listen** (als Daten wie die Regionen, nicht fest im Code)
+- **Gewerke:** Kürzel, Name, Symbol, Reihenfolge, aktiv
+- **Highlights:** Kürzel, Name, Gruppe, Symbol, Reihenfolge, aktiv
+- LOKALY kann sie erweitern, ohne Code zu ändern; später nutzt sie auch die Suche (PROJ-13).
+
+**PLZ → Region**
+- Liste der Postleitzahlen je Region (Lübeck, Ostholstein), ebenfalls als Daten. Unbekannte PLZ → Region leer (kein Hinweis für die Person, Vermerk nur in PROJ-6).
+
+**E-Mail-Ausgang** (neu, auch für spätere Features)
+- Empfänger, Vorlage, Inhalt, Status (wartet, versendet, fehlgeschlagen, nicht versendet im Test), Zeitpunkte
+- Ein Versanddienst verschickt wartende Mails über Brevo (EU, Absender `noreply@lokaly.de`, siehe PROJ-1).
+
+### C) Abläufe
+
+1. **Starten:** Das erste „Los geht's“ legt den Entwurf an. Gibt es schon einen offenen Antrag, wird dieser geöffnet.
+2. **Schritt speichern:** „Weiter“ prüft die Angaben auf dem Gerät (gemeinsame Prüfregeln für Web und App) und speichert sie. Die Datenbank prüft noch einmal und erlaubt Änderungen nur im Status Entwurf oder Rückfrage.
+3. **Dateien:**
+   - Das Gerät verkleinert Fotos auf eine sinnvolle Größe und wandelt sie in JPG um. Das betrifft auch HEIC vom iPhone.
+   - Danach lädt es direkt in die vertrauliche Ablage. Hochladen dürfen nur der Eigentümer in seinen Ordner und nur, solange der Antrag änderbar ist.
+   - Entfernen löscht die Datei sofort.
+4. **Absenden:** Eine Datenbank-Funktion prüft Vollständigkeit und Regeln (Pflichtfelder, 1–3 Fotos, 1–3 Nachweise, Bestätigungen) und setzt „In Prüfung“. Im selben Schritt legt sie die Bestätigungs-Mail in den E-Mail-Ausgang. Unvollständig → Meldung mit Sprung zum fehlenden Schritt.
+5. **Zurückziehen bzw. Verwerfen:**
+   - **Zurückziehen** → Status „Zurückgezogen“. Die Dateien werden wie bei einer Ablehnung nach 30 Tagen gelöscht (Löschregel aus PROJ-1), außer ein neuer Antrag übernimmt sie.
+   - **Entwurf verwerfen** → Antrag und Dateien sofort weg.
+6. **Neu starten** nach Ablehnung bzw. Zurückziehen:
+   - Ein neuer Entwurf übernimmt Texte, Listen und Dateien.
+   - Beim Absenden entfällt die alte Löschfrist für übernommene Dateien.
+   - Nicht übernommene Dateien werden weiter nach Frist gelöscht.
+7. **Rückfrage** (wird in PROJ-6 ausgelöst): Antrag wird wieder änderbar. Erneutes Absenden → „In Prüfung“.
+8. **Alte Entwürfe:**
+   - Ein täglicher Job (wie in PROJ-1/4) kündigt nach 5 Monaten und 2 Wochen ohne Änderung per Mail an.
+   - Nach 6 Monaten löscht er Entwurf und Dateien.
+9. **Konto löschen** (PROJ-2): Antrag verschwindet mit dem Konto. Die Dateien plant die bestehende Löschung ein, weil sie im Ordner des Kontos liegen.
+
+### D) Technische Entscheidungen (warum)
+- **Direkt mit Supabase statt eigener Server-Schnittstellen:** Web und App nutzen dieselben Regeln in der Datenbank. Kein doppelter Code, kein Server dazwischen, der ausfallen kann. Statuswechsel nur über geprüfte Datenbank-Funktionen.
+- **Ein Schritt = eine Adresse (Web) bzw. ein Bildschirm (App):** Zurück-Taste, Neuladen und Fortsetzen funktionieren natürlich. In der App sorgen die eingebauten Übergänge von Expo Router für das Airbnb-Gefühl.
+- **Animationen ohne neues Paket:** Ein- und Ausblenden und Gleiten mit den vorhandenen Bewegungsregeln (Tailwind, View Transitions) aus dem Design-System. Das hält das Projekt schlank.
+- **Fotos auf dem Gerät verkleinern und in JPG umwandeln:** Schnellerer Upload über Mobilfunk, weniger Speicher. HEIC-Fotos vom iPhone sind danach überall lesbar, auch für den Admin am Rechner.
+- **Dateien flach im Konto-Ordner:** Die bestehende Kontolöschung findet sie ohne Umbau.
+- **Feste Listen und PLZ als Daten:** Erweiterbar ohne Code, später Filter in der Suche, neue Regionen ohne Umbau (PRD).
+- **Gemeinsame Prüfregeln für Web und App:** Schreibt man einmal und nutzt man dreifach: Web, App und Tests. Die Datenbank prüft die wichtigsten Regeln zusätzlich.
+- **E-Mail-Ausgang statt direktem Versand:** Eine Mail geht nicht verloren, wenn Brevo kurz nicht erreichbar ist (Wiederholung). Der Versand ist nachvollziehbar. Im Testprojekt kann man Mails ohne echten Versand prüfen. Spätere Features (Bestell-Mails PROJ-18) nutzen denselben Weg.
+
+### E) Pakete
+- **libphonenumber-js** (Web und App): Telefonnummern prüfen und einheitlich speichern
+- **expo-image-picker, expo-image-manipulator, expo-document-picker** (App): Kamera und Galerie, Fotos verkleinern bzw. umwandeln, PDF auswählen
+- Web: keine neuen Pakete. Das Verkleinern übernimmt der Browser, die Kamera kommt über die Dateiauswahl des Handys.
+
+### F) Arbeitspakete
+1. **Datenbank:** Antrag, Antragsdateien, Gewerke, Highlights, PLZ-Liste, E-Mail-Ausgang, Regeln (RLS), Funktionen für Absenden, Zurückziehen, Verwerfen und Neu starten, Hochlade-Regeln der Ablage, täglicher Job für alte Entwürfe, Beispieldaten fürs Testprojekt.
+2. **E-Mail-Versand:** Versanddienst (Brevo) für den E-Mail-Ausgang, Vorlagen „Antrag eingegangen“ und „Entwurf wird bald gelöscht“ im LOKALY-Design.
+3. **Web:** Antrags-Rahmen, Schritte, Überblick, Danke, Status, Konto-Karte, Menü- und Fußbereich-Einstieg.
+4. **App:** dieselben Schritte als Bildschirme, Kamera und Galerie, Konto-Karte.
+5. **Tests:** Unit-Tests für Prüfregeln und Öffnungszeiten, E2E Web (ganzer Antrag, Fortsetzen, Rückfrage simuliert, Zugriffsschutz), App-Tests wie in PROJ-3.
+
+### G) Manuelle Schritte für den Gründer
+- **Brevo-Konto und API-Schlüssel**, siehe PROJ-1. Ohne Schlüssel werden Mails im Testprojekt nur im E-Mail-Ausgang festgehalten.
+- **Listen für Gewerke und Highlights** endgültig bestätigen. Die Datensätze lege ich an.
 
 ## QA Test Results
 _To be added by /qa_
