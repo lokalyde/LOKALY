@@ -109,6 +109,15 @@ const config: Config = {
   				from: { opacity: '0', transform: 'translateY(8px) scale(0.99)' },
   				to: { opacity: '1', transform: 'none' }
   			},
+  			// PROJ-5: next / previous step of a multi-step form slides in from the side
+  			'step-forward': {
+  				from: { opacity: '0', transform: 'translateX(24px)' },
+  				to: { opacity: '1', transform: 'none' }
+  			},
+  			'step-back': {
+  				from: { opacity: '0', transform: 'translateX(-24px)' },
+  				to: { opacity: '1', transform: 'none' }
+  			},
   			'collapsible-down': {
   				from: { height: '0', opacity: '0' },
   				to: { height: 'var(--radix-collapsible-content-height)', opacity: '1' }
@@ -127,6 +136,8 @@ const config: Config = {
   			'collapsible-down': 'collapsible-down 0.25s cubic-bezier(0.2, 0, 0, 1)',
   			'collapsible-up': 'collapsible-up 0.2s cubic-bezier(0.4, 0, 1, 1)',
   			'dot-pulse': 'dot-pulse 1s ease-in-out infinite both',
+  			'step-forward': 'step-forward 0.35s cubic-bezier(0.2, 0, 0, 1) both',
+  			'step-back': 'step-back 0.35s cubic-bezier(0.2, 0, 0, 1) both',
   			// Loading veil appears only if loading takes longer than 150ms (no flicker on fast pages)
   			'veil-in': 'fade-in 0.25s cubic-bezier(0.2, 0, 0, 1) 0.15s both'
   		}

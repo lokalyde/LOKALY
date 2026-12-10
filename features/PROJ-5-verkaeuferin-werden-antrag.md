@@ -1,6 +1,6 @@
 # PROJ-5: Händler-Registrierung mit Gewerbenachweis („Verkäufer:in werden“)
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 
@@ -322,6 +322,28 @@ Jeder Schritt hat eine eigene Adresse, damit „Zurück“ im Browser, Neuladen 
 ### G) Manuelle Schritte für den Gründer
 - **Brevo-Konto und API-Schlüssel**, siehe PROJ-1. Ohne Schlüssel werden Mails im Testprojekt nur im E-Mail-Ausgang festgehalten.
 - **Listen für Gewerke und Highlights** endgültig bestätigen. Die Datensätze lege ich an.
+
+## Implementation Notes (Frontend)
+_Stand 2026-12-10, Web. Die App-Bildschirme folgen nach `/backend`, wenn die echten Daten stehen._
+
+**Gebaut (Web)**
+- Antrag unter `/verkaeufer-werden/antrag/<schritt>`: ein Schritt pro Adresse, eigener schlanker Kopf mit „Speichern und beenden“, Fußleiste mit drei Fortschrittsbalken, „Zurück“ und „Weiter“ bzw. „Überspringen“ (optionale Schritte ohne Angabe), „Speichern“ (aus dem Überblick heraus) und „Los geht's“ (Start). Die Schritte gleiten vor und zurück; bei „Bewegung reduzieren“ entfällt das.
+- Schritte: Start „So funktioniert's“, je Phase eine Einleitung, Name, Inhaber:in, Adresse, Telefon, Highlights, Öffnungszeiten (Schalter pro Tag, bis zu zwei Zeitspannen, „für alle Werktage übernehmen“, Hinweis), Gewerk (Haupt-Gewerk + bis zu 2 weitere, „Sonstiges“ mit Freitext), Herstellung (150–2000 Zeichen mit Zähler), Fotos, Website/Instagram, Gewerbeanmeldung (Hinweis zum Schwärzen und zur Vertraulichkeit), Bestätigungen, Überblick mit „Ändern“/„Ergänzen“ je Angabe und „Antrag absenden“.
+- Fotos und Nachweis: „Foto aufnehmen“ (Handykamera) und „Aus Galerie wählen“ bzw. „Datei wählen“, Bilder werden auf dem Gerät verkleinert und in JPG umgewandelt, Vorschau, Entfernen, „Erneut versuchen“ bei Fehlern.
+- Danke-Seite mit Empfehlung zur Zwei-Faktor-Anmeldung (nur wenn sie noch nicht an ist); Status-Seite für „In Prüfung“ (mit „Antrag zurückziehen“ und Bestätigungsdialog), „Freigegeben“, „Abgelehnt“ (Begründung, „Neuen Antrag stellen“) und „Zurückgezogen“.
+- Karte „Verkäufer:in werden“ in den Kontoeinstellungen (`#verkaeufer`): „Jetzt loslegen“, „Weitermachen“ mit Zahl der fehlenden Angaben, „Antrag ansehen“, „Entwurf verwerfen“ mit Bestätigung.
+- Einstieg „Verkäufer:in werden“ im Kopf (Desktop, Textlink) und im Menü (angemeldet und abgemeldet). Einen Fußbereich gibt es noch nicht; der Link kommt dorthin, sobald er existiert. Bis PROJ-49 führen die Einstiege direkt zum Antrag.
+- Gemeinsame Prüfregeln für Web und App in `shared/seller-application` (Felder, Öffnungszeiten, Dateien, Schrittfolge, Fortsetzen, Vollständigkeit) mit 22 Unit-Tests.
+
+**Vorübergehend bis `/backend`**
+- Der Antrag wird nur **im Browser** gespeichert (`src/lib/seller-application/store.ts`, deutlich als vorübergehend markiert). Dateien werden dabei nur als Name und kleine Vorschau festgehalten, nicht hochgeladen. `/backend` ersetzt diesen Speicher durch Supabase (Datenbank + vertrauliche Ablage) hinter derselben Schnittstelle, die Bildschirme bleiben gleich.
+- Keine Bestätigungs-E-Mail, keine PLZ-Region, keine Rückfrage durch Admins (Status „Rückfrage“ ist in Überblick und Konto-Karte schon vorgesehen).
+- „Bedingungen für Verkäufer:innen“ öffnen einen Dialog mit den Kernpunkten als **Entwurf**. Der rechtliche Text fehlt noch (offene Frage, PROJ-26).
+
+**Abweichungen und Hinweise**
+- Die Anmeldepflicht prüft die Seite selbst (wie die Kontoeinstellungen). Am Anmelde-Ablauf und am Proxy wurde nichts geändert. Abgemeldete landen auf `/anmelden?weiter=/verkaeufer-werden/antrag` und nach der Anmeldung wieder im Antrag.
+- Nach dem Absenden aus dem Überblick öffnet sich die Danke-Seite. Wer später einen gesendeten Antrag aufruft, landet auf der Status-Seite.
+- Neues shadcn-Bauteil: Toggle. Neues Paket: libphonenumber-js (Telefonnummern prüfen, als +49… speichern).
 
 ## QA Test Results
 _To be added by /qa_

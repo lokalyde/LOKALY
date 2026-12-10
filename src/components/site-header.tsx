@@ -10,7 +10,7 @@ const circle =
 
 /**
  * PROJ-2: Top bar on every page – logo left; account and menu as round buttons right.
- * Will grow into the full navigation (tabs, search, "Händler werden") with later features.
+ * Will grow into the full navigation (tabs, search, …) with later features.
  */
 export async function SiteHeader() {
   const supabase = await createClient()
@@ -25,6 +25,12 @@ export async function SiteHeader() {
           <Image src="/brand/lokaly-teal.svg" alt="LOKALY – zur Startseite" width={120} height={27} priority />
         </Link>
         <nav aria-label="Konto und Menü" className="flex items-center gap-3">
+          <Link
+            href="/verkaeufer-werden/antrag"
+            className="hidden rounded-full px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:inline-block"
+          >
+            Verkäufer:in werden
+          </Link>
           <Link
             href={claims ? '/konto/einstellungen' : '/anmelden'}
             className={circle}

@@ -6,6 +6,7 @@ import { EmailChangeForm } from '@/components/account/email-change-form'
 import { MfaSettings } from '@/components/account/mfa-settings'
 import { SettingsSection } from '@/components/account/settings-section'
 import { FirstNameForm } from '@/components/auth/first-name-form'
+import { SellerApplicationCard } from '@/components/seller-application/account-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { getOwnFirstName } from '@/lib/auth/profile'
 import { isAdmin } from '@shared/auth/roles'
@@ -63,6 +64,10 @@ export default async function AccountSettingsPage({ searchParams }: { searchPara
             <li key={p}>{PROVIDER_NAMES[p] ?? p}</li>
           ))}
         </ul>
+      </SettingsSection>
+
+      <SettingsSection title="Verkäufer:in werden" id="verkaeufer">
+        <SellerApplicationCard userId={user.id} />
       </SettingsSection>
 
       <SettingsSection title="Zwei-Faktor-Anmeldung" id="zwei-faktor">

@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { LogIn, LogOut, Menu, Settings, UserPlus } from 'lucide-react'
+import { LogIn, LogOut, Menu, Settings, Store, UserPlus } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,7 +18,7 @@ interface MainMenuProps {
   firstName: string | null
 }
 
-/** PROJ-2: Round menu button in the header. Later features add Hilfe-Center, Händler werden, … */
+/** PROJ-2: Round menu button in the header. Later features add Hilfe-Center, … */
 export function MainMenu({ signedIn, firstName }: MainMenuProps) {
   const signOutForm = React.useRef<HTMLFormElement>(null)
 
@@ -44,6 +44,7 @@ export function MainMenu({ signedIn, firstName }: MainMenuProps) {
                   Kontoeinstellungen
                 </Link>
               </DropdownMenuItem>
+              <SellerItem />
               <DropdownMenuSeparator />
               <DropdownMenuItem className="cursor-pointer py-2.5" onSelect={() => signOutForm.current?.requestSubmit()}>
                 <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -64,10 +65,24 @@ export function MainMenu({ signedIn, firstName }: MainMenuProps) {
                   Registrieren
                 </Link>
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <SellerItem />
             </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
     </>
+  )
+}
+
+/** PROJ-5: Entry to the seller application (later the landing page from PROJ-49). */
+function SellerItem() {
+  return (
+    <DropdownMenuItem asChild className="cursor-pointer py-2.5">
+      <Link href="/verkaeufer-werden/antrag">
+        <Store className="h-4 w-4" aria-hidden="true" />
+        Verkäufer:in werden
+      </Link>
+    </DropdownMenuItem>
   )
 }
