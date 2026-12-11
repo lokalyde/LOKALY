@@ -1,6 +1,6 @@
 # PROJ-6: Admin-Panel: Händler prüfen und freigeben
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 
@@ -444,7 +444,7 @@ Persönliche Texte werden maskiert, Zeilenumbrüche bleiben erhalten. 6 Unit-Tes
 - [x] „Entwürfe“ mit „Zuletzt geändert“, nur ansehen, keine Entscheidungs-Knöpfe
 
 #### Antrag ansehen
-- [x] Alle Angaben, Status mit Datum und Verlauf, Bestätigungen mit Zeitpunkt und Bedingungs-Version (BUG-1 behoben, erneute QA ausstehend)
+- [x] Alle Angaben, Status mit Datum und Verlauf, Bestätigungen mit Zeitpunkt und Bedingungs-Version (BUG-1 behoben, in der erneuten QA bestätigt)
 - [x] Fotos groß im Dialog, PDF im Browser. Kurzlebiger signierter Link, das Einbetten ist erlaubt, „In neuem Tab öffnen“ ist vorhanden.
 - [x] Hinweis auf frühere Anträge mit Ergebnis, in der Liste die Marke „Früherer Antrag“
 - [x] Region einstellen: gespeichert und im Protokoll. Sonst sind keine Angaben änderbar.
@@ -540,12 +540,28 @@ Persönliche Texte werden maskiert, Zeilenumbrüche bleiben erhalten. 6 Unit-Tes
   3. Actual: Auch `owner_id`, `application_id`, `photo_paths` (Pfade in der vertraulichen Ablage) und `access_changed_at` werden geliefert.
 - **Priority:** Vor PROJ-12 klären: öffentliche Sicht oder Spaltenrechte nur für die öffentlichen Felder.
 
+### Erneute QA nach den Korrekturen (2026-12-11)
+**Geprüft:** Korrekturen für BUG-1 und BUG-2 (Commit a8cb40a) und ihre Nebenwirkungen.
+- **BUG-1 bestätigt behoben:** Unter „Bestätigungen“ stehen Zeitpunkt („am 10.12.2026, 21:46 Uhr“) und Fassung (`entwurf-2026-12`). Grün in Chrome, Firefox und Safari.
+- **BUG-2 bestätigt behoben:** Die Eingangsbestätigung trägt die `application_id`, und eine gescheiterte Zustellung zeigt „Mail nicht zugestellt“ schon unter „Zu prüfen“. Grün in Chrome, Firefox und Safari.
+- **Datenbank:** Die Funktion im Testprojekt entspricht der Migration. Alle Mails zu Anträgen laufen jetzt über `enqueue_application_email`. Nur die Warnung „Entwurf wird gelöscht“ bleibt ohne Antrags-Verknüpfung, das ist gewollt, weil Entwürfe noch nicht geprüft werden. Die Rechte haben sich nicht geändert: ohne Anmeldung kein Zugriff, angemeldete Nutzer:innen dürfen absenden.
+- **Sicherheit:** Es werden keine neuen Daten preisgegeben. Zeitpunkte und Fassung lieferte die Admin-Detailfunktion schon vorher, jetzt werden sie nur angezeigt.
+- **Automatische Tests:**
+  - Unit-Tests: 128/128. Lint ohne Fehler (1 alte Warnung in einer shadcn-Datei).
+  - PROJ-6 in Chrome: 29/29, zweimal grün.
+  - PROJ-6 in Firefox und Safari: 27 bestanden, darunter beide Tests zu den Korrekturen. 2 Tests brachen ab, weil Anfragen an Supabase nach 5 Minuten ohne Antwort abgebrochen wurden (`HeadersTimeoutError`). Die übrigen Tests der Reihe liefen danach nicht mehr. Die abgebrochenen Tests („Rückfrage“, „Erneut abgesendet“) berühren die Korrekturen nicht und waren in der ersten QA in beiden Browsern grün.
+  - Regression (alle E2E in Chrome): 85 bestanden, 3 rot. Alle drei liefen in Zeitüberschreitungen, weil der Rechner überlastet war (Last bis 25, der Lauf dauerte 1,3 h statt etwa 15 min). Danach einzeln wiederholt:
+    - PROJ-6 „Ablehnen aus Rückfrage“: grün.
+    - PROJ-5 „375px“: grün.
+    - PROJ-2 „Zwei-Faktor ein/aus“: unter dieser Last nicht grün zu bekommen. Der Test wartet dreimal 31 Sekunden auf einen neuen Code und hat insgesamt nur 150 Sekunden. Beim Abbruch war die Seite in Ordnung (Code-Feld bzw. Dialog „Der Code stimmt nicht“ sichtbar). Seit der ersten QA, in der der Test grün war, wurde an Anmeldung und Konto nichts geändert. **Kein Fehler in der App.** Bei normaler Last sollte er vor dem Deploy noch einmal laufen.
+- **Aufräumen:** Die abgebrochenen Läufe ließen 15 Testkonten mit Anträgen, Dateien, Löschplänen und 3 Protokolleinträgen zurück. Alles ist gelöscht, die Datenbank ist wieder im Ausgangszustand. Im Speicher liegen noch 12 ältere Testdateien vom 10.12. (13:32 UTC) zu Konten, die es nicht mehr gibt. Sie stammen nicht aus dieser QA und warten auf eine Entscheidung des Gründers.
+
 ### Summary
-- **Acceptance Criteria:** 22/24 bestanden, 1 mit Fehler (BUG-1), 1 noch nicht prüfbar (Bestellungen, PROJ-15/19)
-- **Bugs Found:** 3 (0 critical, 0 high, 1 medium, 2 low)
+- **Acceptance Criteria:** 23/24 bestanden, 1 noch nicht prüfbar (Bestellungen, PROJ-15/19)
+- **Bugs Found:** 3 (0 critical, 0 high, 1 medium, 2 low). BUG-1 und BUG-2 sind behoben und bestätigt, BUG-3 (Low) ist offen.
 - **Security:** bestanden. Eine niedrige Empfehlung für später (BUG-3).
 - **Production Ready:** YES. Es gibt keine kritischen oder hohen Fehler.
-- **Recommendation:** BUG-1 vor dem Deploy beheben (kleiner Eingriff), BUG-2 und BUG-3 vor PROJ-12.
+- **Recommendation:** Deploy ist möglich. Vorher bei normaler Last die komplette E2E-Reihe einmal laufen lassen (wegen der Zeitüberschreitungen in dieser Nacht). BUG-3 vor PROJ-12 beheben.
 
 ## Deployment
 _To be added by /deploy_
