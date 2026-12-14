@@ -1,6 +1,6 @@
 # PROJ-7: Ladenseite bearbeiten (Shop-Editor)
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-12-14
 **Last Updated:** 2026-12-14
 
@@ -83,6 +83,7 @@ Die öffentliche Ladenseite selbst baut PROJ-12. PROJ-7 legt fest, **was** dort 
 - [ ] Angenommen Ladenname oder Adresse werden gespeichert, wenn die Änderung wirksam wird, dann entsteht ein Eintrag im Admin-Protokoll (alter und neuer Wert), und die Admin-Ansicht der Verkäufer:in (PROJ-6) zeigt den Hinweis „Name/Adresse geändert am …“
 - [ ] Angenommen „Geschichte“, wenn sie geändert wird, dann sind 150–3000 Zeichen verlangt, ein Zähler zeigt den Stand, und der Text wird als reiner Text gespeichert (Internetadressen werden nicht zu Links)
 - [ ] Angenommen „Fotos“, wenn die Verkäufer:in Fotos hinzufügt (Galerie oder Kamera), dann sind bis zu 10 Fotos erlaubt (JPG, PNG, WebP, HEIC, je max. 10 MB), sie sieht Vorschauen, kann die Reihenfolge ändern, einzelne entfernen und genau ein Foto als Titelbild festlegen
+- [ ] Angenommen es gibt mehrere Fotos, wenn die Verkäufer:in ein Foto an eine andere Stelle zieht (Web mit Maus, Finger oder Tastatur; App mit dem Finger; auf Handy, Tablet und Computer), dann steht es danach dort, und die neue Reihenfolge ist gespeichert; die Knöpfe „nach vorn/nach hinten“ führen zum selben Ergebnis
 - [ ] Angenommen es gibt Fotos, aber kein Titelbild wurde gewählt, wenn gespeichert wird, dann ist das erste Foto das Titelbild
 - [ ] Angenommen das Titelbild wird entfernt, wenn noch weitere Fotos da sind, dann wird das nächste Foto Titelbild; ist kein Foto mehr da und der Laden ist veröffentlicht, dann wird das Entfernen verweigert mit „Ein veröffentlichter Laden braucht mindestens ein Foto.“
 - [ ] Angenommen „Porträt“, wenn die Verkäufer:in ein Foto hinzufügt oder entfernt, dann ist genau ein Bild erlaubt (gleiche Formate und Größe wie bei Fotos), mit Hinweis „Zeig dich gern bei der Arbeit, so lernen Kund:innen dich kennen.“
@@ -140,6 +141,7 @@ Die öffentliche Ladenseite selbst baut PROJ-12. PROJ-7 legt fest, **was** dort 
 - [ ] Texte der Hinweise im Editor (z. B. zum Porträt) sind Entwürfe. Endgültige Formulierungen vor dem Start festlegen.
 - [ ] Sollen Admins zusätzlich eine Mail bekommen, wenn Name oder Adresse geändert werden, oder reicht der Hinweis im Admin-Panel? Für den Start: nur Hinweis und Protokoll.
 - [ ] Brauchen Verkäufer:innen später eine Möglichkeit, Website oder Instagram trotzdem zu zeigen (z. B. nur Instagram ohne Link)? Für den Start: nein.
+- [ ] Vor dem Live-Start: Vercel Hobby ist laut Vercel nur für nicht-kommerzielle Nutzung gedacht. Für den Live-Betrieb prüfen, ob ein Wechsel auf Vercel Pro nötig ist (betrifft auch die Bild-Auslieferung über die Website).
 
 ## Decision Log
 
@@ -164,12 +166,129 @@ Die öffentliche Ladenseite selbst baut PROJ-12. PROJ-7 legt fest, **was** dort 
 ### Technical Decisions
 | Decision | Rationale | Date |
 |----------|-----------|------|
+| Neue vertrauliche Bildablage `shop-media` (nur Bilder, max. 10 MB), Ordner je Konto | Die vorhandene öffentliche Ablage zeigt jedes Bild jedem mit Link; „erst ab Veröffentlichung“ und „sofort weg beim Offline-Nehmen“ lassen sich dort nicht sicher umsetzen | 2026-12-14 |
+| Öffentliche Bilder über eine eigene Bild-Adresse der Website, die bei jedem Abruf prüft, ob der Laden veröffentlicht und aktiv ist; kurze Zwischenspeicherung (wenige Minuten) | Eine einzige Wahrheit (die Datenbank), keine Kopien, die synchron gehalten werden müssen; Sperren wirkt binnen Minuten; App und Web nutzen dieselben Adressen | 2026-12-14 |
+| Antragsfotos werden beim ersten Öffnen des Editors in `shop-media` kopiert | Antragsdateien bleiben unverändert als Nachweis bei der Prüfung; der Laden hat danach eigene, unabhängige Bilder | 2026-12-14 |
+| Alle Änderungen über Datenbank-Funktionen (je Bereich eine), die Inhaber:in, aktiven Zugang und alle Regeln selbst prüfen | Web und App (die keinen eigenen Server hat) nutzen dieselbe Schnittstelle; Regeln gelten auch an der Oberfläche vorbei; Muster aus PROJ-5/6 | 2026-12-14 |
+| Gleichzeitiges Bearbeiten: Beim Speichern schickt das Gerät mit, wie der Bereich beim Öffnen aussah; weicht der aktuelle Stand ab, kommt „inzwischen geändert“ | Schützt pro Bereich, ohne andere Bereiche zu blockieren; keine zusätzlichen Zeitstempel je Bereich nötig | 2026-12-14 |
+| Öffentliche Laden-Daten nur über eine eigene, schmale Leseschnittstelle mit ausschließlich öffentlichen Feldern; Nutzer:innen ohne Anmeldung lesen die Laden-Tabelle nicht mehr direkt | Behebt BUG-3 aus PROJ-6; Antragstelefon, Website, Instagram, Konto-ID und Ablagepfade können nie öffentlich werden | 2026-12-14 |
+| Sonderzeiten als eigene Liste (Einzeltag oder Urlaub) statt im Öffnungszeiten-Feld | Einfach zu prüfen (Überschneidung, max. 30 kommende), abgelaufene Einträge lassen sich ausblenden, PROJ-12/13 können „heute geöffnet?“ berechnen | 2026-12-14 |
+| Laden-Adresse (Slug) erzeugt die Datenbank beim ersten Veröffentlichen, eindeutig und unveränderlich | Keine doppelten Adressen, auch wenn zwei Läden gleichzeitig veröffentlichen | 2026-12-14 |
+| Name-/Adressänderung, Veröffentlichen und Offline-Nehmen landen im **Verlauf** der Verkäufer:in im Admin-Panel (PROJ-6), dazu ein Hinweis in der Liste und im Antrag | Das Admin-Protokoll zeichnet Handlungen von Admins auf; Handlungen der Verkäufer:in gehören in ihren Verlauf, dort sehen Admins sie im Zusammenhang | 2026-12-14 |
+| Fotos per Ziehen sortierbar (Drag and Drop) im Web und in der App, auf allen Geräten (Maus, Finger, Tastatur); zusätzlich Knöpfe „nach vorn/nach hinten“ und „Als Titelbild“ | Wunsch des Gründers: natürliches Sortieren wie bei Airbnb; Knöpfe bleiben für Screenreader und als Ausweichweg | 2026-12-14 |
+| Web: `@dnd-kit/react` für das Ziehen | Unterstützt Maus, Touch und Tastatur, Raster-Sortierung, aktiv gepflegt | 2026-12-14 |
+| App: `react-native-sortables` für das Ziehen im Raster | Baut auf den schon installierten Reanimated 4 und Gesture Handler 3 auf, ruckelfrei auf iOS und Android | 2026-12-14 |
+| Bilder werden vor dem Hochladen auf dem Gerät verkleinert und als JPG gespeichert (wie PROJ-5); Logo behält PNG, wenn es transparent ist | Schnelle Uploads über Mobilfunk, HEIC überall lesbar; Logos mit transparentem Hintergrund bleiben sauber | 2026-12-14 |
+| App: Bildauswahl und Kamera mit expo-image-picker, Verkleinern mit expo-image-manipulator | Bewährte Expo-Bausteine, schon in PROJ-5 vorgesehen | 2026-12-14 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Überblick
+Der Editor ist im Web eine eigene Seite im Konto der Verkäufer:in, in der App der Reiter „Laden“. Beide sprechen mit **denselben Datenbank-Funktionen**. Diese prüfen bei jedem Speichern, dass die Person Inhaber:in ist, ihr Zugang aktiv ist und alle Regeln der Spec eingehalten sind. So gelten die Regeln überall gleich, auch an der Oberfläche vorbei.
+
+Bilder liegen in einer neuen **vertraulichen Bildablage**. Öffentlich werden sie nur über eine Bild-Adresse der Website, die bei jedem Abruf nachsieht, ob der Laden gerade veröffentlicht und aktiv ist. Wird der Laden offline genommen, gesperrt oder gelöscht, sind die Bilder nach wenigen Minuten nicht mehr abrufbar.
+
+### A) Bildschirme und Bausteine
+
+```
+Web: Konto → „Ladenseite einrichten“  (Seite „Meine Ladenseite“)
+App: Reiter „Laden“
++-- Kopf: Ladenname, Status-Plakette („Nicht veröffentlicht“ / „Veröffentlicht seit …“)
+|   +-- Laden-Adresse (z. B. lokaly.de/laden/toepferei-holm), sobald einmal veröffentlicht
++-- Hinweisleiste „Das fehlt noch zum Veröffentlichen“ (Liste, Tipp öffnet den Bereich)
++-- Übersicht: 12 Bereichs-Karten mit Zusammenfassung
+|   („3 Fotos“, „Mo–Fr 10–18 Uhr“, „Fehlt noch“, „Noch nicht ausgefüllt“)
++-- Bereichs-Bearbeitung (Web: eigene Seite bzw. Seitenbereich; App: eigener Bildschirm)
+|   +-- Ladenname                      (Textfeld, 2–80 Zeichen)
+|   +-- Adresse                        (Straße, Nr., PLZ, Ort; Region wird angezeigt)
+|   +-- Geschichte                     (Textfeld mit Zähler 150–3000)
+|   +-- Fotos                          (Raster mit Vorschau, per Ziehen sortierbar mit Maus,
+|   |                                   Finger oder Tastatur; zusätzlich „Als Titelbild“,
+|   |                                   nach vorn/hinten, Entfernen; Hinzufügen: Galerie oder
+|   |                                   Kamera, Fortschritt, „Erneut versuchen“)
+|   +-- Porträt                        (ein Bild, Hinweistext)
+|   +-- Logo                           (ein Bild, Vorschau rund/quadratisch)
+|   +-- Gewerk                         (Kacheln wie im Antrag)
+|   +-- Highlights                     (Kacheln wie im Antrag)
+|   +-- Öffnungszeiten                 (Baustein aus dem Antrag wiederverwendet)
+|   +-- Sonderzeiten                   (Liste kommender Einträge, „Einzeltag hinzufügen“,
+|   |                                   „Urlaub hinzufügen“, Bearbeiten/Löschen)
+|   +-- Kontakt für Kund:innen         (Telefon + Schalter, E-Mail + Schalter)
+|   +-- Fußleiste: „Speichern“ / „Abbrechen“; Rückfrage bei ungespeicherten Änderungen
+|   +-- Hinweis „Dieser Bereich wurde inzwischen geändert“ (Neu laden / Trotzdem speichern)
++-- Sichtbarkeit: „Laden veröffentlichen“ bzw. „Laden offline nehmen“ (mit Bestätigung)
++-- Gesperrt-Ansicht: „Dein Zugang ist gesperrt. Bei Fragen schreib uns.“
+
+Admin-Panel (PROJ-6, kleine Ergänzung)
++-- Verlauf der Verkäufer:in: „Laden veröffentlicht“, „Offline genommen“,
+|   „Name geändert: alt → neu“, „Adresse geändert: alt → neu“
++-- Hinweis „Name/Adresse geändert am …“ in Liste und Antragsansicht
+```
+
+**Wiederverwendet** aus PROJ-5: Öffnungszeiten-Baustein, Gewerk- und Highlight-Kacheln, Foto-Hochlader mit Verkleinern, Prüfregeln (Telefon, PLZ, Zeitspannen), gemeinsame Listen und Formate (Web und App teilen sie bereits).
+
+### B) Daten
+
+**Laden** (vorhanden aus PROJ-6, wird ergänzt)
+- Neu: Laden-Adresse (Slug, ab erster Veröffentlichung, unveränderlich), „veröffentlicht seit“, „zuerst veröffentlicht am“
+- Neu: öffentliche Telefonnummer + Schalter „zeigen“, öffentliche E-Mail + Schalter „zeigen“
+- Neu: „Name/Adresse zuletzt geändert am“ (für den Admin-Hinweis)
+- Geschichte darf jetzt bis 3000 Zeichen lang sein
+- Website, Instagram und Antragstelefon bleiben gespeichert, werden aber nie öffentlich ausgeliefert
+- Die Verweise auf die Antragsfotos werden durch die eigenen Laden-Bilder ersetzt
+
+**Laden-Bilder** (neu)
+- Laden, Art (Galerie, Porträt oder Logo), Ablagepfad, Reihenfolge, „ist Titelbild“, Größe, Zeitpunkt
+- Galerie höchstens 10, Porträt und Logo höchstens je 1, genau ein Titelbild sobald es Fotos gibt
+- Dateien in der neuen vertraulichen Ablage `shop-media`, Ordner je Konto (so findet die Kontolöschung sie)
+
+**Sonderzeiten** (neu)
+- Laden, Art (Einzeltag oder Urlaub), Von-Datum, Bis-Datum (beim Einzeltag gleich), geschlossen oder bis zu zwei Zeitspannen, Hinweis (max. 80 Zeichen)
+- Höchstens 30 kommende Einträge, keine Überschneidungen, Vergangenes wird ausgeblendet
+
+**Verlauf der Verkäufer:in** (vorhanden aus PROJ-6, neue Ereignisarten)
+- Laden veröffentlicht, Laden offline genommen, Name geändert (alt/neu), Adresse geändert (alt/neu)
+
+**Öffentliche Leseschnittstelle** (neu, ersetzt den direkten öffentlichen Lesezugriff auf die Laden-Tabelle)
+- Liefert nur veröffentlichte und aktive Läden und nur öffentliche Felder: Name, Laden-Adresse, Anschrift, Region, Geschichte, Gewerke, Highlights, Öffnungs- und Sonderzeiten, Bild-Adressen, öffentlicher Kontakt nur wenn eingeschaltet
+- Wird von PROJ-12 (öffentliche Ladenseite) und PROJ-13 (Suche) genutzt
+
+### C) Abläufe
+
+1. **Erstes Öffnen:** Die Datenbank kopiert die Antragsfotos in `shop-media`, legt sie als Galerie an (erstes Foto = Titelbild) und übernimmt die Antragstelefonnummer als Vorschlag für die öffentliche Nummer (Schalter aus). Das passiert nur einmal.
+2. **Bereich speichern:** Das Gerät schickt die neuen Werte und den Stand beim Öffnen. Die Datenbank prüft Inhaber:in, aktiven Zugang, Regeln und ob sich der Bereich inzwischen geändert hat. Ist der Laden veröffentlicht, gilt eine Pflichtangabe als unlöschbar.
+3. **Name oder Adresse geändert:** Region wird aus der PLZ neu bestimmt, Verlaufseintrag mit altem und neuem Wert, Zeitpunkt für den Admin-Hinweis.
+4. **Bild hinzufügen:** Das Gerät verkleinert das Bild, lädt es direkt in den eigenen Ordner der vertraulichen Ablage (nur bei aktivem Zugang erlaubt) und meldet es dann bei der Datenbank an, die Anzahl und Art prüft. Halb hochgeladene oder nicht angemeldete Dateien räumt die tägliche Aufräumarbeit weg.
+5. **Bild entfernen:** Eintrag weg, Datei wird gelöscht. Das Titelbild rückt nach; beim veröffentlichten Laden ist das letzte Foto nicht entfernbar.
+6. **Veröffentlichen:** Die Datenbank prüft die Pflichtangaben, vergibt beim ersten Mal die feste Laden-Adresse, setzt „veröffentlicht“ und schreibt den Verlauf.
+7. **Offline nehmen:** sofort nicht mehr in der öffentlichen Leseschnittstelle; Bilder sind nach Ablauf der kurzen Zwischenspeicherung (wenige Minuten) nicht mehr abrufbar.
+8. **Öffentlicher Bildabruf:** Die Bild-Adresse der Website prüft, ob das Bild zu einem veröffentlichten, aktiven Laden gehört, und liefert es dann aus; sonst „nicht gefunden“.
+9. **Zugang entzogen (PROJ-6):** wirkt sofort auf Editor, Leseschnittstelle und Bildabruf, ohne weitere Schritte.
+10. **Konto gelöscht (PROJ-2):** Laden, Bild-Einträge und Sonderzeiten verschwinden mit dem Konto; die bestehende Kontolöschung löscht zusätzlich den Ordner in `shop-media`.
+
+### D) Technische Entscheidungen (warum)
+- **Eigene vertrauliche Bildablage statt der öffentlichen:** Die öffentliche Ablage gibt jedes Bild an jeden heraus, der die Adresse kennt, und lässt sich nicht nachträglich sperren. Die Spec verlangt aber „erst ab Veröffentlichung“ und „sofort weg beim Offline-Nehmen“.
+- **Bild-Adresse über die Website statt Kopien:** Kopien in eine öffentliche Ablage müssten bei jeder Änderung, jedem Offline-Nehmen und jeder Sperre nachgezogen werden, was fehleranfällig ist. So entscheidet immer die Datenbank. Kurze Zwischenspeicherung hält die Last gering.
+- **Datenbank-Funktionen als gemeinsame Schnittstelle:** Die App hat keinen eigenen Server. Mit Funktionen in der Datenbank gelten für Web und App dieselben Regeln, und niemand kann sie über die Schnittstelle umgehen. Das ist dasselbe Muster wie in PROJ-5 und PROJ-6.
+- **Schmale öffentliche Leseschnittstelle:** Statt die ganze Laden-Tabelle öffentlich lesbar zu lassen, gibt es nur die öffentlichen Felder heraus. Das behebt BUG-3 aus PROJ-6 und schützt vor künftigen Versehen, wenn neue interne Felder dazukommen.
+- **Verlauf statt Admin-Protokoll für Handlungen der Verkäufer:in:** Das Admin-Protokoll aus PROJ-4 zeichnet auf, was Admins tun. Was Verkäufer:innen tun, gehört in deren Verlauf, den Admins in PROJ-6 ohnehin sehen. (Abweichung von der Spec-Formulierung „Admin-Protokoll“, inhaltlich gleich.)
+- **Fotos sortieren per Ziehen und per Knopf:** Ziehen ist der natürliche Weg (Web: Maus, Finger, Tastatur; App: Finger). Die Knöpfe bleiben für Screenreader und als Ausweichweg. Die neue Reihenfolge wird erst beim Loslassen gespeichert.
+
+### E) Pakete
+- **App:** `expo-image-picker` (Kamera und Galerie), `expo-image-manipulator` (Verkleinern und Umwandeln), `react-native-sortables` (Fotos per Ziehen sortieren)
+- **Web:** `@dnd-kit/react` (Fotos per Ziehen sortieren; Maus, Touch, Tastatur). Sonst nichts Neues: Foto-Verkleinern, Formulare und Telefonprüfung sind vorhanden
+
+### F) Arbeitspakete
+1. **/frontend (Web):** Seite „Meine Ladenseite“ mit Übersicht, allen Bereichen, Sonderzeiten, Sichtbarkeit; Knopf „Ladenseite einrichten“ auf der Kontoseite aktivieren; kleine Ergänzungen im Admin-Panel (Verlauf, Hinweis)
+2. **/frontend (App):** Reiter „Laden“ mit denselben Bereichen, Kamera und Galerie
+3. **/backend:** neue Ablage `shop-media` mit Zugriffsregeln, Ergänzungen der Laden-Tabelle, Laden-Bilder, Sonderzeiten, Datenbank-Funktionen je Bereich, Veröffentlichen/Offline, öffentliche Leseschnittstelle (ersetzt öffentlichen Tabellenzugriff, **Änderung der Zugriffsregeln, braucht deine Zustimmung**), Bild-Adresse der Website, Erweiterung der Kontolöschung und der täglichen Aufräumarbeit
+
+### G) Manuelle Schritte für den Gründer
+- Datenbank-Änderungen, die löschen oder Zugriffsregeln ändern, führst du wie bisher im SQL-Editor aus (Anleitung kommt in /backend).
+- Danach einmal in der App testen: Kamera-Zugriff erlauben, wenn das Handy fragt.
 
 ## QA Test Results
 _To be added by /qa_
