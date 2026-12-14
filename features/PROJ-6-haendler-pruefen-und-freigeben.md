@@ -1,6 +1,6 @@
 # PROJ-6: Admin-Panel: Händler prüfen und freigeben
 
-## Status: Approved
+## Status: Deployed
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 
@@ -564,4 +564,33 @@ Persönliche Texte werden maskiert, Zeilenumbrüche bleiben erhalten. 6 Unit-Tes
 - **Recommendation:** Deploy ist möglich. Vorher bei normaler Last die komplette E2E-Reihe einmal laufen lassen (wegen der Zeitüberschreitungen in dieser Nacht). BUG-3 vor PROJ-12 beheben.
 
 ## Deployment
-_To be added by /deploy_
+**Umgebung:** Testumgebung (erste Bereitstellung des Projekts, zusammen mit PROJ-1 bis PROJ-5)
+**Deployed:** 2026-12-14
+**Shop:** https://test.lokaly.de
+**Admin-Panel:** https://admin-test.lokaly.de
+**Backend:** Supabase-Projekt „LOKALY Test“ (`qtmkqdovskvviccecucg`)
+**Commit:** `bd23e5f` auf `main` (Vercel baut jeden Push auf `main` automatisch)
+
+**Vor der Bereitstellung geprüft**
+- `npm run build` und `npm run lint`: ohne Fehler (1 alte Warnung in einer shadcn-Datei).
+- Komplette E2E-Reihe (Chrome und Mobile Safari): 156 bestanden, 5 rot.
+  - 4 davon waren einzeln wiederholt grün. Sie scheiterten nur an der Zeit, weil zu viele Tests gleichzeitig liefen.
+  - Einer (PROJ-4, Mobile Safari) war ein Fehler im Test: Er wartete nicht, bis der Filter „Von“ übernommen war. Der Test wurde korrigiert und ist jetzt in beiden Browsern grün. In der App lag kein Fehler.
+- Alle 17 Migrationen sind im Testprojekt angewendet. Im Repository liegen keine Geheimnisse.
+
+**Einrichtung (einmalig, durch den Gründer, Anleitung `docs/production/vercel-testumgebung.md`)**
+- Vercel (Hobby), Projekt `lokaly`, verbunden mit GitHub `lokalyde/LOKALY`. Die Vercel-GitHub-App hat nur Zugriff auf dieses Repository.
+- Umgebungsvariablen: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (als „sensitive“ markiert), `NEXT_PUBLIC_APP_ENV=test`, `ADMIN_HOST=admin-test.lokaly.de`, `SITE_URL=https://test.lokaly.de`.
+- DNS bei GoDaddy: CNAME `test` und `admin-test` → `bf82a8399e33abbf.vercel-dns-017.com`. Die übrigen Einträge, zum Beispiel für E-Mail, sind unverändert.
+- Supabase-Auth: Site URL `https://test.lokaly.de`, Redirect-URLs `https://test.lokaly.de/**` und `http://localhost:3000/**`.
+
+**Nach der Bereitstellung geprüft**
+- test.lokaly.de lädt mit dem Band „Testumgebung“. test.lokaly.de/admin zeigt „Seite nicht gefunden“.
+- admin-test.lokaly.de leitet zur Admin-Anmeldung. Die Anmeldung mit Passwort und Code funktioniert, das Protokoll vermerkt „Angemeldet“ in der Umgebung `test`.
+- Sicherheitsangaben im Admin-Panel: `X-Frame-Options: DENY`, `frame-ancestors 'none'`, HSTS mit `includeSubDomains`.
+- Die Startseite des Shops zeigt noch die Next.js-Vorlage. Sie wird mit PROJ-13 gebaut.
+
+**Offen**
+- Den Supabase-Geheimschlüssel des Testprojekts austauschen. Er war am 13.12. auf einem Screenshot im Chat zu sehen. Das muss passieren, bevor echte Verkäufer:innen die Testseite nutzen oder Screenshots geteilt werden.
+- BUG-3 (öffentliche Laden-Spalten) vor PROJ-12 beheben.
+- Live-Start (eigenes Supabase-Live-Projekt, lokaly.de und admin.lokaly.de, Mail-Versand über die eigene Domain) ist eine eigene Phase vor dem Start.
