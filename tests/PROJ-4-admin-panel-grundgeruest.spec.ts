@@ -195,6 +195,8 @@ test('Admin: Zwei-Faktor einrichten, Start, Menü, Protokoll, unbekannte Seite, 
   await expect(alerts(page)).toHaveText('„Von“ muss vor „Bis“ liegen.')
   // An impossible range is not applied
   await expect(page).not.toHaveURL(/bis=/)
+  // The valid "Von" is applied on its own; wait for it (WebKit is slower) before navigating away
+  await expect(page).toHaveURL(/von=2027-02-10/)
   // A page number beyond the end goes to the last page; invalid filter values are ignored
   await page.goto(ADMIN + '/protokoll?seite=99999')
   await expect(page).toHaveURL(ADMIN + '/protokoll')
