@@ -376,7 +376,8 @@ test('Freigeben: Status, Händler-Rolle, Laden-Entwurf aus dem Antrag, Willkomme
   expect(log.admin_name).toBe('Prüfa')
   expect(log.details.pruefliste).toEqual(ALL_CHECKS)
   // Public: nobody else sees the draft shop
-  expect((await createClient(URL_, PUB, opts).from('shops').select('id').eq('owner_id', s.id)).data).toEqual([])
+  // Visitors never read the shop table directly (PROJ-7 fixed BUG-3: access refused, public pages use public_shop).
+  expect((await createClient(URL_, PUB, opts).from('shops').select('id').eq('owner_id', s.id)).data ?? []).toEqual([])
 })
 
 test('Freigegebene Verkäufer:in sieht auf der Kontoseite „Ladenseite einrichten“', async ({ page }) => {
@@ -473,9 +474,12 @@ test('Freigabe entziehen (Begründung Pflicht) und wieder freischalten: Rolle, S
   const v = await versionOf(s.appId)
   expect((await other.client.rpc('admin_approve_seller_application', { p_id: s.appId, p_version: v, p_checklist: ALL_CHECKS })).error).toBeNull()
   // Shop was published before (PROJ-7 later): it must come back published
-  await svc.from('shops').update({ visibility: 'veroeffentlicht' }).eq('owner_id', s.id)
+  const slug = `entzug-${run}`
+  await svc.from('shops').update({ visibility: 'veroeffentlicht', slug, published_since: new Date().toISOString() }).eq('owner_id', s.id)
+  // Visitors read published shops only through public_shop (PROJ-7).
   const anon = createClient(URL_, PUB, opts)
-  expect((await anon.from('shops').select('id').eq('owner_id', s.id)).data!.length).toBe(1)
+  const publicShop = async () => (await anon.rpc('public_shop', { p_slug: slug })).data
+  expect(await publicShop()).not.toBeNull()
 
   await openDetail(page, s.appId)
   await panel(page).getByRole('button', { name: 'Freigabe entziehen' }).click()
@@ -486,7 +490,7 @@ test('Freigabe entziehen (Begründung Pflicht) und wieder freischalten: Rolle, S
   await expect(dialog(page)).toHaveCount(0)
   await expect(page.getByText('Die Freigabe ist entzogen.')).toBeVisible()
   expect(await roles(s.id)).not.toContain('merchant')
-  expect((await anon.from('shops').select('id').eq('owner_id', s.id)).data).toEqual([])
+  expect(await publicShop()).toBeNull()
   // Still signed in with the old role: the shop is hidden right away
   expect((await s.client.from('shops').select('id')).data).toEqual([])
 
@@ -496,7 +500,7 @@ test('Freigabe entziehen (Begründung Pflicht) und wieder freischalten: Rolle, S
   expect(await roles(s.id)).toContain('merchant')
   const { data: shop } = await svc.from('shops').select('visibility, access').eq('owner_id', s.id).single()
   expect(shop).toEqual({ visibility: 'veroeffentlicht', access: 'aktiv' })
-  expect((await anon.from('shops').select('id').eq('owner_id', s.id)).data!.length).toBe(1)
+  expect(await publicShop()).not.toBeNull()
   const templates = (await mails(s.id)).map((m) => m.template)
   expect(templates).toEqual(expect.arrayContaining(['freigabe_entzogen', 'wieder_freigeschaltet']))
   const actions = (await logOf(s.appId)).map((l) => l.action)

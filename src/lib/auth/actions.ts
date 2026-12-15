@@ -170,6 +170,12 @@ export async function deleteAccount(input: { password?: string }): Promise<Actio
   const { error: deleteError } = await admin.auth.admin.deleteUser(user.id)
   if (deleteError) return { ok: false, error: GENERIC_ERROR }
 
+  // Shop pictures (PROJ-7): the shop and its picture entries went with the account, so
+  // nothing is shown any more. Remove the files now; the daily cleanup catches the rest.
+  const { data: media } = await admin.storage.from('shop-media').list(user.id, { limit: 1000 })
+  const mediaPaths = (media ?? []).filter((f) => f.id).map((f) => `${user.id}/${f.name}`)
+  if (mediaPaths.length) await admin.storage.from('shop-media').remove(mediaPaths)
+
   // The account no longer exists: remove the sign-in cookies on this device.
   await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined)
   const cookieStore = await cookies()

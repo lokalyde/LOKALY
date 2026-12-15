@@ -5,7 +5,8 @@ import { parsePhoneNumberWithError } from 'libphonenumber-js'
 import { MapPin } from 'lucide-react'
 import { OTHER_CRAFT } from '@shared/seller-application/lists'
 import { emptyOpeningHours, HOURS_NOTE_MAX, NAME_MAX, openingHoursProblems, STORY_MIN, type OpeningHours } from '@shared/seller-application/schemas'
-import { regionLabel, SHOP_STORY_MAX, sectionSnapshot, type Shop } from '@shared/shop-editor/shop'
+import { regionLabel, SHOP_STORY_MAX, type Shop } from '@shared/shop-editor/shop'
+import { sectionBase } from '@shared/shop-editor/state'
 import type { FormSection } from '@shared/shop-editor/schemas'
 import { floatingInput, floatingLabel } from '@/components/auth/styles'
 import { CraftPicker, HighlightPicker, OpeningHoursEditor } from '@/components/seller-application/editors'
@@ -63,7 +64,7 @@ function useSectionForm<S extends FormSection>(section: S) {
   const { shop, apply, setDirty, locked } = useEditor()
   const [saved, setSaved] = React.useState(() => valuesOf(section, shop))
   const [values, setValues] = React.useState(saved)
-  const [base, setBase] = React.useState(() => sectionSnapshot(shop, section))
+  const [base, setBase] = React.useState(() => sectionBase(shop, section))
   const [busy, setBusy] = React.useState(false)
   const [fields, setFields] = React.useState<Record<string, string>>({})
   const [problem, setProblem] = React.useState<string | null>(null)
@@ -96,7 +97,7 @@ function useSectionForm<S extends FormSection>(section: S) {
       const next = valuesOf(section, result.shop)
       setSaved(next)
       setValues(next)
-      setBase(sectionSnapshot(result.shop, section))
+      setBase(sectionBase(result.shop, section))
       setConflict(null)
       setJustSaved(true)
       return
@@ -111,7 +112,7 @@ function useSectionForm<S extends FormSection>(section: S) {
     const next = valuesOf(section, conflict)
     setSaved(next)
     setValues(next)
-    setBase(sectionSnapshot(conflict, section))
+    setBase(sectionBase(conflict, section))
     apply({ ok: true, shop: conflict })
     setConflict(null)
   }

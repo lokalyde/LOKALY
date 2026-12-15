@@ -351,39 +351,6 @@ export function uniqueSlug(name: string, city: string, taken: (slug: string) => 
 
 export const SHOP_PATH = 'lokaly.de/laden/'
 
-// --- Concurrency -------------------------------------------------------------------------
-
-/** The values of one section, to tell whether it changed on another device in between. */
-export function sectionSnapshot(shop: Shop, section: SectionId): string {
-  const pick = (): unknown => {
-    switch (section) {
-      case 'name':
-        return shop.name
-      case 'adresse':
-        return [shop.street, shop.houseNumber, shop.postalCode, shop.city]
-      case 'geschichte':
-        return shop.story
-      case 'gewerk':
-        return [shop.mainCraft, shop.extraCrafts, shop.otherCraft]
-      case 'highlights':
-        return shop.highlights
-      case 'oeffnungszeiten':
-        return [shop.openingHours, shop.openingHoursNote]
-      case 'kontakt':
-        return [shop.publicPhone, shop.showPhone, shop.publicEmail, shop.showEmail]
-      case 'fotos':
-      case 'portraet':
-      case 'logo':
-        return shop.images.map((i) => [i.id, i.kind, i.position, i.isCover])
-      case 'sonderzeiten':
-        return shop.specialDays
-      case 'sichtbarkeit':
-        return shop.visibility
-    }
-  }
-  return JSON.stringify(pick())
-}
-
 // --- Results of saving ---------------------------------------------------------------------
 
 export type EditorErrorCode = 'invalid' | 'conflict' | 'gesperrt' | 'regel' | 'failed'

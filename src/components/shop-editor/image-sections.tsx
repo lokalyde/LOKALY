@@ -11,7 +11,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { addImage, removeImage, reorderGallery, setCover } from '@/lib/shop-editor/actions'
-import { FileProblem, prepareShopImage } from '@/lib/shop-editor/image'
+import { FileProblem, prepareShopImage, uploadShopImage } from '@/lib/shop-editor/image'
 import { cn } from '@/lib/utils'
 import { useEditor } from './editor-provider'
 import { DoneBar, SectionFrame } from './section-frame'
@@ -39,8 +39,9 @@ function useUploads(kind: ImageKind, onProblem: (message: string | null) => void
     setPending((list) => list.map((p) => (p.key === item.key ? { ...p, error: null } : p)))
     let error: string
     try {
-      const url = await prepareShopImage(kind, item.file)
-      const result = apply(await addImage(kind, url))
+      const blob = await prepareShopImage(kind, item.file)
+      const path = await uploadShopImage(blob)
+      const result = apply(await addImage(kind, path))
       if (result.ok) return setPending((list) => list.filter((p) => p.key !== item.key))
       if (result.code === 'gesperrt') return setPending([])
       error = result.message

@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest'
+import type { Shop } from './shop'
+import { editorErrorResult, editorErrorWord, sectionBase, shopFromState, shopMediaPath, SHOP_MEDIA_PATH, type EditorStateRow } from './state'
+
+const state: EditorStateRow = {
+  shop: {
+    id: 's1',
+    name: 'Töpferei Holm',
+    street: 'Hauptstraße',
+    house_number: '5',
+    postal_code: '23552',
+    city: 'Lübeck',
+    region: 'luebeck',
+    story: 'x'.repeat(150),
+    main_craft: 'keramik',
+    extra_crafts: [],
+    other_craft: '',
+    highlights: ['familienbetrieb'],
+    opening_hours: null,
+    opening_hours_note: '',
+    public_phone: '+49451123456',
+    show_phone: false,
+    public_email: '',
+    show_email: false,
+    visibility: 'entwurf',
+    published_since: null,
+    slug: null,
+  },
+  images: [
+    { id: 'i2', kind: 'galerie', storage_path: 'u/b.jpg', position: 1, is_cover: false },
+    { id: 'i1', kind: 'galerie', storage_path: 'u/a.jpg', position: 0, is_cover: true },
+  ],
+  special_days: [{ id: 'd1', kind: 'urlaub', from: '2027-01-02', to: '2027-01-05', closed: true, ranges: [], note: 'Betriebsferien' }],
+  pending_photos: null,
+  today: '2026-12-15',
+}
+
+describe('shopFromState', () => {
+  it('maps the database answer to the editor shape with picture addresses', () => {
+    const shop = shopFromState(state, (p) => `https://signed/${p}`)
+    expect(shop.houseNumber).toBe('5')
+    expect(shop.region).toBe('luebeck')
+    expect(shop.images.find((i) => i.id === 'i1')).toEqual({ id: 'i1', kind: 'galerie', url: 'https://signed/u/a.jpg', position: 0, isCover: true })
+    expect(shop.specialDays[0].note).toBe('Betriebsferien')
+  })
+
+  it('treats an unknown region as outside the start region', () => {
+    expect(shopFromState({ ...state, shop: { ...state.shop, region: null } }, () => '').region).toBeNull()
+    expect(shopFromState({ ...state, shop: { ...state.shop, region: 'hamburg' } }, () => '').region).toBeNull()
+  })
+})
+
+describe('sectionBase', () => {
+  const shop = shopFromState(state, () => '') as Shop
+  it('uses the keys the database compares', () => {
+    expect(sectionBase(shop, 'adresse')).toEqual({ street: 'Hauptstraße', houseNumber: '5', postalCode: '23552', city: 'Lübeck' })
+    expect(sectionBase(shop, 'oeffnungszeiten')).toEqual({ openingHours: null, openingHoursNote: '' })
+    expect(sectionBase(shop, 'kontakt')).toEqual({ publicPhone: '+49451123456', showPhone: false, publicEmail: '', showEmail: false })
+  })
+  it('has no base for sections without a form', () => {
+    expect(sectionBase(shop, 'fotos')).toBeNull()
+  })
+})
+
+describe('shopMediaPath', () => {
+  const uid = '0b9a2c1e-1111-4222-8333-944455556666'
+  const id = 'a1b2c3d4-1111-4222-8333-944455556666'
+  it('builds a path in the own folder with the right ending', () => {
+    expect(shopMediaPath(uid, 'image/png', id)).toBe(`${uid}/${id}.png`)
+    expect(shopMediaPath(uid, 'image/jpeg', id)).toBe(`${uid}/${id}.jpg`)
+    expect(SHOP_MEDIA_PATH.test(shopMediaPath(uid, 'image/webp', id))).toBe(true)
+  })
+  it('refuses foreign shapes', () => {
+    expect(SHOP_MEDIA_PATH.test(`${uid}/../x.jpg`)).toBe(false)
+    expect(SHOP_MEDIA_PATH.test(`${uid}/${id}.gif`)).toBe(false)
+  })
+})
+
+describe('editor errors', () => {
+  it('reads only the words of the shop functions', () => {
+    expect(editorErrorWord({ code: 'P0001', message: 'gesperrt' })).toBe('gesperrt')
+    expect(editorErrorWord({ code: '42501', message: 'permission denied' })).toBeNull()
+    expect(editorErrorWord({ code: 'P0001', message: 'Some sentence' })).toBeNull()
+  })
+
+  it('turns them into messages', () => {
+    expect(editorErrorResult('gesperrt')).toMatchObject({ ok: false, code: 'gesperrt' })
+    expect(editorErrorResult('no_shop')).toMatchObject({ code: 'gesperrt' })
+    expect(editorErrorResult('gallery_full')).toMatchObject({ code: 'regel', message: 'Du kannst höchstens 10 Fotos zeigen.' })
+    expect(editorErrorResult('needs_photo')).toMatchObject({ message: 'Ein veröffentlichter Laden braucht mindestens ein Foto.' })
+    expect(editorErrorResult('something_else')).toMatchObject({ code: 'failed' })
+    expect(editorErrorResult('not_found', { goneMessage: 'Dieses Bild gibt es nicht mehr.' })).toMatchObject({
+      code: 'conflict',
+      message: 'Dieses Bild gibt es nicht mehr.',
+    })
+  })
+
+  it('names what is missing for publishing', () => {
+    const shop = shopFromState({ ...state, images: [] }, () => '')
+    expect(editorErrorResult('missing', { shop }).message).toBe('Zum Veröffentlichen fehlt noch: Mindestens ein Foto als Titelbild.')
+  })
+
+  it('names the overlapping special day', () => {
+    const shop = shopFromState(state, () => '')
+    const entry = { kind: 'tag' as const, from: '2027-01-03', to: '2027-01-03', closed: true, ranges: [], note: '' }
+    expect(editorErrorResult('special_overlap', { shop, today: state.today, entry }).message).toBe(
+      'Dieses Datum überschneidet sich mit dem Urlaub Sa., 02.01.2027 bis Di., 05.01.2027.',
+    )
+  })
+})

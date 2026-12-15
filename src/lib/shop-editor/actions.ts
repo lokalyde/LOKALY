@@ -2,145 +2,146 @@
 
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { fieldProblems, isFormSection, sectionSchemas, type FormSection } from '@shared/shop-editor/schemas'
-import {
-  berlinToday,
-  CONFLICT_MESSAGE,
-  FAILED_MESSAGE,
-  gallery,
-  GALLERY_MAX,
-  LOCKED_MESSAGE,
-  missingForPublish,
-  NEEDS_PHOTO_MESSAGE,
-  sectionSnapshot,
-  specialDayProblem,
-  uniqueSlug,
-  type EditorResult,
-  type ImageKind,
-  type Shop,
-  type SpecialDraft,
-} from '@shared/shop-editor/shop'
-import { ownShopAccess } from './data'
-import { mockState, regionFor, type MockShop } from './mock'
+import { FAILED_MESSAGE, LOCKED_MESSAGE, type EditorResult, type ImageKind, type SpecialDraft } from '@shared/shop-editor/shop'
+import { editorErrorResult, editorErrorWord, SHOP_MEDIA_BUCKET, SHOP_MEDIA_PATH, type ErrorContext } from '@shared/shop-editor/state'
+import { createClient } from '@/lib/supabase/server'
+import { readOwnShop } from './data'
 
 /**
- * PROJ-7: Saving in the shop editor, one server action per step. Inputs are checked
- * with Zod, then (from /backend on) the database functions check owner, active access
- * and all rules again. FRONTEND STAGE: changes go to mock.ts.
+ * PROJ-7: Saving in the shop editor, one server action per step. Inputs are checked with
+ * Zod first; the database functions (shop_*) then check owner, active access and all
+ * rules again. After a change the whole shop is read again and returned.
  */
 
-type Change = (record: MockShop, shop: Shop) => EditorResult | void
-
-async function change(fn: Change, message?: string): Promise<EditorResult> {
-  try {
-    const access = await ownShopAccess()
-    if (access.kind !== 'ok') return { ok: false, code: 'gesperrt', message: LOCKED_MESSAGE }
-    // Work on a copy: nothing changes when a rule says no.
-    const draft = structuredClone(access.record.shop)
-    const refused = fn(access.record, draft)
-    if (refused) return refused
-    access.record.shop = draft
-    revalidatePath('/konto/laden', 'layout')
-    return { ok: true, shop: structuredClone(draft), message }
-  } catch (error) {
-    console.error('[ladenseite] Speichern fehlgeschlagen', error)
-    return { ok: false, code: 'failed', message: FAILED_MESSAGE }
+/** A refusal of a shop_* function (the word it raised). */
+class Refused extends Error {
+  constructor(
+    readonly word: string | null,
+    readonly ctx: ErrorContext = {},
+  ) {
+    super(word ?? 'failed')
   }
 }
 
-const now = () => new Date().toISOString()
+async function rpc<T = unknown>(supabase: SupabaseClient, fn: string, args: Record<string, unknown> = {}, ctx: ErrorContext = {}): Promise<T> {
+  const { data, error } = await supabase.rpc(fn, args)
+  if (error) {
+    const word = editorErrorWord(error)
+    if (!word) console.error(`[ladenseite] ${fn} fehlgeschlagen`, error.message)
+    throw new Refused(word, ctx)
+  }
+  return data as T
+}
+
+/** Files the database no longer uses (replaced or removed pictures). Best effort. */
+async function removeFiles(supabase: SupabaseClient, paths: (string | null | undefined)[]) {
+  const list = paths.filter((p): p is string => typeof p === 'string' && SHOP_MEDIA_PATH.test(p))
+  if (!list.length) return
+  const { error } = await supabase.storage.from(SHOP_MEDIA_BUCKET).remove(list)
+  // Left-over files are removed by the daily cleanup.
+  if (error) console.error('[ladenseite] Datei nicht gelöscht', error.message)
+}
+
+async function change(fn: (supabase: SupabaseClient) => Promise<void>, message?: string): Promise<EditorResult> {
+  const supabase = await createClient()
+  try {
+    await fn(supabase)
+  } catch (error) {
+    if (!(error instanceof Refused)) {
+      console.error('[ladenseite] Speichern fehlgeschlagen', error)
+      return { ok: false, code: 'failed', message: FAILED_MESSAGE }
+    }
+    return refusal(supabase, error)
+  }
+  revalidatePath('/konto/laden', 'layout')
+  try {
+    const loaded = await readOwnShop(supabase)
+    if (loaded.kind !== 'ok') return { ok: false, code: 'gesperrt', message: LOCKED_MESSAGE }
+    return { ok: true, shop: loaded.shop, message }
+  } catch (error) {
+    console.error('[ladenseite] Neu laden fehlgeschlagen', error)
+    return { ok: false, code: 'failed', message: 'Gespeichert, aber die Anzeige konnte nicht aktualisiert werden. Bitte lade die Seite neu.' }
+  }
+}
+
+/** Explains a refusal with the current state (conflict, missing fields, special days). */
+async function refusal(supabase: SupabaseClient, error: Refused): Promise<EditorResult> {
+  const result = editorErrorResult(error.word, error.ctx)
+  if (result.ok || result.code === 'gesperrt' || result.code === 'failed' || result.code === 'invalid') return result
+  try {
+    const loaded = await readOwnShop(supabase)
+    if (loaded.kind !== 'ok') return { ok: false, code: 'gesperrt', message: LOCKED_MESSAGE }
+    return editorErrorResult(error.word, { ...error.ctx, shop: loaded.shop, today: loaded.today })
+  } catch {
+    return result
+  }
+}
 
 // --- Sections with a form -----------------------------------------------------------
 
-export async function saveSection(section: FormSection, values: unknown, base: string, force = false): Promise<EditorResult> {
+const base = z.record(z.string(), z.unknown())
+
+export async function saveSection(section: FormSection, values: unknown, before: unknown, force = false): Promise<EditorResult> {
   if (!isFormSection(section)) return { ok: false, code: 'invalid', message: 'Unbekannter Bereich.' }
   const parsed = sectionSchemas[section].safeParse(values)
   if (!parsed.success) {
     return { ok: false, code: 'invalid', message: 'Bitte prüfe deine Eingaben.', fields: fieldProblems(parsed.error) }
   }
-  return change((record, shop) => {
-    if (!force && sectionSnapshot(shop, section) !== base) {
-      return { ok: false, code: 'conflict', message: CONFLICT_MESSAGE, shop: structuredClone(shop) }
-    }
-    const before = { name: shop.name, address: `${shop.street} ${shop.houseNumber}, ${shop.postalCode} ${shop.city}` }
-    Object.assign(shop, parsed.data)
-    if (section === 'adresse') shop.region = regionFor(shop.postalCode)
-
-    // Name or address changed: history entry for the admins (PROJ-6).
-    const after = { name: shop.name, address: `${shop.street} ${shop.houseNumber}, ${shop.postalCode} ${shop.city}` }
-    if (section === 'name' && before.name !== after.name) {
-      record.history.push({ kind: 'laden_name_geaendert', at: now(), detail: `${before.name} → ${after.name}` })
-    }
-    if (section === 'adresse' && before.address !== after.address) {
-      record.history.push({ kind: 'laden_adresse_geaendert', at: now(), detail: `${before.address} → ${after.address}` })
-    }
+  const parsedBefore = base.safeParse(before)
+  if (!parsedBefore.success) return { ok: false, code: 'invalid', message: 'Bitte lade die Seite neu.' }
+  return change(async (supabase) => {
+    await rpc(supabase, 'shop_save_section', {
+      p_section: section,
+      p_values: parsed.data,
+      p_before: parsedBefore.data,
+      p_force: force === true,
+    })
   }, 'Gespeichert.')
 }
 
 // --- Pictures ---------------------------------------------------------------------------
 
 const imageKind = z.enum(['galerie', 'portraet', 'logo'])
-// FRONTEND STAGE: the picture comes as a small data address. /backend: upload to shop-media, then register.
-const dataUrl = z
-  .string()
-  .max(1_400_000, 'Das Bild ist zu groß.')
-  .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, 'Bitte wähle ein Bild als JPG, PNG oder WebP.')
 const id = z.string().uuid()
+const GONE_IMAGE = 'Dieses Bild gibt es nicht mehr.'
 
-export async function addImage(kind: ImageKind, url: string): Promise<EditorResult> {
-  const parsed = z.object({ kind: imageKind, url: dataUrl }).safeParse({ kind, url })
-  if (!parsed.success) return { ok: false, code: 'invalid', message: parsed.error.issues[0]?.message ?? 'Bitte wähle ein anderes Bild.' }
-  return change((_, shop) => {
-    if (parsed.data.kind === 'galerie') {
-      const photos = gallery(shop)
-      if (photos.length >= GALLERY_MAX) return { ok: false, code: 'regel', message: `Du kannst höchstens ${GALLERY_MAX} Fotos zeigen.` }
-      shop.images.push({ id: crypto.randomUUID(), kind: 'galerie', url: parsed.data.url, position: photos.length, isCover: photos.length === 0 })
-      return
+/** Registers a picture the device has uploaded into its shop-media folder. */
+export async function addImage(kind: ImageKind, path: string): Promise<EditorResult> {
+  const parsed = z.object({ kind: imageKind, path: z.string().regex(SHOP_MEDIA_PATH) }).safeParse({ kind, path })
+  if (!parsed.success) return { ok: false, code: 'invalid', message: 'Bitte wähle ein anderes Bild.' }
+  return change(async (supabase) => {
+    try {
+      const added = await rpc<{ removed: string | null }>(supabase, 'shop_add_image', { p_kind: parsed.data.kind, p_path: parsed.data.path })
+      await removeFiles(supabase, [added?.removed])
+    } catch (error) {
+      // Not registered: the uploaded file is not needed.
+      await removeFiles(supabase, [parsed.data.path])
+      throw error
     }
-    // Portrait and logo: exactly one, a new one replaces the old one.
-    shop.images = shop.images.filter((i) => i.kind !== parsed.data.kind)
-    shop.images.push({ id: crypto.randomUUID(), kind: parsed.data.kind, url: parsed.data.url, position: 0, isCover: false })
   })
 }
 
 export async function removeImage(imageId: string): Promise<EditorResult> {
-  if (!id.safeParse(imageId).success) return { ok: false, code: 'invalid', message: 'Dieses Bild gibt es nicht mehr.' }
-  return change((_, shop) => {
-    const image = shop.images.find((i) => i.id === imageId)
-    if (!image) return { ok: false, code: 'conflict', message: 'Dieses Bild gibt es nicht mehr.', shop: structuredClone(shop) }
-    if (image.kind === 'galerie' && shop.visibility === 'veroeffentlicht' && gallery(shop).length === 1) {
-      return { ok: false, code: 'regel', message: NEEDS_PHOTO_MESSAGE }
-    }
-    shop.images = shop.images.filter((i) => i.id !== imageId)
-    renumber(shop, image.isCover)
+  if (!id.safeParse(imageId).success) return { ok: false, code: 'invalid', message: GONE_IMAGE }
+  return change(async (supabase) => {
+    const path = await rpc<string>(supabase, 'shop_remove_image', { p_id: imageId }, { goneMessage: GONE_IMAGE })
+    await removeFiles(supabase, [path])
   })
 }
 
-/** Positions 0..n-1; the cover moves to the next photo when it was removed. */
-function renumber(shop: Shop, coverRemoved = false) {
-  const photos = gallery(shop)
-  photos.forEach((p, i) => (p.position = i))
-  if (photos.length && (coverRemoved || !photos.some((p) => p.isCover))) photos[0].isCover = true
-}
-
 export async function reorderGallery(ids: string[]): Promise<EditorResult> {
-  if (!z.array(id).max(GALLERY_MAX).safeParse(ids).success) return { ok: false, code: 'invalid', message: 'Ungültige Reihenfolge.' }
-  return change((_, shop) => {
-    const photos = gallery(shop)
-    const same = photos.length === ids.length && photos.every((p) => ids.includes(p.id))
-    if (!same) return { ok: false, code: 'conflict', message: CONFLICT_MESSAGE, shop: structuredClone(shop) }
-    for (const p of photos) p.position = ids.indexOf(p.id)
+  if (!z.array(id).max(10).safeParse(ids).success) return { ok: false, code: 'invalid', message: 'Ungültige Reihenfolge.' }
+  return change(async (supabase) => {
+    await rpc(supabase, 'shop_reorder_images', { p_ids: ids })
   })
 }
 
 export async function setCover(imageId: string): Promise<EditorResult> {
-  if (!id.safeParse(imageId).success) return { ok: false, code: 'invalid', message: 'Dieses Bild gibt es nicht mehr.' }
-  return change((_, shop) => {
-    const photos = gallery(shop)
-    if (!photos.some((p) => p.id === imageId)) {
-      return { ok: false, code: 'conflict', message: 'Dieses Bild gibt es nicht mehr.', shop: structuredClone(shop) }
-    }
-    for (const p of photos) p.isCover = p.id === imageId
+  if (!id.safeParse(imageId).success) return { ok: false, code: 'invalid', message: GONE_IMAGE }
+  return change(async (supabase) => {
+    await rpc(supabase, 'shop_set_cover', { p_id: imageId }, { goneMessage: GONE_IMAGE })
   }, 'Titelbild festgelegt.')
 }
 
@@ -157,58 +158,40 @@ const specialSchema = z.object({
   ranges: z.array(z.object({ from: time, to: time })).max(2),
   note: z.string().trim().max(80),
 })
+const GONE_ENTRY = 'Diesen Eintrag gibt es nicht mehr.'
 
 export async function saveSpecialDay(entry: SpecialDraft): Promise<EditorResult> {
   const parsed = specialSchema.safeParse(entry)
   if (!parsed.success) return { ok: false, code: 'invalid', message: 'Bitte prüfe Datum, Uhrzeiten und Hinweis.' }
   const value = parsed.data
   // A holiday is always closed; a closed day has no hours.
-  const clean = { ...value, closed: value.kind === 'urlaub' ? true : value.closed, ranges: value.kind === 'urlaub' || value.closed ? [] : value.ranges }
-  return change((_, shop) => {
-    const today = berlinToday()
-    if (clean.id && !shop.specialDays.some((s) => s.id === clean.id)) {
-      return { ok: false, code: 'conflict', message: 'Diesen Eintrag gibt es nicht mehr.', shop: structuredClone(shop) }
-    }
-    const problem = specialDayProblem(clean, shop.specialDays, today)
-    if (problem) return { ok: false, code: 'regel', message: problem }
-    // Entries that are over are not kept.
-    shop.specialDays = shop.specialDays.filter((s) => s.to >= today && s.id !== clean.id)
-    shop.specialDays.push({ ...clean, id: clean.id ?? crypto.randomUUID() })
+  const clean: SpecialDraft = {
+    ...value,
+    closed: value.kind === 'urlaub' ? true : value.closed,
+    ranges: value.kind === 'urlaub' || value.closed ? [] : value.ranges,
+  }
+  return change(async (supabase) => {
+    await rpc(supabase, 'shop_save_special_day', { p_entry: clean }, { entry: clean, goneMessage: GONE_ENTRY })
   }, 'Gespeichert.')
 }
 
 export async function deleteSpecialDay(entryId: string): Promise<EditorResult> {
-  if (!id.safeParse(entryId).success) return { ok: false, code: 'invalid', message: 'Diesen Eintrag gibt es nicht mehr.' }
-  return change((_, shop) => {
-    shop.specialDays = shop.specialDays.filter((s) => s.id !== entryId)
+  if (!id.safeParse(entryId).success) return { ok: false, code: 'invalid', message: GONE_ENTRY }
+  return change(async (supabase) => {
+    await rpc(supabase, 'shop_delete_special_day', { p_id: entryId })
   }, 'Gelöscht.')
 }
 
 // --- Visibility -------------------------------------------------------------------------
 
 export async function publishShop(): Promise<EditorResult> {
-  return change((record, shop) => {
-    if (shop.visibility === 'veroeffentlicht') return
-    const missing = missingForPublish(shop)
-    if (missing.length) {
-      return { ok: false, code: 'regel', message: `Zum Veröffentlichen fehlt noch: ${missing.map((m) => m.text).join(', ')}.` }
-    }
-    if (!shop.slug) {
-      const { slugs } = mockState()
-      shop.slug = uniqueSlug(shop.name, shop.city, (s) => slugs.has(s))
-      slugs.add(shop.slug)
-    }
-    shop.visibility = 'veroeffentlicht'
-    shop.publishedSince = now()
-    record.history.push({ kind: 'laden_veroeffentlicht', at: now(), detail: shop.slug })
+  return change(async (supabase) => {
+    await rpc(supabase, 'shop_publish')
   }, 'Dein Laden ist veröffentlicht.')
 }
 
 export async function unpublishShop(): Promise<EditorResult> {
-  return change((record, shop) => {
-    if (shop.visibility !== 'veroeffentlicht') return
-    shop.visibility = 'entwurf'
-    shop.publishedSince = null
-    record.history.push({ kind: 'laden_offline', at: now(), detail: '' })
+  return change(async (supabase) => {
+    await rpc(supabase, 'shop_unpublish')
   }, 'Dein Laden ist offline. Deine Angaben bleiben erhalten.')
 }

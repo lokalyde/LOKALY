@@ -5,6 +5,8 @@
 // 2. Deletes the files via the Storage API (SQL deletion would orphan files).
 // 3. Writes one row per file to trade_document_deletion_log.
 // 4. Removes the processed schedule entries.
+// 5. PROJ-7: removes files in shop-media that no shop picture uses and that are older
+//    than a day (aborted uploads, replaced pictures whose deletion failed, deleted accounts).
 //
 // Protected by a token (header x-cleanup-token) that only the database knows
 // (Vault secret "cleanup_cron_token"); checked via public.verify_cleanup_token.
@@ -40,6 +42,17 @@ function getSecretKey(): string | undefined {
   return Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? undefined
 }
 
+/** Unused shop-media files (PROJ-7). Returns how many were removed, or an error text. */
+async function sweepShopMedia(supabase: ReturnType<typeof createClient>): Promise<number | string> {
+  const { data, error } = await supabase.rpc('shop_media_orphans', { p_limit: BATCH_SIZE })
+  if (error) return `could not list: ${error.message}`
+  const paths = (data ?? []) as string[]
+  if (paths.length === 0) return 0
+  const { data: removed, error: removeError } = await supabase.storage.from('shop-media').remove(paths)
+  if (removeError) return `could not remove: ${removeError.message}`
+  return (removed ?? []).length
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
 
@@ -58,6 +71,8 @@ Deno.serve(async (req) => {
   if (tokenError) return json({ error: 'Could not verify token' }, 500)
   if (tokenOk !== true) return json({ error: 'Unauthorized' }, 401)
 
+  const shopMedia = await sweepShopMedia(supabase)
+
   const { data: due, error: readError } = await supabase
     .from('trade_document_retention')
     .select('id, owner_id, storage_path, reason, delete_after')
@@ -67,7 +82,7 @@ Deno.serve(async (req) => {
 
   if (readError) return json({ error: 'Could not read retention schedule', details: readError.message }, 500)
   const rows = (due ?? []) as RetentionRow[]
-  if (rows.length === 0) return json({ deleted: 0, missing: 0 })
+  if (rows.length === 0) return json({ deleted: 0, missing: 0, shop_media_removed: shopMedia })
 
   const paths = rows.map((r) => r.storage_path)
   const { data: removed, error: removeError } = await supabase.storage.from(BUCKET).remove(paths)
@@ -99,5 +114,5 @@ Deno.serve(async (req) => {
   }
 
   const missing = logRows.filter((r) => r.file_was_missing).length
-  return json({ deleted: rows.length - missing, missing })
+  return json({ deleted: rows.length - missing, missing, shop_media_removed: shopMedia })
 })

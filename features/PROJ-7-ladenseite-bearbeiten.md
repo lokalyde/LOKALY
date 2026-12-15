@@ -320,6 +320,35 @@ Admin-Panel (PROJ-6, kleine Ergänzung)
 **Nebenbei geändert (Wunsch des Gründers)**
 - Zwei-Faktor-Code im Shop (Anmelden, Einrichten, Ausschalten) in 6 einzelnen Kästchen (shadcn `input-otp`), springt weiter, schickt beim Anmelden und Einrichten nach der letzten Ziffer selbst ab. Admin-Panel bleibt beim großen Feld. Design-System ergänzt.
 
+## Implementation Notes (Backend)
+Stand 2026-12-15. Migration `supabase/migrations/20261215100000_shop_editor.sql` (Teil 1 per Supabase-Tool, Teil 2 vom Gründer im SQL-Editor, Zugriffsregeln am 2026-12-15 freigegeben).
+
+**Datenbank**
+- `shops` ergänzt: `slug` (fest ab erster Veröffentlichung), `published_since`, `first_published_at`, `public_phone`/`show_phone`, `public_email`/`show_email`, `name_address_changed_at`, `images_initialized_at`; Geschichte bis 3000 Zeichen.
+- Neue Tabellen `shop_images` (Galerie ≤ 10 mit genau einem Titelbild, je ein Porträt und Logo) und `shop_special_days`. Lesen: Inhaber:in mit aktivem Zugang und Admins. Schreiben nur über Funktionen.
+- Funktionen (prüfen jedes Mal Inhaber:in und aktiven Zugang, gesperrt → `gesperrt`): `shop_editor_state`, `shop_init_images`, `shop_save_section` (Stand-beim-Öffnen-Vergleich je Bereich, `p_force` für „Trotzdem speichern“), `shop_add_image`, `shop_remove_image`, `shop_reorder_images`, `shop_set_cover`, `shop_save_special_day`, `shop_delete_special_day`, `shop_publish`, `shop_unpublish`.
+- Öffentlich: `public_shop(slug)` (nur öffentliche Felder, Kontakt nur bei Schalter an) und `public_shop_image(id)` für veröffentlichte, aktive Läden. Für PROJ-12/13.
+- **BUG-3 (PROJ-6) behoben:** öffentliche Leseregel auf `shops` entfernt, `anon` hat keinen Tabellenzugriff mehr.
+- Verlauf: neue Arten `laden_veroeffentlicht`, `laden_offline`, `laden_name_geaendert`, `laden_adresse_geaendert` (mit „alt → neu“). Admin-Liste und -Antrag liefern `name_address_changed_at`.
+- Bildablage `shop-media` (privat, JPG/PNG/WebP, 10 MB): Hochladen nur in den eigenen Ordner und nur mit aktivem Zugang; Löschen nur von Dateien, die kein Bild mehr nutzt. Größe und Typ nimmt die Datenbank aus der Ablage, nicht vom Gerät.
+
+**Website**
+- `src/lib/shop-editor/data.ts`: liest über `shop_editor_state`, zeigt Bilder über signierte Adressen (1 h). Beim ersten Öffnen werden die Antragsfotos per Speicher-Kopie in `shop-media` übernommen und angemeldet (einmalig; Antragstelefon als Vorschlag).
+- `actions.ts`: Server-Aktionen rufen die Funktionen auf; Fehlerwörter werden in `shared/shop-editor/state.ts` in Meldungen übersetzt (gemeinsam mit der App).
+- Bilder: Browser verkleinert (Fotos 2048 px, Logo 1024 px) und lädt direkt in `shop-media/<Konto>/<Zufalls-ID>`; danach `addImage`. Ersetzte oder entfernte Dateien werden sofort gelöscht.
+- `/laden-bilder/<id>`: öffentliche Bild-Adresse, prüft bei jedem Abruf, Zwischenspeicher 5 Minuten.
+- Übungsspeicher `mock.ts` entfernt.
+- Kontolöschung (Web und App-Funktion `delete-account`) löscht den Ordner in `shop-media`; tägliche Aufräumarbeit (`cleanup-trade-documents`) entfernt ungenutzte Dateien älter als einen Tag (`shop_media_orphans`). Beide Funktionen in der Testumgebung eingespielt.
+
+**Tests**
+- `shared/shop-editor/state.test.ts` (Unit).
+- `src/lib/shop-editor/shop-editor.db.test.ts`: 13 Prüfungen gegen die Testdatenbank (`DB_TESTS=1 npx vitest run src/lib/shop-editor`): erstes Öffnen, Konflikt, Prüfregeln, Bilder, Ablage-Regeln, Sonderzeiten, höchstens 30, Veröffentlichen mit Adresse, öffentliche Felder, gesperrter Zugang, fremde Konten.
+- PROJ-6-Tests angepasst: öffentliche Sichtbarkeit wird jetzt über `public_shop` geprüft (alter Tabellenzugriff ist mit BUG-3 abgeschafft).
+
+**Abweichungen**
+- Gleichzeitiges Bearbeiten: statt eines Textabbilds schickt das Gerät die Werte des Bereichs beim Öffnen (`sectionBase`); die Datenbank vergleicht sie.
+- Ersetztes Porträt/Logo bekommt eine neue ID, damit zwischengespeicherte öffentliche Kopien nicht alt bleiben.
+
 ## QA Test Results
 _To be added by /qa_
 
