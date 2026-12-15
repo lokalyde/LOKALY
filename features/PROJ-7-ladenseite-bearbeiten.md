@@ -1,8 +1,8 @@
 # PROJ-7: Ladenseite bearbeiten (Shop-Editor)
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-14
-**Last Updated:** 2026-12-14
+**Last Updated:** 2026-12-15
 
 ## Dependencies
 - Requires: PROJ-5 (Verkäufer:in-Antrag): Angaben, Fotos, Formate für Öffnungszeiten, Highlights, Gewerke
@@ -289,6 +289,36 @@ Admin-Panel (PROJ-6, kleine Ergänzung)
 ### G) Manuelle Schritte für den Gründer
 - Datenbank-Änderungen, die löschen oder Zugriffsregeln ändern, führst du wie bisher im SQL-Editor aus (Anleitung kommt in /backend).
 - Danach einmal in der App testen: Kamera-Zugriff erlauben, wenn das Handy fragt.
+
+## Implementation Notes (Frontend, Web)
+**Stand 2026-12-15, vom Gründer abgenommen („passt alles“).**
+
+**Gebaut**
+- Seiten: `/konto/laden` (Übersicht) und `/konto/laden/[bereich]` (ein Bereich, z. B. `/konto/laden/fotos`). Ohne Anmeldung → Anmeldung, ohne Händler-Rolle → Kontoseite, Händler-Rolle aber kein lesbarer Laden → Gesperrt-Ansicht.
+- Kontoseite: „Ladenseite einrichten“ ist aktiv und führt zum Editor.
+- Übersicht: Name, Status-Plakette („Nicht veröffentlicht“ / „Veröffentlicht seit …“), feste Laden-Adresse, Band „Das fehlt noch zum Veröffentlichen“ (Einträge öffnen den Bereich), 12 Bereichs-Karten in 5 Gruppen mit Zusammenfassung, „Fehlt noch“ / „Noch nicht ausgefüllt“, Vorschaubild bei Fotos, Porträt, Logo.
+- Bereich: Computer mit Bereichsliste links (wie Airbnb), Handy nur der Bereich mit Zurück-Knopf; Fußleiste „Abbrechen/Zur Übersicht“ + „Speichern“ bzw. „Fertig“; „Gespeichert“-Hinweis; Rückfrage „Änderungen verwerfen?“ bei ungespeicherten Änderungen (Links im Editor, Tab schließen/neu laden); Hinweis „inzwischen geändert“ mit „Neuen Stand laden“ / „Trotzdem speichern“; Sperr-Hinweis, Eingaben bleiben stehen.
+- Formular-Bereiche: Name, Adresse (Region nach dem Speichern), Geschichte (Zähler 150–3000), Gewerk, Highlights, Öffnungszeiten, Kontakt (Telefon/E-Mail je mit Schalter, Hinweis zu Website/Instagram).
+- Bilder: Fotos (bis 10, Ziehen mit Maus/Finger/Tastatur über `@dnd-kit/react`, Menü „Als Titelbild“, „Nach vorn“, „Nach hinten“, „Entfernen“, Kamera oder Galerie, „Erneut versuchen“), Porträt, Logo (Vorschau rund und quadratisch). Jeder Schritt wird sofort gespeichert.
+- Sonderzeiten: Einzeltag oder Urlaub im Dialog, Prüfung auf Vergangenheit, Überschneidung, höchstens 30; „Urlaub heute beenden“; Löschen mit Rückfrage.
+- Sichtbarkeit: „Laden veröffentlichen“ (gesperrt, solange etwas fehlt), „Laden offline nehmen“ mit Bestätigung.
+- Admin-Panel: neue Verlaufsarten (Laden veröffentlicht, offline genommen, Name/Adresse geändert mit alt → neu) und Hinweis „Name/Adresse geändert am …“ in Liste und Antrag. Wird sichtbar, sobald /backend die Daten liefert.
+- Gemeinsame Regeln für Web und App: `shared/shop-editor/shop.ts` (Typen, fehlende Angaben, Zusammenfassungen, Sonderzeiten, Slug) und `schemas.ts` (Prüfregeln je Bereich), mit Unit-Tests.
+- Wiederverwendung: Öffnungszeiten, Gewerk- und Highlight-Auswahl aus PROJ-5 in `src/components/seller-application/editors.tsx` ausgelagert; der Antrag nutzt dieselben Bausteine (keine sichtbare Änderung).
+
+**Übergangslösung bis /backend**
+- `src/lib/shop-editor/mock.ts`: Änderungen liegen im Speicher des Servers (weg nach Neustart), im Live-Betrieb verweigert. Startwerte kommen aus dem echten Laden-Entwurf (PROJ-6), Fotos sind Platzhalter.
+- Bilder gehen als verkleinerte Daten-Adresse an den Server. /backend: Upload in `shop-media`, dann Anmelden per Datenbank-Funktion.
+- `data.ts` / `actions.ts` behalten ihre Form; /backend tauscht nur die Quelle.
+
+**Abweichungen und Erkenntnisse**
+- Fotoliste wird nach jedem Verschieben neu aufgebaut: sonst ordnen Zieh-Bibliothek und React die Liste gleichzeitig um, und ein Foto erschien doppelt.
+- Gesperrt-Ansicht verweist mangels Kontaktadresse vorerst auf die Kontoeinstellungen (Kontakt kommt mit PROJ-24).
+- Zurück-Knopf des Browsers fragt nicht nach ungespeicherten Änderungen (Next.js bietet dafür keinen Haken).
+- **App-Reiter „Laden“ kommt nach /backend** (Entscheidung 2026-12-15): Die App spricht direkt mit der Datenbank; eine Übungsversion wäre Wegwerfarbeit.
+
+**Nebenbei geändert (Wunsch des Gründers)**
+- Zwei-Faktor-Code im Shop (Anmelden, Einrichten, Ausschalten) in 6 einzelnen Kästchen (shadcn `input-otp`), springt weiter, schickt beim Anmelden und Einrichten nach der letzten Ziffer selbst ab. Admin-Panel bleibt beim großen Feld. Design-System ergänzt.
 
 ## QA Test Results
 _To be added by /qa_

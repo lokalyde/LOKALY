@@ -29,12 +29,9 @@ export function SellerApplicationCard({ userId, isMerchant }: { userId: string; 
     return (
       <div className="space-y-4">
         <p className="text-sm text-pebble">Du bist als Verkäufer:in freigegeben. Als Nächstes richtest du deine Ladenseite ein.</p>
-        <div className="space-y-1.5">
-          <Button className="rounded-lg" disabled>
-            Ladenseite einrichten
-          </Button>
-          <p className="text-xs text-pebble">Der Shop-Editor kommt in Kürze. Wir sagen dir per Mail Bescheid.</p>
-        </div>
+        <Button asChild className="rounded-lg">
+          <Link href="/konto/laden">Ladenseite einrichten</Link>
+        </Button>
       </div>
     )
   }

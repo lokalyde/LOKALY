@@ -36,7 +36,9 @@ export function MfaChallengeForm({ next }: MfaChallengeFormProps) {
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code })
     if (error) {
       setError(authErrorMessage(error))
+      // Wrong code: boxes empty again, cursor back in the first one.
       form.reset({ code: '' })
+      setTimeout(() => form.setFocus('code'), 0)
       return
     }
     window.location.assign(safeNext(next))
@@ -50,7 +52,13 @@ export function MfaChallengeForm({ next }: MfaChallengeFormProps) {
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <TotpCodeField control={form.control} name="code" label="Code aus deiner Authenticator-App" />
+        <TotpCodeField
+          control={form.control}
+          name="code"
+          label="Code aus deiner Authenticator-App"
+          autoFocus
+          onComplete={() => !form.formState.isSubmitting && form.handleSubmit(onSubmit)()}
+        />
         <Button type="submit" variant="brand" size="form" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden="true" />}
           Bestätigen

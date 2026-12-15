@@ -104,6 +104,11 @@ export default async function SellerReviewListPage({ searchParams }: { searchPar
                         {item.overdue && <Badge className="rounded-full bg-destructive/10 font-semibold text-destructive hover:bg-destructive/10">Überfällig</Badge>}
                         {item.revoked && <Badge className="rounded-full bg-ink font-semibold text-snow hover:bg-ink">Freigabe entzogen</Badge>}
                         {item.mailFailed && <Badge variant="outline" className="rounded-full border-destructive/40 text-destructive">Mail nicht zugestellt</Badge>}
+                        {item.nameAddressChangedAt && (
+                          <Badge variant="secondary" className="rounded-full bg-cloud font-medium text-ink hover:bg-cloud">
+                            Name/Adresse geändert am {dateFormat.format(new Date(item.nameAddressChangedAt))}
+                          </Badge>
+                        )}
                         {item.hasEarlier && <Badge variant="secondary" className="rounded-full bg-cloud font-medium text-ink hover:bg-cloud">Früherer Antrag</Badge>}
                       </div>
                     </TableCell>

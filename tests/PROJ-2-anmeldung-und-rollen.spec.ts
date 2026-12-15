@@ -256,8 +256,8 @@ test.describe('Konten, Rollen und Sicherheit', () => {
     await expect(page).toHaveURL(/zwei-faktor-einrichten/)
     await page.getByRole('button', { name: 'Jetzt einrichten' }).click()
     const secret = (await page.locator('code').filter({ hasText: /^[A-Z2-7]{16,}$/ }).first().textContent())!.trim()
+    // Six boxes; the code is sent by itself after the last digit.
     await page.getByLabel('Code', { exact: true }).fill(totp(secret))
-    await page.getByRole('button', { name: 'Code bestätigen' }).click()
     await expect(page).toHaveURL('/')
     await page.goto('/konto/einstellungen')
     await expect(page.getByText(/kann nicht ausgeschaltet werden/)).toBeVisible()
@@ -280,8 +280,8 @@ test.describe('Konten, Rollen und Sicherheit', () => {
     await page.goto('/konto/einstellungen')
     await page.getByRole('button', { name: 'Zwei-Faktor-Anmeldung einrichten' }).click()
     const secret = (await page.locator('code').filter({ hasText: /^[A-Z2-7]{16,}$/ }).first().textContent())!.trim()
+    // Six boxes; the code is sent by itself after the last digit.
     await page.getByLabel('Code', { exact: true }).fill(totp(secret))
-    await page.getByRole('button', { name: 'Code bestätigen' }).click()
     await expect(page.getByText('Zwei-Faktor-Anmeldung ist aktiv')).toBeVisible()
     await page.context().clearCookies()
     await signIn(page, user.email!)
@@ -290,7 +290,6 @@ test.describe('Konten, Rollen und Sicherheit', () => {
     await expect(page).toHaveURL(/\/anmelden\/code/)
     await new Promise((r) => setTimeout(r, 31_000)) // a TOTP code can only be used once
     await page.getByLabel(/Code/).fill(totp(secret))
-    await page.getByRole('button', { name: 'Bestätigen' }).click()
     await expect(page).toHaveURL(/\/konto\/einstellungen/)
     // Switching it off needs a current code; a wrong one is refused
     const dialog = page.getByRole('dialog')

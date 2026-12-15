@@ -196,7 +196,8 @@ test('Händler:in: wird zur Kontoübersicht geleitet, dort „Ladenseite einrich
   await signIn(page, a.email)
   await expect(page).toHaveURL(/\/konto\/einstellungen/, { timeout: 20_000 })
   await expect(page.getByText('Du bist als Verkäufer:in freigegeben.', { exact: false })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Ladenseite einrichten' })).toBeDisabled()
+  // PROJ-7: the shop editor is there now.
+  await expect(page.getByRole('link', { name: 'Ladenseite einrichten' })).toHaveAttribute('href', '/konto/laden')
 })
 
 test('Startseite zeigt „So funktioniert’s“, drei Phasen, Dauer-Hinweis und „Los geht’s“', async ({ page }) => {

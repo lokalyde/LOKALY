@@ -57,6 +57,7 @@ export function MfaSetup({ onDone, startLabel = 'Zwei-Faktor-Anmeldung einrichte
     if (error) {
       setError(authErrorMessage(error))
       form.reset({ code: '' })
+      setTimeout(() => form.setFocus('code'), 0)
       return
     }
     onDone()
@@ -106,7 +107,7 @@ export function MfaSetup({ onDone, startLabel = 'Zwei-Faktor-Anmeldung einrichte
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
-          <TotpCodeField control={form.control} name="code" />
+          <TotpCodeField control={form.control} name="code" onComplete={() => !form.formState.isSubmitting && form.handleSubmit(verify)()} />
           <Button type="submit" variant="brand" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden="true" />}
             Code bestätigen

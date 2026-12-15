@@ -47,6 +47,8 @@ interface ListRow {
   mail_failed: boolean
   revoked: boolean
   has_earlier: boolean
+  /** PROJ-7: delivered by the database from /backend on */
+  name_address_changed_at?: string | null
 }
 
 export async function loadReviewList(options: { tab: ReviewTab | null; query: string; page: number }): Promise<ReviewList> {
@@ -80,6 +82,7 @@ export async function loadReviewList(options: { tab: ReviewTab | null; query: st
       mailFailed: r.mail_failed,
       revoked: r.revoked,
       hasEarlier: r.has_earlier,
+      nameAddressChangedAt: r.name_address_changed_at ?? null,
     })),
   }
 }
@@ -150,6 +153,8 @@ interface DetailRow {
   mail_failed: boolean
   own_application: boolean
   shop: { access: 'aktiv' | 'entzogen'; visibility: 'entwurf' | 'veroeffentlicht' } | null
+  /** PROJ-7: delivered by the database from /backend on */
+  name_address_changed_at?: string | null
 }
 
 export async function loadReviewDetail(id: string): Promise<ReviewDetail | null> {
@@ -212,5 +217,6 @@ export async function loadReviewDetail(id: string): Promise<ReviewDetail | null>
     ownApplication: d.own_application,
     shop: d.shop,
     decidedAt: d.application.decided_at,
+    nameAddressChangedAt: d.name_address_changed_at ?? null,
   }
 }

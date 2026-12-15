@@ -64,6 +64,12 @@ export default async function SellerReviewDetailPage({ params }: { params: Promi
             {detail.rejectionReason && <span>· Grund: {detail.rejectionReason}</span>}
           </div>
         </div>
+        {detail.nameAddressChangedAt && (
+          <p className="rounded-xl bg-paper p-3 text-sm text-ink" role="status">
+            <span className="font-semibold">Name/Adresse geändert am {dateFormat.format(new Date(detail.nameAddressChangedAt))}.</span> Die
+            Änderung steht im Verlauf (alt → neu).
+          </p>
+        )}
         {detail.mailFailed && (
           <p className="flex gap-2 rounded-xl border border-destructive/30 p-3 text-sm text-ink" role="status">
             <MailWarning className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />

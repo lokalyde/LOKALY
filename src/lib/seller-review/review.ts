@@ -228,6 +228,8 @@ export interface ReviewListItem {
   /** Approved, but the approval was revoked later. */
   revoked: boolean
   hasEarlier: boolean
+  /** PROJ-7: last time the seller changed shop name or address (null = never). */
+  nameAddressChangedAt: string | null
 }
 
 export interface ReviewList {
@@ -249,6 +251,11 @@ export type HistoryKind =
   | 'region_geaendert'
   | 'freigabe_entzogen'
   | 'wieder_freigeschaltet'
+  // PROJ-7: steps of the seller in the shop editor (text = "old → new")
+  | 'laden_veroeffentlicht'
+  | 'laden_offline'
+  | 'laden_name_geaendert'
+  | 'laden_adresse_geaendert'
 
 export const HISTORY_LABELS: Record<HistoryKind, string> = {
   abgesendet: 'Antrag abgesendet',
@@ -260,6 +267,10 @@ export const HISTORY_LABELS: Record<HistoryKind, string> = {
   region_geaendert: 'Region geändert',
   freigabe_entzogen: 'Freigabe entzogen',
   wieder_freigeschaltet: 'Wieder freigeschaltet',
+  laden_veroeffentlicht: 'Laden veröffentlicht',
+  laden_offline: 'Laden offline genommen',
+  laden_name_geaendert: 'Ladenname geändert',
+  laden_adresse_geaendert: 'Laden-Adresse geändert',
 }
 
 export interface HistoryEvent {
@@ -327,6 +338,8 @@ export interface ReviewDetail {
   /** Only for approved: shop access state. */
   shop: { access: 'aktiv' | 'entzogen'; visibility: 'entwurf' | 'veroeffentlicht' } | null
   decidedAt: string | null
+  /** PROJ-7: last time the seller changed shop name or address (null = never). */
+  nameAddressChangedAt: string | null
 }
 
 // --- Decisions -------------------------------------------------------------------------

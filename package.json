@@ -19,6 +19,9 @@
     "test:e2e:app": "playwright test -c playwright.app.config.ts"
   },
   "dependencies": {
+    "@dnd-kit/dom": "^0.5.4",
+    "@dnd-kit/helpers": "^0.5.4",
+    "@dnd-kit/react": "^0.5.4",
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
@@ -46,6 +49,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.0",
     "cmdk": "^1.1.1",
+    "input-otp": "^1.5.0",
     "libphonenumber-js": "^1.13.18",
     "lucide-react": "^0.562.0",
     "next": "^16.1.1",

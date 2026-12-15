@@ -102,6 +102,7 @@ PROJ-2 baut die Grundlage für Web **und** App (Konten, Rollen, Regeln) sowie al
 - [ ] Datenschutzerklärung (PROJ-26) muss vor Live-Start Apple- und Google-Anmeldung abdecken
 - [ ] Apple-Schlüssel für die Web-Anmeldung läuft nach spätestens 6 Monaten ab → Erneuerung als wiederkehrende Aufgabe (Kalender; später ggf. im Admin-Panel PROJ-39 erinnern)
 - [ ] Schutz vor Bot-Registrierungen per CAPTCHA (von Supabase unterstützt) – erst bei Bedarf nach dem Start
+- [ ] Zwei-Faktor per SMS als Alternative zur Authenticator-App (2026-12-15 besprochen): braucht Supabase Pro (25 $/Monat) + Zusatz „Advanced MFA Phone“ (ca. 75 $/Monat) + SMS-Kosten beim Anbieter (z. B. Twilio) → später prüfen, wenn LOKALY Einnahmen hat. Zwei-Faktor per E-Mail bewusst nicht vorgesehen (wer das Postfach hat, kann auch das Passwort zurücksetzen). Bis dahin: bebilderte Anleitung zur Authenticator-App im Hilfe-Center (PROJ-24)
 
 ## Decision Log
 

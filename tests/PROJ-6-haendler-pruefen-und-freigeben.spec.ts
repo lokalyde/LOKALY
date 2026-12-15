@@ -393,7 +393,7 @@ test('Freigegebene Verkäufer:in sieht auf der Kontoseite „Ladenseite einricht
   await page.getByLabel('Passwort', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
   await expect(page).toHaveURL(/\/konto\/einstellungen/)
-  await expect(page.getByRole('button', { name: 'Ladenseite einrichten' })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('link', { name: 'Ladenseite einrichten' })).toBeVisible({ timeout: 15_000 })
 })
 
 test('Rückfrage: Text Pflicht und höchstens 2000 Zeichen; danach Status, Text beim Antrag, Mail, Protokoll', async ({ page }) => {
