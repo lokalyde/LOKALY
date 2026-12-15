@@ -481,8 +481,9 @@ Stand 2026-12-15.
   4. Tatsächlich: Meldung „Dieses Bild gibt es nicht mehr.“ (Web und App)
 - **Priority:** Nice to have
 
-#### BUG-2: Speicherleiste läuft bei 375 px über
+#### BUG-2: Speicherleiste läuft bei 375 px über — BEHOBEN (2026-12-15)
 - **Severity:** Low
+- **Fix:** Auf schmalen Bildschirmen nur das Häkchen (Text „Gespeichert“ für Screenreader), Link bricht nicht um, Knopf etwas schmaler; App gleich angepasst. Nachgetestet bei 375 px (Web) und in der App-Vorschau
 - **Steps to Reproduce:**
   1. Web, Handybreite 375 px, z. B. „Öffnungszeiten“ oder „Kontakt“ öffnen
   2. Etwas ändern und speichern
@@ -516,10 +517,10 @@ Stand 2026-12-15.
 
 ### Summary
 - **Acceptance Criteria:** 36/38 voll bestanden; 1 im Web bestanden, in der App mit Low-Bug (BUG-4); 1 in der Vorschau bestanden, Kamera/Fotoauswahl/Ziehen nur auf echtem Handy prüfbar
-- **Bugs Found:** 4 total (0 critical, 0 high, 0 medium, 4 low)
+- **Bugs Found:** 4 total (0 critical, 0 high, 0 medium, 4 low); BUG-2 behoben, BUG-1, BUG-3, BUG-4 offen
 - **Security:** bestanden
 - **Production Ready:** YES (keine Critical/High-Bugs)
-- **Recommendation:** BUG-2 vor dem Deploy beheben (kleine Änderung, auf Handys gut sichtbar); Handy-Test von Kamera, Fotoauswahl und Ziehen vor dem Deploy nachholen
+- **Recommendation:** Deploy möglich (BUG-2 bereits behoben); Handy-Test von Kamera, Fotoauswahl und Ziehen vor dem Deploy nachholen
 
 ## Deployment
 _To be added by /deploy_

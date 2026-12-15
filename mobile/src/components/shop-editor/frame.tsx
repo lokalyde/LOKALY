@@ -107,16 +107,15 @@ export function SaveBar({ dirty, busy, saved, onSave }: { dirty: boolean; busy: 
   return (
     <>
       <Pressable onPress={goToOverview} accessibilityRole="button" className="rounded-md px-1 py-2 active:bg-paper">
-        <Text className="text-base font-semibold text-ink underline">{dirty ? 'Abbrechen' : 'Zur Übersicht'}</Text>
+        <Text numberOfLines={1} className="text-base font-semibold text-ink underline">{dirty ? 'Abbrechen' : 'Zur Übersicht'}</Text>
       </Pressable>
       <View className="flex-row items-center gap-3">
         {saved && (
-          <View className="flex-row items-center gap-1" accessibilityLiveRegion="polite">
-            <Icon as={Check} size={16} className="text-pebble" />
-            <Text className="text-sm text-pebble">Gespeichert</Text>
+          <View accessible accessibilityLabel="Gespeichert" accessibilityLiveRegion="polite">
+            <Icon as={Check} size={20} className="text-pebble" />
           </View>
         )}
-        <Button variant="brand" disabled={busy || !dirty} onPress={onSave} className="h-12 min-w-[132px] rounded-lg px-6">
+        <Button variant="brand" disabled={busy || !dirty} onPress={onSave} className="h-12 min-w-[112px] rounded-lg px-5">
           {busy ? <ActivityIndicator color="#ffffff" accessibilityLabel="Wird gespeichert" /> : <Text className="text-base font-semibold">Speichern</Text>}
         </Button>
       </View>

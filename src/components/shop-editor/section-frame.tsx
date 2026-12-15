@@ -93,19 +93,19 @@ export function SaveBar({ formId, busy, saved }: { formId: string; busy: boolean
     <>
       <EditorLink
         href={EDITOR_PATH}
-        className="rounded-md px-2 py-2 text-base font-semibold text-ink underline underline-offset-4 transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="shrink-0 whitespace-nowrap rounded-md px-2 py-2 text-base font-semibold text-ink underline underline-offset-4 transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {dirty ? 'Abbrechen' : 'Zur Übersicht'}
       </EditorLink>
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3 sm:gap-4">
         <span aria-live="polite" className={cn('flex items-center gap-1.5 text-sm text-pebble transition-opacity duration-200', saved ? 'opacity-100' : 'opacity-0')}>
           {saved && (
             <>
-              <Check className="h-4 w-4" aria-hidden="true" /> Gespeichert
+              <Check className="h-4 w-4" aria-hidden="true" /> <span className="sr-only sm:not-sr-only">Gespeichert</span>
             </>
           )}
         </span>
-        <SpotlightButton type="submit" form={formId} disabled={busy || locked || !dirty} size="lg" className="h-12 min-w-[132px] rounded-lg px-7 text-base">
+        <SpotlightButton type="submit" form={formId} disabled={busy || locked || !dirty} size="lg" className="h-12 min-w-[112px] rounded-lg px-5 text-base sm:min-w-[132px] sm:px-7">
           {busy ? <LoadingDots label="Wird gespeichert" /> : 'Speichern'}
         </SpotlightButton>
       </div>

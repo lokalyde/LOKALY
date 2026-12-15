@@ -145,7 +145,7 @@ test('Bereiche: Speichern, Rückfrage beim Verlassen, Prüfregeln wie im Web', a
   await expect(page.getByText('Änderungen verwerfen?')).toBeVisible()
   await page.getByRole('button', { name: 'Weiter bearbeiten' }).click()
   await page.getByRole('button', { name: 'Speichern' }).click()
-  await expect(page.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByLabel('Gespeichert', { exact: true })).toBeVisible({ timeout: 30_000 })
   expect((await shopRow(s.shopId)).name).toBe(`App Name ${run}`)
   await page.getByRole('button', { name: 'Zur Übersicht' }).last().click()
   // Opening hours: typed times, end before begin refused
@@ -160,7 +160,7 @@ test('Bereiche: Speichern, Rückfrage beim Verlassen, Prüfregeln wie im Web', a
   await from.blur()
   await expect(from).toHaveValue('09:30')
   await page.getByRole('button', { name: 'Speichern' }).click()
-  await expect(page.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByLabel('Gespeichert', { exact: true })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Zur Übersicht' }).last().click()
   await expect(page.getByRole('button', { name: /Mo 9:30–18 Uhr/ })).toBeVisible()
   // Contact: invalid number refused
