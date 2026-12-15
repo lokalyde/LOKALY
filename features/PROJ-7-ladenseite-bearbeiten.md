@@ -1,6 +1,6 @@
 # PROJ-7: Ladenseite bearbeiten (Shop-Editor)
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2026-12-14
 **Last Updated:** 2026-12-15
 
@@ -349,8 +349,177 @@ Stand 2026-12-15. Migration `supabase/migrations/20261215100000_shop_editor.sql`
 - Gleichzeitiges Bearbeiten: statt eines Textabbilds schickt das Gerät die Werte des Bereichs beim Öffnen (`sectionBase`); die Datenbank vergleicht sie.
 - Ersetztes Porträt/Logo bekommt eine neue ID, damit zwischengespeicherte öffentliche Kopien nicht alt bleiben.
 
+## Implementation Notes (Frontend, App)
+Stand 2026-12-15.
+
+**Gemeinsame Logik Web und App**
+- `shared/shop-editor/client.ts`: Laden des eigenen Ladens (inkl. Übernahme der Antragsfotos beim ersten Öffnen, signierte Bild-Adressen) und alle Änderungen (`editorApi`: Prüfen mit Zod, Datenbank-Funktion aufrufen, Ablehnung erklären, neuen Stand lesen). Das Web (`data.ts`, `actions.ts`) ist jetzt nur noch eine dünne Hülle darum; die App ruft dieselben Funktionen direkt mit ihrer Anmeldung auf.
+- `shared/shop-editor/texts.ts` (Überschriften der Bereiche), `shopImageProblem` in `schemas.ts` (Bildregeln), `normalizeTime` in `shop.ts` (getippte Uhrzeiten), mit Unit-Tests.
+
+**App (Reiter „Laden“)**
+- Seiten: `mobile/src/app/(laden)/laden/index.tsx` (Übersicht „Meine Ladenseite“) und `laden/[bereich].tsx` (ein Bereich pro Bildschirm). Gleiche Bereiche, Texte, Zusammenfassungen, Pflichtangaben und Meldungen wie im Web.
+- Bausteine in `mobile/src/components/shop-editor/`: Rahmen mit „Abbrechen/Speichern“ bzw. „Fertig“ und Rückfrage „Änderungen verwerfen?“ beim Verlassen; Formulare; Gewerk- und Highlight-Kacheln; Öffnungszeiten; Fotos, Porträt, Logo; Sonderzeiten mit eigenem kleinen Kalender; Sichtbarkeit mit Rückfrage beim Offline-Nehmen; gesperrte Ansicht.
+- Daten: `mobile/src/lib/shop-editor.ts` hält den Laden im Daten-Zwischenspeicher der App; jede Antwort ersetzt ihn. Nach unten ziehen lädt neu (Änderungen aus dem Web erscheinen). Ohne Internet kommt sofort die bekannte Meldung.
+- Bilder: `mobile/src/lib/shop-image.ts`: Kamera oder Galerie (`expo-image-picker`, mehrere Fotos auf einmal), Prüfung wie im Web, Verkleinern auf dem Handy (`expo-image-manipulator`, Fotos 2048 px, Logo 1024 px; PNG/WebP-Logo bleibt PNG), Hochladen in `shop-media`, „Erneut versuchen“.
+- Fotos sortieren: gedrückt halten und ziehen (`react-native-sortables`), zusätzlich Menü je Foto mit „Als Titelbild“, „Nach vorn“, „Nach hinten“, „Entfernen“.
+- Neue Pakete: `expo-image-picker`, `expo-image-manipulator`, `react-native-sortables`, `libphonenumber-js`. Kamera-/Foto-Hinweistexte in `app.config.ts`. Die App ist jetzt in `GestureHandlerRootView` eingebettet (nötig fürs Ziehen).
+
+**Abweichungen**
+- Uhrzeiten werden in der App getippt statt mit einem Uhrzeit-Rad gewählt (funktioniert gleich auf iOS, Android und in der Web-Vorschau für Tests): „930“ wird zu 09:30, „18“ zu 18:00.
+- Datum für Sonderzeiten über einen eigenen kleinen Monatskalender statt des Systemauswählers (aus demselben Grund).
+- Die Sonderzeiten-Eingabe ist ein eigener Schritt im Bildschirm statt eines Dialogs.
+
+**Geprüft**
+- Typprüfung und Lint (App und Web) fehlerfrei; 155 Unit-Tests und 13 Datenbank-Tests bestanden.
+- Durchlauf in der Web-Vorschau der App mit Test-Verkäuferin: Übersicht, Antragsfoto übernommen, Name speichern mit Rückfrage beim Verlassen, Öffnungszeiten, Sonderzeit mit Kalender, Foto aus Galerie, Titelbild und „Nach vorn“, Veröffentlichen mit Adresse, gesperrte Ansicht nach Entzug. Temporäre Konten und Dateien wieder gelöscht.
+- Noch offen (nur auf echtem Handy prüfbar, braucht neuen Entwicklungs-Build wegen der neuen Bausteine): Kamera, Fotoauswahl, Ziehen zum Sortieren.
+
 ## QA Test Results
-_To be added by /qa_
+
+**Getestet:** 2026-12-15
+**App-URL:** http://localhost:3000 (Web), Expo-Web-Vorschau Port 8099 (App)
+**Tester:** QA Engineer (AI)
+**Umgebung:** Test-Projekt `qtmkqdovskvviccecucg`; alle Testkonten, Läden und Dateien danach gelöscht (geprüft: 0 Läden, 0 Dateien)
+
+### Automatische Tests
+- **Unit-Tests (Vitest):** 155 bestanden, dazu 13 Datenbank-Tests (`DB_TESTS=1`); neu: `normalizeTime`
+- **E2E Web** `tests/PROJ-7-ladenseite-bearbeiten.spec.ts` (21 Tests, ein Test je Kriterium-Gruppe): Chrome 21/21, Safari (iPhone 13) 21/21, Firefox 21/21
+- **E2E App** `tests/app/PROJ-7-ladenseite-bearbeiten.spec.ts` (4 Tests, Expo-Web-Vorschau): 4/4
+- **Breiten 375 / 768 / 1440 px:** Übersicht, Fotos, Öffnungszeiten, Kontakt, Sonderzeiten je Breite bestanden (18/18) und per Bildschirmfoto geprüft; ein Darstellungsfehler bei 375 px (BUG-2)
+- **Regression** (`npx playwright test`, alle Features): 155 bestanden, 4 im Gesamtlauf rot (PROJ-2 Zwei-Faktor, PROJ-4 Konto ohne Admin-Rolle, PROJ-5 zwei Tests in Safari); alle 4 einzeln wiederholt grün → Wackler unter Last, keine Regression. Ebenso „Fotos“ und „Laufender Urlaub“ aus PROJ-7: unter hoher Parallelität (22 gleichzeitig) einmal rot, einzeln grün
+- **Typprüfung und Lint** (Web und App): fehlerfrei (eine alte Web-Warnung `actionTypes`, nicht aus PROJ-7)
+
+### Acceptance Criteria Status
+
+#### Zugang und Einstieg
+- [x] „Ladenseite einrichten“ (Web) und Reiter „Laden“ (App) öffnen die Übersicht
+- [x] Beim ersten Öffnen sind alle Antragsangaben übernommen (Name, Adresse, Geschichte, Fotos, Gewerk, Highlights, Öffnungszeiten, Antragstelefon als Vorschlag), Status „Nicht veröffentlicht“
+- [x] Web: ohne Anmeldung zur Anmeldung, ohne Händler-Rolle zur Kontoseite
+- [ ] App: Konto mit Händler-Rolle, aber ohne Laden sieht den Reiter „Laden“ mit Platzhalter „Noch kein Laden“ statt keinen Reiter (BUG-4, Low; im normalen Freigabe-Ablauf nicht erreichbar)
+- [x] Gesperrter Zugang: Hinweis „Dein Zugang ist gesperrt …“, Speichern sofort abgelehnt (Web und App)
+- [x] Fremder Laden: andere Verkäufer:in und Kund:in können nichts ändern, auch nicht direkt über die Datenbank-Funktionen und den Speicher
+
+#### Übersicht
+- [x] Zusammenfassung je Bereich, „Fehlt noch“ bzw. „Noch nicht ausgefüllt“
+- [x] „Laden veröffentlichen“ gesperrt mit Liste der fehlenden Angaben; Eintrag öffnet den Bereich
+
+#### Bereiche bearbeiten
+- [x] Speichern wirkt sofort, Übersicht zeigt neuen Stand, bei veröffentlichtem Laden sofort öffentlich
+- [x] Rückfrage „Änderungen verwerfen?“ beim Verlassen (Web und App)
+- [x] Ladenname 2–80 Zeichen
+- [x] Adresse: Pflichtfelder, PLZ 5 Ziffern, Region aus PLZ, außerhalb trotzdem speicherbar
+- [x] Name/Adresse: Protokoll mit alt/neu und Admin-Hinweis „geändert am …“
+- [x] Geschichte 150–3000 Zeichen mit Zähler, reiner Text, keine Links
+- [x] Fotos: bis 10, falsches Format abgelehnt, Vorschau, Entfernen, genau ein Titelbild
+- [x] Reihenfolge: Web per Tastatur und Menü „Nach vorn/Nach hinten“; App per Menü (Ziehen mit dem Finger nur auf echtem Handy prüfbar, siehe unten)
+- [x] Ohne gewähltes Titelbild ist das erste Foto Titelbild
+- [x] Titelbild entfernt → nächstes rückt nach; letztes Foto bei veröffentlichtem Laden wird verweigert
+- [x] Porträt: genau ein Bild, Hinweistext
+- [x] Logo: genau ein Bild, HEIC und > 5 MB abgelehnt, runde und quadratische Vorschau
+- [x] Gewerk: ein Haupt-Gewerk plus höchstens zwei; „Sonstiges“ braucht Text
+- [x] Highlights aus der Antragsliste
+- [x] Öffnungszeiten: zwei Spannen, Ende vor Beginn abgelehnt, „Für alle Werktage übernehmen“, Hinweis bis 200 Zeichen; App: Eingabe „930“ wird zu 09:30, ungültige Zeiten werden abgelehnt
+- [x] Kontakt: Nummer und E-Mail geprüft, nur mit Schalter öffentlich
+- [x] Website und Instagram aus dem Antrag erscheinen nicht öffentlich
+
+#### Sonderzeiten
+- [x] Einzeltag ab heute, geschlossen oder abweichende Zeiten, Hinweis bis 80 Zeichen
+- [x] Urlaub: Bis vor Von abgelehnt, Von nicht in der Vergangenheit
+- [x] Überschneidung abgelehnt mit Hinweis auf den bestehenden Eintrag
+- [x] Vergangene Einträge erscheinen nicht mehr
+- [x] 31. Eintrag abgelehnt mit verständlichem Hinweis
+
+#### Veröffentlichen und offline nehmen
+- [x] Veröffentlichen mit allen Pflichtangaben, „Veröffentlicht seit …“, Protokolleintrag
+- [x] Feste Adresse aus dem Namen (Umlaute: `toepferei-groesse-soehne`), bleibt bei Umbenennung
+- [x] Bilder erst nach Veröffentlichen abrufbar (404 → 200)
+- [x] Offline nehmen mit Rückfrage: sofort nicht öffentlich, Bilder wieder 404, Angaben bleiben, Protokoll
+- [x] Pflichtangabe kürzen oder löschen bei veröffentlichtem Laden wird verweigert
+
+#### Konto und Daten
+- [x] Konto gelöscht → Laden, Fotos, Porträt, Logo weg
+- [x] Zugang entzogen → sofort nicht öffentlich, Bilder 404; nach Freischalten wie vorher
+
+#### App
+- [x] Gleiche Bereiche und Regeln wie im Web; Fotos aus der Galerie (Expo-Web-Vorschau)
+- [x] Änderung im Web ist nach Neuladen in der App sichtbar
+- [ ] Kamera, Fotoauswahl am Handy und Ziehen zum Sortieren: **nicht geprüft**, braucht einen neuen Entwicklungs-Build auf einem echten Handy (vor `/deploy` von Hand testen)
+
+### Edge Cases Status
+- [x] Gleichzeitig auf zwei Geräten: Hinweis, neuen Stand laden oder trotzdem speichern
+- [x] Upload bricht ab (Netz im Test gekappt): Foto zeigt „Erneut versuchen“, nichts Halbes gespeichert; nach Wiederholen ist es da (Web, einmaliger Zusatztest)
+- [x] Zugang entzogen während der Editor offen ist (Web): Speichern abgelehnt, Eingabe bleibt im Formular
+- [ ] Zugang entzogen während der Editor offen ist (App): die App ersetzt das Formular durch den Sperr-Hinweis, die Eingabe ist weg (BUG-3, Low)
+- [x] Zwei Läden mit gleichem Namen: `…`, `…-eutin`, `…-eutin-2`
+- [x] Umlaute und Sonderzeichen in der Adresse lesbar umgeschrieben
+- [x] Umzug aus der Region: speicherbar, „Außerhalb der Startregion“
+- [x] Internetadressen und HTML/Skript im Text: reiner Text, nichts ausgeführt
+- [x] Laufender Urlaub sichtbar und heute beendbar
+- [x] Konto gelöscht bei veröffentlichtem Laden: Laden und Bilder sofort weg
+- [ ] Sehr große Handyfotos / HEIC-Umwandlung: Logik aus PROJ-5 übernommen, mit echten Handyfotos nicht geprüft (zusammen mit dem Handy-Test)
+
+### Security Audit Results
+- [x] Anmeldung: ohne Login kein Zugriff (Web-Weiterleitung, anonyme Datenbank-Aufrufe abgelehnt)
+- [x] Berechtigung: keine Schreibrechte auf `shops`, `shop_images`, `shop_special_days`; Änderungen nur über geprüfte Datenbank-Funktionen; RLS-Lesen nur für die Besitzer:in mit aktivem Laden
+- [x] Fremde Verkäufer:in kann keinen fremden Laden ändern, keine fremden Dateien hochladen, lesen, löschen oder fremde Pfade eintragen
+- [x] Gesperrter Zugang wirkt sofort auf dem Server, nicht nur in der Oberfläche
+- [x] XSS: HTML im Text wird als Text gezeigt, kein Skript läuft
+- [x] Öffentliche Daten enthalten nie Antragstelefon, Website oder Instagram; Telefon/E-Mail nur mit Schalter
+- [x] Bilder nur bei veröffentlichtem, aktivem Laden abrufbar
+- [x] Keine Schlüssel oder Geheimnisse in Browser oder App
+- Hinweis (Low): keine eigene Mengenbegrenzung für Anfragen, es gelten die Standard-Grenzen von Supabase; der Schaden ist begrenzt (eigener Laden, max. 10 Fotos, max. 30 Sonderzeiten)
+- Hinweis (Low): Hochgeladene Dateien werden nur am angegebenen Dateityp erkannt, nicht am Inhalt; Auslieferung mit `nosniff`, daher kein Risiko für Besucher:innen
+
+### Bugs Found
+
+#### BUG-1: „Entfernen“ während ein neues Porträt/Logo hochlädt
+- **Severity:** Low
+- **Steps to Reproduce:**
+  1. Bereich „Logo“ (oder „Porträt“) mit vorhandenem Bild öffnen
+  2. Neues Bild wählen und, während es noch hochlädt, „Entfernen“ tippen
+  3. Erwartet: Entfernen ist gesperrt, bis das neue Bild fertig ist
+  4. Tatsächlich: Meldung „Dieses Bild gibt es nicht mehr.“ (Web und App)
+- **Priority:** Nice to have
+
+#### BUG-2: Speicherleiste läuft bei 375 px über
+- **Severity:** Low
+- **Steps to Reproduce:**
+  1. Web, Handybreite 375 px, z. B. „Öffnungszeiten“ oder „Kontakt“ öffnen
+  2. Etwas ändern und speichern
+  3. Erwartet: „Zur Übersicht“, „Gespeichert“ und „Speichern“ passen in eine Zeile
+  4. Tatsächlich: „Zur Übersicht“ bricht um, der Knopf „Speichern“ ragt rechts über den Rand
+- **Priority:** Fix before deployment (sichtbar auf vielen Handys)
+
+#### BUG-3: App verliert Eingaben, wenn der Zugang während der Bearbeitung entzogen wird
+- **Severity:** Low
+- **Steps to Reproduce:**
+  1. App, Bereich öffnen und etwas eintippen
+  2. Admin entzieht den Zugang (PROJ-6)
+  3. Speichern
+  4. Erwartet (Edge Case der Spec): Hinweis zur Sperre, Eingabe bleibt sichtbar
+  5. Tatsächlich: Die ganze Ansicht wechselt zum Sperr-Hinweis, die Eingabe ist weg (im Web bleibt sie)
+- **Priority:** Fix in next sprint
+
+#### BUG-4: App zeigt den Reiter „Laden“ für Händler-Rolle ohne Laden
+- **Severity:** Low
+- **Steps to Reproduce:**
+  1. Konto mit Händler-Rolle, aber ohne Laden (nur außerhalb des normalen Freigabe-Ablaufs möglich)
+  2. App öffnen
+  3. Erwartet: kein Reiter „Laden“
+  4. Tatsächlich: Reiter da, mit Platzhalter „Noch kein Laden“
+- **Priority:** Nice to have
+
+#### Weitere Beobachtungen (kein Fehler im engeren Sinn)
+- App: Bild-Links gelten 1 Stunde; bleibt die App länger auf einem Bildschirm, laden Bilder erst nach Aktualisieren (Ziehen nach unten) wieder
+- App: Zeitfelder öffnen unter Android die normale Tastatur statt der Zifferntastatur
+- Web: nach dem Entfernen eines Fotos meldet die Browser-Konsole manchmal eine 404 für das gerade entfernte Bild; für Nutzer:innen unsichtbar
+
+### Summary
+- **Acceptance Criteria:** 36/38 voll bestanden; 1 im Web bestanden, in der App mit Low-Bug (BUG-4); 1 in der Vorschau bestanden, Kamera/Fotoauswahl/Ziehen nur auf echtem Handy prüfbar
+- **Bugs Found:** 4 total (0 critical, 0 high, 0 medium, 4 low)
+- **Security:** bestanden
+- **Production Ready:** YES (keine Critical/High-Bugs)
+- **Recommendation:** BUG-2 vor dem Deploy beheben (kleine Änderung, auf Handys gut sichtbar); Handy-Test von Kamera, Fotoauswahl und Ziehen vor dem Deploy nachholen
 
 ## Deployment
 _To be added by /deploy_
