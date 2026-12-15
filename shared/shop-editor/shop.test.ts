@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyOpeningHours } from '../seller-application/schemas'
 import { contactSchema, sectionSchemas } from './schemas'
 import {
+  normalizeTime,
   formatOpeningHours,
   missingForPublish,
   sectionSummary,
@@ -130,5 +131,21 @@ describe('section rules', () => {
     expect(bad.error?.issues.map((i) => i.path[0])).toEqual(['publicPhone', 'publicEmail'])
     const ok = contactSchema.parse({ publicPhone: '0451 123456', showPhone: true, publicEmail: 'Laden@Beispiel.de', showEmail: true })
     expect(ok).toMatchObject({ publicPhone: '+49451123456', publicEmail: 'laden@beispiel.de' })
+  })
+})
+
+describe('normalizeTime', () => {
+  it('turns typed digits into hh:mm', () => {
+    expect(normalizeTime('9')).toBe('09:00')
+    expect(normalizeTime('18')).toBe('18:00')
+    expect(normalizeTime('930')).toBe('09:30')
+    expect(normalizeTime('1830')).toBe('18:30')
+    expect(normalizeTime('9:30')).toBe('09:30')
+    expect(normalizeTime('18:30')).toBe('18:30')
+  })
+  it('leaves unfinished input as typed (the check reports it)', () => {
+    expect(normalizeTime('')).toBe('')
+    expect(normalizeTime('18:')).toBe('18:')
+    expect(normalizeTime('18:3')).toBe('18:3')
   })
 })

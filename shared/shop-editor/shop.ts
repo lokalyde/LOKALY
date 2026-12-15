@@ -252,6 +252,24 @@ export function sectionSummary(shop: Shop, section: SectionId, today: string): S
   }
 }
 
+// --- Typed times (app) ---
+
+/**
+ * Typed time → "hh:mm": "9" → "09:00", "18" → "18:00", "930" → "09:30", "1830" or "18:30" → "18:30".
+ * Anything else stays as typed, so the check shows "Bitte gib vollständige Uhrzeiten an."
+ */
+export function normalizeTime(text: string): string {
+  const trimmed = text.trim()
+  const parts = trimmed.split(':')
+  if (parts.length === 2 && /^\d{1,2}$/.test(parts[0]) && /^\d{2}$/.test(parts[1])) return `${parts[0].padStart(2, '0')}:${parts[1]}`
+  const digits = trimmed.replace(/\D/g, '')
+  if (digits !== trimmed) return trimmed
+  if (digits.length === 1 || digits.length === 2) return `${digits.padStart(2, '0')}:00`
+  if (digits.length === 3) return `0${digits[0]}:${digits.slice(1)}`
+  if (digits.length === 4) return `${digits.slice(0, 2)}:${digits.slice(2)}`
+  return trimmed
+}
+
 // --- Special days ---------------------------------------------------------------------
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/

@@ -53,6 +53,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-router',
     'expo-secure-store',
     'expo-apple-authentication',
+    // PROJ-7: Photos of the shop from the camera or the photo library
+    [
+      'expo-image-picker',
+      {
+        photosPermission: 'LOKALY braucht Zugriff auf deine Fotos, damit du Bilder für deine Ladenseite auswählen kannst.',
+        cameraPermission: 'LOKALY braucht Zugriff auf die Kamera, damit du Fotos für deine Ladenseite aufnehmen kannst.',
+        microphonePermission: false,
+      },
+    ],
     ['expo-splash-screen', { backgroundColor: '#00626d', image: './assets/brand/splash-logo.png', imageWidth: 200 }],
     ...(googleIosUrlScheme
       ? [['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }] as [string, object]]

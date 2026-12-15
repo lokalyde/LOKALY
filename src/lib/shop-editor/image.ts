@@ -1,7 +1,7 @@
 'use client'
 
-import { fileProblem, guessType } from '@shared/seller-application/schemas'
-import { LOGO_MAX_BYTES, LOGO_TYPES, type ImageKind } from '@shared/shop-editor/shop'
+import { shopImageProblem } from '@shared/shop-editor/schemas'
+import type { ImageKind } from '@shared/shop-editor/shop'
 import { SHOP_MEDIA_BUCKET, shopMediaPath } from '@shared/shop-editor/state'
 import { FileProblem } from '@/lib/seller-application/image'
 import { createClient } from '@/lib/supabase/client'
@@ -17,13 +17,7 @@ export { FileProblem }
 
 const LONG_EDGE: Record<ImageKind, number> = { galerie: 2048, portraet: 2048, logo: 1024 }
 
-export function imageProblem(kind: ImageKind, file: { type: string; size: number; name: string }): string | null {
-  if (kind !== 'logo') return fileProblem('foto', file)
-  const type = file.type || guessType(file.name)
-  if (!LOGO_TYPES.includes(type)) return 'Bitte lade dein Logo als JPG, PNG oder WebP hoch.'
-  if (file.size > LOGO_MAX_BYTES) return 'Das Logo ist größer als 5 MB. Bitte wähle ein kleineres.'
-  return null
-}
+export const imageProblem = shopImageProblem
 
 export async function prepareShopImage(kind: ImageKind, file: File): Promise<Blob> {
   const problem = imageProblem(kind, file)

@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import {
   addressSchema,
+  fileProblem,
+  guessType,
   businessNameSchema,
   craftsSchema,
   highlightsSchema,
@@ -9,7 +11,7 @@ import {
   STORY_MIN,
   type OpeningHours,
 } from '../seller-application/schemas'
-import { SHOP_STORY_MAX } from './shop'
+import { LOGO_MAX_BYTES, LOGO_TYPES, SHOP_STORY_MAX, type ImageKind } from './shop'
 
 /**
  * PROJ-7: Rules for saving one section of the shop editor (web, app, tests).
@@ -87,4 +89,13 @@ export function fieldProblems(error: z.ZodError): Record<string, string> {
     out[key] ??= issue.message
   }
   return out
+}
+
+/** Problem with a picture before it is prepared and uploaded (photos as in PROJ-5), or null. */
+export function shopImageProblem(kind: ImageKind, file: { type: string; size: number; name: string }): string | null {
+  if (kind !== 'logo') return fileProblem('foto', file)
+  const type = file.type || guessType(file.name)
+  if (!LOGO_TYPES.includes(type)) return 'Bitte lade dein Logo als JPG, PNG oder WebP hoch.'
+  if (file.size > LOGO_MAX_BYTES) return 'Das Logo ist größer als 5 MB. Bitte wähle ein kleineres.'
+  return null
 }

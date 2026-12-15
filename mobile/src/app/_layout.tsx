@@ -8,6 +8,7 @@ import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import * as React from 'react'
 import { View } from 'react-native'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { OfflineBanner } from '@/components/lokaly/offline-banner'
 import { TestBanner } from '@/components/lokaly/test-banner'
@@ -35,6 +36,8 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null
 
   return (
+    // Gestures (e.g. sorting the shop photos by dragging, PROJ-7) need this root.
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
       <StatusBar style={appConfig.appEnv === 'test' ? 'light' : 'dark'} />
       {configOk ? (
@@ -49,6 +52,7 @@ export default function RootLayout() {
         <ConfigMissing />
       )}
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   )
 }
 
