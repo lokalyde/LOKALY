@@ -1,6 +1,6 @@
 # PROJ-7: Ladenseite bearbeiten (Shop-Editor)
 
-## Status: Approved
+## Status: Deployed
 **Created:** 2026-12-14
 **Last Updated:** 2026-12-15
 
@@ -523,4 +523,23 @@ Stand 2026-12-15.
 - **Recommendation:** Deploy möglich (BUG-2 bereits behoben); Handy-Test von Kamera, Fotoauswahl und Ziehen vor dem Deploy nachholen
 
 ## Deployment
-_To be added by /deploy_
+**Umgebung:** Testumgebung
+**Deployed:** 2026-12-16
+**Shop:** https://test.lokaly.de (Editor unter `/konto/laden`)
+**Backend:** Supabase-Projekt „LOKALY Test“ (`qtmkqdovskvviccecucg`)
+**Commit:** `f9a05c6` auf `main` (Vercel baut jeden Push auf `main` automatisch)
+
+**Vor der Bereitstellung geprüft**
+- `npm run build` ohne Fehler; `npm run lint` 0 Fehler (1 alte Warnung in einer shadcn-Datei).
+- QA bestanden (Approved), keine Critical/High-Bugs; BUG-2 vorher behoben.
+- Keine neuen Umgebungsvariablen, keine Geheimnisse im Repository.
+- Migration `shop_editor` im Testprojekt vollständig: Teil 1 in der Migrationsliste, Teil 2 (Zugriffsregeln) direkt geprüft: öffentliche Leseregel auf `shops` entfernt, Lese-/Hochlade-/Löschregeln für `shop-media` aktiv. Lösch- und Aufräumfunktionen schon im Backend-Schritt eingespielt.
+
+**Nach der Bereitstellung geprüft**
+- test.lokaly.de lädt; `/konto/laden` und Unterseiten leiten ohne Anmeldung zur Anmeldung; `/laden-bilder/<unbekannt>` liefert 404.
+- PROJ-7-E2E-Tests direkt gegen test.lokaly.de, Chrome und Mobile Safari: Einstieg, Fotos, Kontakt, Veröffentlichen, Zugang entzogen – 12/12 bestanden. Testkonten und Dateien danach gelöscht.
+
+**Offen**
+- App: Der Reiter „Laden“ braucht einen neuen Entwicklungs-Build (neue Bausteine für Kamera, Fotoauswahl und Sortieren). Damit auf einem echten Handy Kamera, Fotoauswahl und Ziehen prüfen.
+- BUG-1, BUG-3, BUG-4 (alle Low) offen, siehe QA.
+- Supabase-Geheimschlüssel des Testprojekts austauschen, bevor echte Verkäufer:innen die Testseite nutzen.
