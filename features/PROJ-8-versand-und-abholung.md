@@ -1,6 +1,6 @@
 # PROJ-8: Versand- und Abholoptionen pro Shop
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-12-17
 **Last Updated:** 2026-12-17
 
@@ -47,6 +47,8 @@ Jede Verkäufer:in legt in ihrem Laden-Editor fest, ob sie **verschickt**, **Abh
 - [ ] Angenommen die Verkäufer:in schaltet „Versand mit DHL“ an, wenn sie den Bereich ansieht, dann sieht sie die DHL-Stufen mit den aktuellen DHL-Preisen nur zur Information (nicht änderbar) und den Hinweis „Du legst bei jedem Produkt fest, in welcher Größe es verschickt wird. Kund:innen zahlen genau den DHL-Preis pro Produkt.“
 - [ ] Angenommen Versand ist an, wenn sie speichert, dann ist „Versandfertig in … bis … Werktagen“ Pflicht (ganze Zahlen von 1 bis 10, „bis“ nicht kleiner als „von“)
 - [ ] Angenommen Versand ist an, wenn Kund:innen später die Lieferzeit sehen, dann wird sie als Versandfertig-Zeit plus DHL-Laufzeit (1–2 Werktage) angezeigt, z. B. „versandfertig in 1–2 Werktagen“ → „Lieferung in 2–4 Werktagen“
+- [ ] Angenommen Versand ist an, wenn die Verkäufer:in „Kleine Produkte als Warensendung verschicken“ einschaltet (Standard: aus), dann gibt es zusätzlich die günstigste Stufe „Warensendung“ (Deutsche Post, bis 1 kg und 35 × 25 × 5 cm) mit dem Hinweis „Günstiger, aber ohne Sendungsverfolgung und ohne Haftung bei Verlust.“
+- [ ] Angenommen „Warensendung“ ist an, wenn für ein Produkt die Stufe bestimmt wird (PROJ-10), dann wird Warensendung gewählt, sofern das Produkt hineinpasst und nicht alkoholisch ist; sonst die nächste DHL-Stufe
 - [ ] Angenommen Versand ist an, wenn die Verkäufer:in „Jedes weitere Produkt“ einträgt, dann ist ein Betrag von 0 bis 5 € erlaubt (Euro mit Cent, Standard 0 €), mit Hinweis „Das teuerste Produkt kostet den DHL-Preis, jedes weitere aus deinem Laden nur diesen Betrag.“
 - [ ] Angenommen Versand ist an, wenn die Verkäufer:in „Versandkostenfrei ab“ einschaltet, dann ist ein Betrag zwischen 10 und 500 € Pflicht (Euro mit Cent); Standard ist aus
 - [ ] Angenommen Versand ist an, wenn sie den Bereich ansieht, dann steht dort „Wir liefern zurzeit nur innerhalb Deutschlands.“
@@ -81,6 +83,9 @@ Jede Verkäufer:in legt in ihrem Laden-Editor fest, ob sie **verschickt**, **Abh
 - **Abholung an, aber keine Öffnungszeiten eingetragen:** Speichern geht; der Bereich zeigt den Hinweis „Trag deine Öffnungszeiten ein, damit Kund:innen wissen, wann sie abholen können.“ mit Link.
 - **Mehrere Läden, nur einer versandkostenfrei:** Die Grenze gilt je Laden; der andere Laden berechnet seinen Versand normal.
 - **Das teuerste Produkt kommt mehrfach vor (z. B. 3 × dieselbe Vase):** Das erste Stück kostet den vollen DHL-Preis, die beiden weiteren je den Zuschlag.
+- **Warensendung und Alkohol:** Alterssichtprüfung gibt es nur bei Päckchen und Paket. Alkoholische Produkte werden nie als Warensendung berechnet, sondern mindestens als Päckchen S.
+- **Warensendung an, Bestellung mit Warensendung- und Paket-Produkten:** Es gilt die Etsy-Regel: teuerste Stufe (Paket) voll, Warensendung-Produkt nur als Zuschlag.
+- **Warensendung-Preis nicht verfügbar** (Zugang zur Deutsche-Post-Schnittstelle fehlt oder gestört): Der Schalter ist ausgegraut mit Hinweis; betroffene Produkte werden als Päckchen S berechnet.
 - **Versandkostenfrei ab, aber Bestellung enthält Alkohol:** Auch der Zuschlag für die Altersprüfung entfällt (die Verkäufer:in trägt ihn).
 - **Nur Abholung, aber Kundin wohnt weit weg:** Bestellung ist trotzdem möglich; die Kundin muss vor dem Kauf deutlich sehen „Nur Abholung in <Ort>“ (PROJ-14).
 - **Gleichzeitig auf zwei Geräten bearbeitet:** wie in PROJ-7 („Dieser Bereich wurde inzwischen geändert“, neuen Stand laden oder trotzdem speichern).
@@ -92,10 +97,17 @@ Jede Verkäufer:in legt in ihrem Laden-Editor fest, ob sie **verschickt**, **Abh
 - Geldbeträge in Euro mit Cent, keine Rundungsfehler
 
 ## Open Questions
-- [ ] **Voraussetzung:** Gibt es eine offizielle DHL-/Deutsche-Post-Schnittstelle, die aktuelle Privatkunden-Preise liefert? Gründer-Entscheidung: nur mit Schnittstelle. Falls es keine gibt → `/refine PROJ-8` (Alternative z. B. zentrale Preisliste von LOKALY gepflegt). Hinweis des Gründers: DHL bietet mindestens eine Schnittstelle zum Erstellen von Versandmarken mit ausführlicher Dokumentation und Zugangsschlüsseln (DHL-Entwicklerportal). `/architecture` prüft, ob sie oder eine andere DHL-Schnittstelle auch die Privatkunden-Preise liefert.
-- [ ] Welche DHL-/Post-Produkte genau als Stufen (z. B. Kleinpaket/Warensendung, Päckchen S, Päckchen M, Paket 2/5/10/31,5 kg)? Abhängig davon, was die Schnittstelle liefert
-- [ ] Preis und Name des DHL-Zusatzservice für die Altersprüfung (ab 16 / ab 18, z. B. Bier/Wein vs. Spirituosen) – ein Zuschlag für alles oder je nach Produkt?
+- [x] **Voraussetzung (geklärt 2026-12-17):** Ja – der Produktkatalog von „DHL Parcel DE Private Shipping“ liefert Bruttopreise, Höchstgewicht/-maße und Zusatzservices (Testzugang geprüft). Ursprüngliche Frage: Gibt es eine offizielle DHL-/Deutsche-Post-Schnittstelle, die aktuelle Privatkunden-Preise liefert? Gründer-Entscheidung: nur mit Schnittstelle. Falls es keine gibt → `/refine PROJ-8` (Alternative z. B. zentrale Preisliste von LOKALY gepflegt). Hinweis des Gründers: DHL bietet mindestens eine Schnittstelle zum Erstellen von Versandmarken mit ausführlicher Dokumentation und Zugangsschlüsseln (DHL-Entwicklerportal). `/architecture` prüft, ob sie oder eine andere DHL-Schnittstelle auch die Privatkunden-Preise liefert.
+  - **Recherche 2026-12-17 (/architecture):** Für DHL Paket/Päckchen gibt es keine dokumentierte Preis-Schnittstelle. „Parcel DE Shipping“ (Versandmarken für Geschäftskunden) liefert nur Etikett und Sendungsnummer, keinen Preis, und rechnet über den Geschäftskundenvertrag ab. Die „Products API“ (Internetmarke) liefert Preise nur für Briefprodukte. **Kandidat:** „DHL Parcel DE Private Shipping“ (Privatkunden-Versand für Plattformen) hat einen Produktkatalog (täglich abrufen); ob er Preise enthält, ist nicht dokumentiert.
+  - **Nächster Schritt (Gründer):** Registrierung im DHL-Entwicklerportal, Testzugang für „DHL Parcel DE Private Shipping“; dann prüfen, ob der Katalog Päckchen/Paket mit Preisen liefert. Danach `/architecture PROJ-8` fortsetzen. Fallback, falls nein: zentrale Preisliste, die der Gründer einmal im Jahr im Admin-Panel pflegt (Gründer muss zustimmen).
+- [ ] Bei DHL nachfragen: Darf LOKALY den Katalog von „Private Shipping“ nutzen, um Käufer:innen Versandkosten anzuzeigen, und dürfen gewerbliche Verkäufer:innen später darüber Versandmarken zu Privatkundenpreisen erstellen? (In den gefundenen Bedingungen kein Verbot für Gewerbetreibende, nur Weiterverkauf von Marken verboten; nicht ausdrücklich bestätigt.)
+- [x] (geklärt, siehe Tech Design) Welche DHL-/Post-Produkte genau als Stufen (z. B. Kleinpaket/Warensendung, Päckchen S, Päckchen M, Paket 2/5/10/31,5 kg)? Abhängig davon, was die Schnittstelle liefert
+- [x] (geklärt: Service „ASP“ Alterssichtprüfung ab 16/18, ein Preis, im Test 1,99 €) Preis und Name des DHL-Zusatzservice für die Altersprüfung (ab 16 / ab 18, z. B. Bier/Wein vs. Spirituosen) – ein Zuschlag für alles oder je nach Produkt?
 - [ ] **Neues Feature vorschlagen:** einmalige Altersprüfung im Kundenkonto per Ausweis/Reisepass/amtlichem Dokument, danach Alkoholkauf ohne erneute Prüfung. Rechtlich zu klären: ersetzt das beim Versand die Altersprüfung an der Haustür (Jugendschutzgesetz, Versandhandel)? Darf/soll die Ausweiskopie gespeichert werden (DSGVO, Personalausweisgesetz) oder besser ein Dienst zur Altersprüfung? Bis dahin gilt im Versand immer der DHL-Zuschlag.
+- [ ] Die günstigeren Varianten im Katalog mit Kürzel „PS“ (z. B. Paket 2 kg 5,99 € statt 6,19 €): Was ist die Bedingung (vermutlich Einlieferung an Packstation/Paketshop)? Bis zur Klärung gelten die Standardpreise
+- [ ] Der Katalog weist für nationale Päckchen/Pakete 0 % MwSt aus. Wie wird Versand auf der Rechnung der Verkäufer:in besteuert (folgt die Umsatzsteuer der Ware)? → steuerlich klären vor PROJ-15
+- [ ] Zugang zur **Deutsche Post INTERNETMARKE / Products API** beantragen (Formular deutschepost.de/formular-ima, Portokasse nötig, Freischaltung bis 24 h), um den Warensendung-Preis abzurufen. Bis dahin bleibt die Warensendung-Option ausgegraut
+- [ ] Livezugang („Production“) für Private Shipping bei DHL beantragen (Freischaltung von Hand) und prüfen, ob die Livepreise den Testpreisen entsprechen → vor /deploy
 - [ ] Rechtstexte: Lieferzeitangabe und Versandkosten-Hinweis passend zu PROJ-26 (AGB) formulieren
 
 ## Decision Log
@@ -110,9 +122,11 @@ Jede Verkäufer:in legt in ihrem Laden-Editor fest, ob sie **verschickt**, **Abh
 | Mehrere Läden: Versand je Laden getrennt berechnet und angezeigt | Jeder Laden verschickt sein eigenes Paket (z. B. Lübeck und Eutin); so macht es auch Etsy | 2026-12-17 |
 | „Versandkostenfrei ab“ optional (10–500 €), deckt auch den Alterszuschlag | Ausgleich für teure Summen bei mehreren Produkten; für Kund:innen einfach: „frei“ heißt ganz frei | 2026-12-17 |
 | Nur Lieferung innerhalb Deutschlands | Ausland bringt andere Preise, Zoll und Umsatzsteuer-Regeln; Touristen kommen überwiegend aus Deutschland | 2026-12-17 |
+| DHL-Stufe eines Produkts wird automatisch aus Gewicht und Maßen (verpackt) bestimmt, die in PROJ-10 eingetragen werden | Gründeridee: weniger Fehler als eine Auswahl von Hand; Verkäufer:innen kennen Gewicht und Größe | 2026-12-17 |
 | Keine Stufen an-/abschalten im Laden; Stufe wird pro Produkt gewählt (PROJ-10) | Weniger Einstellungen; jede Stufe ist nur relevant, wenn ein Produkt sie nutzt | 2026-12-17 |
 | Lieferzeit als „versandfertig in X–Y Werktagen“ + DHL-Laufzeit 1–2 Werktage | Lieferzeitangabe ist im deutschen Onlinehandel Pflicht; einheitlich und verständlich | 2026-12-17 |
 | Abholung: an/aus, „abholbereit meist“, Abholfrist 3–14 Tage (Standard 7), Hinweis bis 200 Zeichen | Gründerentscheidung inkl. Bereitstellungszeit; Ort und Zeiten kommen aus PROJ-7, keine doppelte Pflege | 2026-12-17 |
+| Warensendung (Deutsche Post, Umschlag bis 1 kg/5 cm) als freiwillige günstigste Stufe, Standard aus | Gründerentscheidung: kleine Produkte (Schmuck, Karten) günstig verschicken; bewusst einschalten, weil ohne Sendungsverfolgung und Haftung; Maxibrief entfällt ab 2027 | 2026-12-17 |
 | Abholung immer kostenlos, nur an der Ladenadresse | Jeder Laden hat ein Ladengeschäft; einfach für Kund:innen | 2026-12-17 |
 | Mindestens eine Option ist Pflicht zum Veröffentlichen; letzte Option lässt sich bei veröffentlichtem Laden nicht abschalten | Ein veröffentlichter Laden ohne Versand und Abholung wäre nicht bestellbar; gleiche Logik wie beim letzten Foto in PROJ-7 | 2026-12-17 |
 | Alkohol im Versand: DHL-Zuschlag für Altersprüfung einmal pro Laden und Bestellung; Ausweis-Prüfung im Konto als eigenes Feature | Gründer möchte beides; der Ausweis-Weg braucht rechtliche Klärung und betrifft das Kundenkonto, nicht den Laden | 2026-12-17 |
@@ -121,11 +135,122 @@ Jede Verkäufer:in legt in ihrem Laden-Editor fest, ob sie **verschickt**, **Abh
 ### Technical Decisions
 | Decision | Rationale | Date |
 |----------|-----------|------|
+| DHL-Preise aus dem Produktkatalog von „DHL Parcel DE Private Shipping“ (Testzugang geprüft: Bruttopreise, Maße, Services) | Einzige DHL-Schnittstelle mit Privatkundenpreisen; „Parcel DE Shipping“ liefert keine Preise, „Products API“ nur Briefprodukte | 2026-12-17 |
+| Zentrale Preisliste mit Verlauf, täglich von einem Supabase-Hintergrund-Dienst aktualisiert | DHL empfiehlt tägliches Zwischenspeichern; schnell, ausfallsicher; Schlüssel bleibt auf dem Server | 2026-12-17 |
+| Warensendung über die Products API der Deutschen Post (zweite Anbindung, eigener Zugang mit Portokasse) | Briefprodukte stehen nicht im DHL-Katalog; die Products API liefert Preise mit Gültigkeitsdatum | 2026-12-17 |
+| Sieben Stufen: Päckchen S/M, Paket 2/5/10/20/31,5 kg (Standardpreise, ohne PS-, Express-, XS-Varianten) | Deckt alle normalen Sendungen ab; PS-Bedingungen ungeklärt, Express zu teuer, XS ohne Sendungsverfolgung | 2026-12-17 |
+| Stufe = günstigste, in die Gewicht und Maße (gedreht verglichen) passen | Automatisch und nachvollziehbar; Maße kommen aus dem DHL-Katalog | 2026-12-17 |
+| Versandrechnung als gemeinsamer, getesteter Baustein (shared) | Web, App und Bezahlung rechnen gleich | 2026-12-17 |
+| Beträge in Cent | Keine Rundungsfehler | 2026-12-17 |
+| Neuer Bereich im PROJ-7-Editor, gleiche Speichern-/Konflikt-/Sperr-Logik | Wiederverwendung, einheitliche Bedienung | 2026-12-17 |
 
 ---
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Überblick
+Die Verkäufer:in stellt Versand und Abholung im Laden-Editor ein, als **neuer 13. Bereich „Versand und Abholung“** (Web und App), nach demselben Muster wie die übrigen Bereiche aus PROJ-7: dieselben Datenbank-Funktionen prüfen bei jedem Speichern Inhaber:in, aktiven Zugang und alle Regeln.
+
+Die DHL-Preise holt LOKALY **einmal täglich automatisch** aus dem Produktkatalog von **„DHL Parcel DE Private Shipping“**, den Preis der **Warensendung** aus der **„Products API“ der Deutschen Post** (Briefprodukte), und speichert sie in einer **zentralen DHL-Preisliste**. Alle Läden, der spätere Warenkorb und die App lesen nur diese Liste – nie direkt bei DHL. Fällt DHL einmal aus, gelten einfach die zuletzt gespeicherten Preise.
+
+Die **Berechnung der Versandkosten** (teuerste Stufe voll, jedes weitere Stück Zuschlag, Gratis-Grenze, Alterssichtprüfung) und die **Wahl der Stufe aus Gewicht und Maßen** werden jetzt schon als gemeinsame Rechenregel für Web, App und Server gebaut und getestet. Benutzt werden sie ab PROJ-10 (Produkte) und PROJ-14/15 (Warenkorb, Checkout).
+
+### A) Bildschirme und Bausteine
+
+```
+Laden-Editor (Web und App), Übersicht
++-- neue Karte „Versand und Abholung“ (Gruppe „Verkauf“)
+|   Zusammenfassung: „Versand (DHL) und Abholung“ / „Nur Versand“ / „Nur Abholung“ / „Fehlt noch“
++-- „Fehlt noch“-Liste und „Laden veröffentlichen“ berücksichtigen den neuen Pflichtbereich
+
+Bereich „Versand und Abholung“
++-- Abschnitt Versand
+|   +-- Schalter „Versand mit DHL“
+|   +-- „Versandfertig in [von] bis [bis] Werktagen“ (1–10)
+|   |   Vorschau für Kund:innen: „Lieferung in 2–4 Werktagen“
+|   +-- Schalter „Kleine Produkte als Warensendung verschicken“ (Hinweis: ohne Sendungsverfolgung;
+|   |   ausgegraut, solange kein Warensendung-Preis vorliegt)
+|   +-- „Jedes weitere Produkt“: Betrag 0–5 € (Standard 0 €) mit Erklärung
+|   +-- Schalter „Versandkostenfrei ab“ + Betrag 10–500 €
+|   +-- Info-Tabelle „Aktuelle DHL-Preise“ (nur lesen): Stufe, Größe/Gewicht, Preis,
+|   |   darunter „Alterssichtprüfung bei Alkohol: 1,99 €“, Stand-Datum
+|   +-- Hinweis „Wir liefern zurzeit nur innerhalb Deutschlands.“
++-- Abschnitt Abholung
+|   +-- Schalter „Abholung im Laden“ (Hinweis: für Kund:innen kostenlos)
+|   +-- Adresse und Öffnungszeiten aus der Ladenseite (nur lesen, Links zu den Bereichen;
+|   |   Hinweis, falls keine Öffnungszeiten eingetragen sind)
+|   +-- „Abholbereit meist“: Auswahl am selben Tag … nach 10 Werktagen
+|   +-- „Abholfrist“: 3–14 Tage (Standard 7)
+|   +-- „Hinweis zur Abholung“ (max. 200 Zeichen, mit Zähler)
++-- Fußleiste „Speichern“, Rückfrage bei ungespeicherten Änderungen,
+    Konflikt-Hinweis bei Änderung auf anderem Gerät (wie PROJ-7)
+
+Admin-Panel (kleine Ergänzung)
++-- Startübersicht: „DHL-Preise zuletzt aktualisiert am …“, Warnung, wenn die
+    Aktualisierung länger als 2 Tage nicht geklappt hat
+```
+
+**Wiederverwendet:** Bereichsrahmen, Speicherleiste, Konflikt-Hinweis, Schalter und Eingabefelder aus PROJ-7 (Web: shadcn/ui Switch, Input, Select, Table; App: die vorhandenen Bausteine).
+
+### B) Daten
+
+**Zentrale DHL-Preisliste** (eine für alle Läden, lesbar für alle, schreibbar nur durch die tägliche Aktualisierung)
+- Je Stufe: DHL-Kürzel (z. B. `PAK05`), Anzeigename („Paket bis 5 kg“), Bruttopreis in Cent, Höchstgewicht (g), Höchstmaße (Länge × Breite × Höhe in cm), Reihenfolge
+- Zusatz: Preis der Alterssichtprüfung (`ASP`)
+- Zeitpunkt der letzten erfolgreichen Aktualisierung
+- **Preisverlauf:** Ändert sich ein Preis, bleibt der alte Eintrag mit „gültig bis“ erhalten. So ist später nachvollziehbar, welcher Preis zu einem Zeitpunkt galt (Bestellungen speichern ihren Preis ohnehin selbst, PROJ-15).
+
+**Stufen (Auswahl aus dem DHL-Katalog, Standardpreise ohne „PS“-Varianten)**
+
+| Stufe | DHL-Kürzel | Höchstens (laut Katalog) | Testpreis |
+|---|---|---|---|
+| Warensendung (nur wenn eingeschaltet, nicht für Alkohol) | Deutsche Post, Products API | 1 kg, 35 × 25 × 5 cm | noch offen |
+| Päckchen S | PAECKS | 1 kg, 35 × 25 × 5 cm | 4,49 € |
+| Päckchen M | PAECK | 1 kg, 60 × 30 × 15 cm | 5,19 € |
+| Paket bis 2 kg | PAK02 | 2 kg, 60 × 30 × 15 cm | 6,19 € |
+| Paket bis 5 kg | PAK05 | 5 kg, 120 × 60 × 60 cm | 7,69 € |
+| Paket bis 10 kg | PAK10 | 10 kg, 120 × 60 × 60 cm | 11,49 € |
+| Paket bis 20 kg | PAK20 | 20 kg, 120 × 60 × 60 cm | 19,99 € |
+| Paket bis 31,5 kg | PAK31 | 31,5 kg, 120 × 60 × 60 cm | 24,99 € |
+
+Nicht aufgenommen: ExpressEasy (teuer, eigenes Thema), Päckchen XS (keine Sendungsverfolgung), Sperrgut (Zuschlag 28,99 €; Produkte, die größer sind als 120 × 60 × 60 cm, sind nicht verschickbar).
+
+**Einstellungen am Laden** (ergänzt die Laden-Daten aus PROJ-7)
+- Versand an/aus, Warensendung an/aus, versandfertig von/bis (Werktage), Zuschlag je weiteres Produkt (Cent), versandkostenfrei ab (Cent oder leer)
+- Abholung an/aus, abholbereit nach (0–10 Werktage), Abholfrist (3–14 Tage), Hinweis zur Abholung (≤ 200 Zeichen)
+- Zeitpunkt der letzten Änderung des Bereichs (für den Konflikt-Hinweis, wie PROJ-7)
+
+**Rechenregeln (gemeinsam für Web, App, Server)**
+- *Stufe aus Gewicht und Maßen:* die günstigste Stufe (Warensendung nur, wenn im Laden eingeschaltet und das Produkt nicht alkoholisch ist), deren Höchstgewicht und Höchstmaße passen (Maße gedreht verglichen: längste Seite mit längster Seite). Passt keine: „zu groß für den Versand“.
+- *Versand eines Ladens:* teuerste Stufe im Warenkorb voll + (Stückzahl − 1) × Zuschlag; + Alterssichtprüfung einmal, wenn Alkohol enthalten ist; 0 €, wenn der Warenwert die Gratis-Grenze erreicht. Mehrere Läden: Summe der einzelnen Läden.
+- *Lieferzeit:* versandfertig von + 1 bis versandfertig bis + 2 Werktage.
+
+### C) Abläufe
+1. **Täglich (nachts):** Ein Hintergrund-Dienst ruft den DHL-Katalog ab, liest Preise und Maße der sieben DHL-Stufen und den ASP-Preis, dazu den Warensendung-Preis aus der Products API der Deutschen Post (sobald der Zugang da ist), vergleicht mit der gespeicherten Liste und schreibt nur Änderungen (mit Verlauf). Klappt der Abruf nicht, bleibt die Liste unverändert; die Admin-Übersicht zeigt das nach 2 Tagen an.
+2. **Bereich öffnen:** Editor lädt die Einstellungen des Ladens und die aktuelle Preisliste.
+3. **Speichern:** Datenbank-Funktion prüft Inhaber:in, aktiven Zugang, alle Grenzen (1–10, 0–5 €, 10–500 €, 3–14 …), dass bei veröffentlichtem Laden mindestens eine Option an bleibt, und den Konflikt-Stand. Antwort und Fehlermeldungen wie in PROJ-7.
+4. **Veröffentlichen:** Die bestehende Prüfung aus PROJ-7 bekommt die Bedingung „Versand oder Abholung ist eingerichtet“ dazu.
+5. **Öffentlich (für PROJ-12/14):** Die öffentlichen Laden-Daten werden um Versand (an/aus, Lieferzeit, Gratis-Grenze, Zuschlag) und Abholung (an/aus, abholbereit, Frist, Hinweis) ergänzt.
+
+### D) Technische Entscheidungen (warum)
+- **DHL-Katalog statt eigener Preisliste:** Gründer-Vorgabe „nur mit Schnittstelle“; der Katalog liefert genau die Privatkundenpreise und die Maße, die wir für die automatische Stufenwahl brauchen.
+- **Täglich zwischenspeichern statt bei jeder Anfrage fragen:** DHL empfiehlt das ausdrücklich; der Warenkorb bleibt schnell und funktioniert auch, wenn DHL kurz nicht erreichbar ist.
+- **Hintergrund-Dienst in Supabase mit täglichem Zeitplan:** dasselbe Muster wie die bestehenden Aufräum-Dienste; der DHL-Schlüssel liegt nur dort als Geheimnis, nie im Browser oder in der App.
+- **Rechenregeln als gemeinsamer Baustein:** Web, App und später die Bezahlung rechnen garantiert gleich; jetzt schon mit Unit-Tests abgesichert, obwohl Warenkorb und Produkte erst später kommen.
+- **Beträge in Cent:** keine Rundungsfehler.
+- **Neuer Bereich im bestehenden Editor statt eigener Seite:** gleiche Bedienung, gleiche Regeln (Konflikt, Sperre, Rückfrage) ohne Neubau.
+
+### E) Pakete
+Keine neuen Pakete. Der Abruf bei DHL ist eine einfache Web-Anfrage.
+
+### F) Arbeitspakete
+1. **/backend:** Preisliste mit Verlauf, Einstellungen am Laden, Speichern-Funktion, Ergänzung von Veröffentlichen und „Fehlt noch“, öffentliche Felder, täglicher DHL-Abruf, Admin-Hinweis.
+2. **/frontend:** Bereich „Versand und Abholung“ in Web und App, Karte in der Übersicht, gemeinsame Rechenregeln mit Unit-Tests.
+
+### G) Manuelle Schritte für den Gründer
+- Zugang zur Deutsche Post INTERNETMARKE-Schnittstelle (inkl. Products API) beantragen: Formular deutschepost.de/formular-ima, Portokasse anlegen; im DHL-Portal „Post DE Internetmarke“ zur App „LOKALY“ hinzufügen.
+- DHL-Schlüssel als Geheimnis im Supabase-Testprojekt hinterlegen (Anleitung kommt in /backend) und in `.env.local.example` den Namen `DHL_API_KEY` dokumentieren.
+- Vor dem Live-Start: Livezugang bei DHL beantragen.
 
 ## QA Test Results
 _To be added by /qa_
