@@ -25,6 +25,8 @@ const state: EditorStateRow = {
     visibility: 'entwurf',
     published_since: null,
     slug: null,
+    pickup_enabled: true,
+    pickup_ready_days: 1,
   },
   images: [
     { id: 'i2', kind: 'galerie', storage_path: 'u/b.jpg', position: 1, is_cover: false },
@@ -47,6 +49,40 @@ describe('shopFromState', () => {
   it('treats an unknown region as outside the start region', () => {
     expect(shopFromState({ ...state, shop: { ...state.shop, region: null } }, () => '').region).toBeNull()
     expect(shopFromState({ ...state, shop: { ...state.shop, region: 'hamburg' } }, () => '').region).toBeNull()
+  })
+})
+
+describe('shipping and pickup (PROJ-8)', () => {
+  it('starts with everything off when the answer has no shipping fields yet', () => {
+    const older = { ...state.shop }
+    delete older.pickup_enabled
+    delete older.pickup_ready_days
+    const shop = shopFromState({ ...state, shop: older }, () => '')
+    expect(shop.shipping).toMatchObject({ shipEnabled: false, pickupEnabled: false, readyFrom: null, pickupHoldDays: 7, extraItemCents: 0 })
+    expect(shop.rates).toEqual({ tiers: [], ageCheckCents: null, updatedAt: null })
+  })
+
+  it('maps settings and the DHL price list', () => {
+    const shop = shopFromState(
+      {
+        ...state,
+        shop: { ...state.shop, ship_enabled: true, ship_ready_from: 1, ship_ready_to: 3, ship_free_from_cents: 5000, pickup_note: 'Hinten klingeln' },
+        shipping_rates: {
+          tiers: [{ code: 'PAECKS', name: 'Päckchen S', price_cents: 449, max_weight_g: 1000, max_length_cm: 35, max_width_cm: 25, max_height_cm: 5 }],
+          age_check_cents: 199,
+          updated_at: '2026-12-17T03:00:00Z',
+        },
+      },
+      () => '',
+    )
+    expect(shop.shipping).toMatchObject({ shipEnabled: true, readyFrom: 1, readyTo: 3, freeFromCents: 5000, pickupEnabled: true, pickupNote: 'Hinten klingeln' })
+    expect(shop.rates.tiers[0]).toEqual({ code: 'PAECKS', name: 'Päckchen S', priceCents: 449, maxWeightG: 1000, maxCm: [35, 25, 5] })
+    expect(shop.rates.ageCheckCents).toBe(199)
+    expect(sectionBase(shop, 'versand')).toEqual(shop.shipping)
+  })
+
+  it('explains the refusal to switch off the last option of a published shop', () => {
+    expect(editorErrorResult('needs_option')).toMatchObject({ code: 'regel', message: 'Ein veröffentlichter Laden braucht Versand oder Abholung.' })
   })
 })
 

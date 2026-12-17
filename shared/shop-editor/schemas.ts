@@ -11,6 +11,17 @@ import {
   STORY_MIN,
   type OpeningHours,
 } from '../seller-application/schemas'
+import {
+  EXTRA_ITEM_MAX_CENTS,
+  FREE_FROM_MAX_CENTS,
+  FREE_FROM_MIN_CENTS,
+  PICKUP_HOLD_MAX,
+  PICKUP_HOLD_MIN,
+  PICKUP_NOTE_MAX,
+  PICKUP_READY_MAX,
+  READY_MAX,
+  READY_MIN,
+} from './shipping'
 import { LOGO_MAX_BYTES, LOGO_TYPES, SHOP_STORY_MAX, type ImageKind } from './shop'
 
 /**
@@ -63,6 +74,39 @@ export const contactSchema = z
     }
   })
 
+const wholeDays = (min: number, max: number, message: string) =>
+  z.number({ message }).int({ message }).min(min, { message }).max(max, { message })
+
+/**
+ * PROJ-8: Shipping and pickup. Amounts in cents. Choices of an option that is switched off
+ * are kept (switching it on again restores them), but must still be valid if given.
+ */
+export const shippingSchema = z
+  .object({
+    shipEnabled: z.boolean(),
+    warensendung: z.boolean(),
+    readyFrom: wholeDays(READY_MIN, READY_MAX, `Bitte wähle ${READY_MIN} bis ${READY_MAX} Werktage.`).nullable(),
+    readyTo: wholeDays(READY_MIN, READY_MAX, `Bitte wähle ${READY_MIN} bis ${READY_MAX} Werktage.`).nullable(),
+    extraItemCents: wholeDays(0, EXTRA_ITEM_MAX_CENTS, 'Bitte gib einen Betrag von 0 bis 5 € ein.'),
+    freeFromCents: wholeDays(FREE_FROM_MIN_CENTS, FREE_FROM_MAX_CENTS, 'Bitte gib einen Betrag von 10 bis 500 € ein.').nullable(),
+    pickupEnabled: z.boolean(),
+    pickupReadyDays: wholeDays(0, PICKUP_READY_MAX, 'Bitte wähle, wann Bestellungen meist abholbereit sind.').nullable(),
+    pickupHoldDays: wholeDays(PICKUP_HOLD_MIN, PICKUP_HOLD_MAX, `Bitte wähle ${PICKUP_HOLD_MIN} bis ${PICKUP_HOLD_MAX} Tage.`),
+    pickupNote: z.string().trim().max(PICKUP_NOTE_MAX, `Höchstens ${PICKUP_NOTE_MAX} Zeichen.`),
+  })
+  .superRefine((v, ctx) => {
+    if (v.shipEnabled) {
+      if (v.readyFrom === null) ctx.addIssue({ code: 'custom', path: ['readyFrom'], message: 'Bitte wähle, ab wann versandfertig.' })
+      if (v.readyTo === null) ctx.addIssue({ code: 'custom', path: ['readyTo'], message: 'Bitte wähle, bis wann versandfertig.' })
+    }
+    if (v.readyFrom !== null && v.readyTo !== null && v.readyTo < v.readyFrom) {
+      ctx.addIssue({ code: 'custom', path: ['readyTo'], message: '„Bis“ darf nicht kleiner sein als „von“.' })
+    }
+    if (v.pickupEnabled && v.pickupReadyDays === null) {
+      ctx.addIssue({ code: 'custom', path: ['pickupReadyDays'], message: 'Bitte wähle, wann Bestellungen meist abholbereit sind.' })
+    }
+  })
+
 /** Values each section sends when saving. */
 export const sectionSchemas = {
   name: z.object({ name: businessNameSchema }),
@@ -75,6 +119,7 @@ export const sectionSchemas = {
     openingHoursNote: v.note,
   })),
   kontakt: contactSchema,
+  versand: shippingSchema,
 } as const
 
 export type FormSection = keyof typeof sectionSchemas

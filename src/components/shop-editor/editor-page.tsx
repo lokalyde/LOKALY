@@ -9,6 +9,7 @@ import { EditorLink, EditorProvider, useEditor } from './editor-provider'
 import { AddressSection, ContactSection, CraftsSection, HighlightsSection, HoursSection, NameSection, StorySection } from './form-sections'
 import { PhotosSection, SingleImageSection } from './image-sections'
 import { ShopOverview } from './overview'
+import { ShippingSection } from './shipping-section'
 import { DoneBar, SectionFrame } from './section-frame'
 import { SpecialDaysSection } from './special-days'
 import { sectionHref } from './texts'
@@ -46,6 +47,8 @@ function Section({ id }: { id: SectionId }) {
       return <HoursSection />
     case 'sonderzeiten':
       return <SpecialDaysSection />
+    case 'versand':
+      return <ShippingSection />
     case 'kontakt':
       return <ContactSection />
     case 'sichtbarkeit':

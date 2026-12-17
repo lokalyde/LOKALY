@@ -28,6 +28,10 @@ export const SECTION_TEXTS: Record<SectionId, { heading: string; intro: string }
     heading: 'Kontakt für Kund:innen',
     intro: 'Du entscheidest für jede Angabe selbst, ob sie auf deiner Ladenseite steht.',
   },
+  versand: {
+    heading: 'Versand und Abholung',
+    intro: 'Wie kommen deine Produkte zu Kund:innen? Du brauchst mindestens eine Möglichkeit, um deinen Laden zu veröffentlichen.',
+  },
   sichtbarkeit: {
     heading: 'Sichtbarkeit',
     intro: 'Veröffentlichte Läden sehen alle auf LOKALY. Offline nehmen kannst du ihn jederzeit, deine Angaben bleiben erhalten.',

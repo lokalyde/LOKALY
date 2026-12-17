@@ -1,6 +1,6 @@
 # PROJ-8: Versand- und Abholoptionen pro Shop
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-17
 **Last Updated:** 2026-12-17
 
@@ -251,6 +251,29 @@ Keine neuen Pakete. Der Abruf bei DHL ist eine einfache Web-Anfrage.
 - Zugang zur Deutsche Post INTERNETMARKE-Schnittstelle (inkl. Products API) beantragen: Formular deutschepost.de/formular-ima, Portokasse anlegen; im DHL-Portal „Post DE Internetmarke“ zur App „LOKALY“ hinzufügen.
 - DHL-Schlüssel als Geheimnis im Supabase-Testprojekt hinterlegen (Anleitung kommt in /backend) und in `.env.local.example` den Namen `DHL_API_KEY` dokumentieren.
 - Vor dem Live-Start: Livezugang bei DHL beantragen.
+
+## Implementation Notes (Frontend, 2026-12-17)
+
+**Gemeinsame Bausteine (`shared/shop-editor/`)**
+- `shipping.ts` (neu): Einstellungen des Ladens, Grenzen (1–10 Werktage, 0–5 €, 10–500 €, abholbereit 0–10, Abholfrist 3–14, Hinweis ≤ 200), Rechenregeln:
+  - `tierFor`: günstigste passende Stufe, Maße gedreht verglichen, Warensendung nur wenn eingeschaltet und nicht Alkohol; fehlt der Warensendung-Preis, greift automatisch Päckchen S; `null` = zu groß.
+  - `shopShippingCost`: teuerste Stufe voll + (Stückzahl − 1) × Zuschlag + Alterssichtprüfung einmal; 0 € ab Gratis-Grenze (auch ohne ASP); `null`, wenn Alkohol dabei ist, aber kein ASP-Preis bekannt. `orderShippingCost` summiert die Läden.
+  - Lieferzeit-Texte („Lieferung in 2–4 Werktagen“), Euro-Eingabe ↔ Cent (`parseEuro`, `euroInput`, `formatEuro`), Formular-Umwandlung `shippingForm`/`shippingFromForm` (gleich in Web und App).
+- `shop.ts`: neuer Bereich `versand` („Versand und Abholung“, Pflicht) in neuer Gruppe „Verkauf“; `Shop` hat jetzt `shipping` und `rates`; „Fehlt noch: Versand oder Abholung“ und Zusammenfassung („Versand (DHL) und Abholung“ / „Nur Versand (DHL)“ / „Nur Abholung“).
+- `schemas.ts`: `shippingSchema` (Zod) als `sectionSchemas.versand`, Beträge in Cent; abgeschaltete Optionen behalten ihre Werte.
+- `state.ts`: liest die neuen Felder aus `shop_editor_state` (alle optional, fehlen sie, ist alles aus) und die Preisliste `shipping_rates`; Konflikt-Stand für `versand`; neues Fehlerwort `needs_option` → „Ein veröffentlichter Laden braucht Versand oder Abholung.“
+- Unit-Tests: `shipping.test.ts` (neu, 25 Tests inkl. Spec-Beispiel Vase/Schale/Tassen), Ergänzungen in `shop.test.ts` und `state.test.ts`.
+
+**Web:** `src/components/shop-editor/shipping-section.tsx` (shadcn Switch, Select, Table, Textarea; bestehendes Feld, Rahmen, Speicherleiste, Konflikt-Hinweis aus PROJ-7). Vorschau „Kund:innen sehen: Lieferung in …“. Abholung zeigt Adresse und Öffnungszeiten mit Link „Ändern“, Hinweis bei fehlenden Öffnungszeiten.
+
+**App:** `mobile/src/components/shop-editor/shipping-section.tsx`, gleiche Regeln. Abweichung: Zahlen werden mit einem „− Zahl +“-Regler gewählt statt mit einer Auswahlliste (die App hat keine Auswahlliste, kein neues Paket nötig); für Screenreader als „einstellbar“ bedienbar.
+
+**Erwartungen an /backend (Datenformat):**
+- `shop_editor_state` liefert in `shop` die Felder `ship_enabled, ship_warensendung, ship_ready_from, ship_ready_to, ship_extra_item_cents, ship_free_from_cents, pickup_enabled, pickup_ready_days, pickup_hold_days, pickup_note` und daneben `shipping_rates: { tiers: [{ code, name, price_cents, max_weight_g, max_length_cm, max_width_cm, max_height_cm }], age_check_cents, updated_at }` (Warensendung mit `code = 'WARENSENDUNG'`, sobald es einen Preis gibt).
+- `shop_save_section('versand', …)` bekommt die Werte in camelCase und Cent (wie `shippingSchema`), vergleicht `p_before` mit denselben Schlüsseln und meldet `needs_option`, wenn ein veröffentlichter Laden beide Optionen abschalten will.
+- `shop_publish` muss „Versand oder Abholung“ prüfen (sonst `missing`).
+
+**Bis /backend fertig ist:** Der Bereich wird angezeigt, Speichern wird aber noch abgelehnt; die Preistabelle zeigt „Die DHL-Preise werden gerade abgerufen …“. Weil „Versand oder Abholung“ jetzt im Editor als fehlend gilt, ist „Laden veröffentlichen“ in der Oberfläche bis dahin gesperrt (betrifft auch die PROJ-7-E2E-Tests zum Veröffentlichen; sie brauchen ab /backend eine eingerichtete Option im Test-Laden).
 
 ## QA Test Results
 _To be added by /qa_

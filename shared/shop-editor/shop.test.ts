@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyOpeningHours } from '../seller-application/schemas'
-import { contactSchema, sectionSchemas } from './schemas'
+import { contactSchema, sectionSchemas, shippingSchema } from './schemas'
+import { EMPTY_RATES, EMPTY_SHIPPING } from './shipping'
 import {
   normalizeTime,
   formatOpeningHours,
@@ -41,6 +42,8 @@ function shop(patch: Partial<Shop> = {}): Shop {
     visibility: 'entwurf',
     publishedSince: null,
     slug: null,
+    shipping: { ...EMPTY_SHIPPING, pickupEnabled: true, pickupReadyDays: 1 },
+    rates: EMPTY_RATES,
     ...patch,
   }
 }
@@ -147,5 +150,59 @@ describe('normalizeTime', () => {
     expect(normalizeTime('')).toBe('')
     expect(normalizeTime('18:')).toBe('18:')
     expect(normalizeTime('18:3')).toBe('18:3')
+  })
+})
+
+describe('Versand und Abholung (PROJ-8)', () => {
+  const valid = { ...EMPTY_SHIPPING, shipEnabled: true, readyFrom: 1, readyTo: 2 }
+
+  it('is missing for publishing while neither option is switched on', () => {
+    const m = missingForPublish(shop({ shipping: EMPTY_SHIPPING }))
+    expect(m).toEqual([{ section: 'versand', text: 'Versand oder Abholung' }])
+    expect(sectionSummary(shop({ shipping: EMPTY_SHIPPING }), 'versand', '2027-01-01')).toEqual({ state: 'fehlt', text: 'Fehlt noch' })
+  })
+
+  it('also shows "Fehlt noch" for a shop that was published before', () => {
+    const s = shop({ shipping: EMPTY_SHIPPING, visibility: 'veroeffentlicht' })
+    expect(sectionSummary(s, 'versand', '2027-01-01').state).toBe('fehlt')
+  })
+
+  it('sums up the options', () => {
+    expect(sectionSummary(shop(), 'versand', '2027-01-01')).toEqual({ state: 'ok', text: 'Nur Abholung' })
+    expect(sectionSummary(shop({ shipping: { ...valid, pickupEnabled: true, pickupReadyDays: 0 } }), 'versand', '2027-01-01').text).toBe(
+      'Versand (DHL) und Abholung',
+    )
+  })
+
+  it('accepts valid settings, everything switched off included', () => {
+    expect(shippingSchema.safeParse(EMPTY_SHIPPING).success).toBe(true)
+    expect(shippingSchema.safeParse({ ...valid, extraItemCents: 500, freeFromCents: 1000 }).success).toBe(true)
+    expect(sectionSchemas.versand.safeParse({ ...valid, pickupNote: '  Klingeln  ' }).data?.pickupNote).toBe('Klingeln')
+  })
+
+  it('needs the ready-to-ship time when shipping is on, "bis" not smaller than "von"', () => {
+    const r = shippingSchema.safeParse({ ...EMPTY_SHIPPING, shipEnabled: true })
+    expect(r.error?.issues.map((i) => i.path.join('.'))).toEqual(['readyFrom', 'readyTo'])
+    expect(shippingSchema.safeParse({ ...valid, readyFrom: 3, readyTo: 2 }).error?.issues[0].path).toEqual(['readyTo'])
+    expect(shippingSchema.safeParse({ ...valid, readyTo: 11 }).success).toBe(false)
+    expect(shippingSchema.safeParse({ ...valid, readyFrom: 0 }).success).toBe(false)
+    expect(shippingSchema.safeParse({ ...valid, readyFrom: 1.5 }).success).toBe(false)
+  })
+
+  it('keeps surcharge within 0–5 € and the free-shipping limit within 10–500 €', () => {
+    expect(shippingSchema.safeParse({ ...valid, extraItemCents: 501 }).success).toBe(false)
+    expect(shippingSchema.safeParse({ ...valid, extraItemCents: -1 }).success).toBe(false)
+    expect(shippingSchema.safeParse({ ...valid, freeFromCents: 999 }).success).toBe(false)
+    expect(shippingSchema.safeParse({ ...valid, freeFromCents: 50001 }).success).toBe(false)
+  })
+
+  it('needs the pickup time when pickup is on; hold 3–14 days; note up to 200 characters', () => {
+    const pickup = { ...EMPTY_SHIPPING, pickupEnabled: true }
+    expect(shippingSchema.safeParse(pickup).error?.issues[0].path).toEqual(['pickupReadyDays'])
+    expect(shippingSchema.safeParse({ ...pickup, pickupReadyDays: 0 }).success).toBe(true)
+    expect(shippingSchema.safeParse({ ...pickup, pickupReadyDays: 11 }).success).toBe(false)
+    expect(shippingSchema.safeParse({ ...pickup, pickupReadyDays: 0, pickupHoldDays: 2 }).success).toBe(false)
+    expect(shippingSchema.safeParse({ ...pickup, pickupReadyDays: 0, pickupHoldDays: 15 }).success).toBe(false)
+    expect(shippingSchema.safeParse({ ...pickup, pickupReadyDays: 0, pickupNote: 'x'.repeat(201) }).success).toBe(false)
   })
 })

@@ -3,6 +3,7 @@ import { isSectionId, type SectionId } from '@shared/shop-editor/shop'
 import { AddressSection, ContactSection, CraftsSection, HighlightsSection, HoursSection, NameSection, StorySection } from '@/components/shop-editor/form-sections'
 import { PhotosSection, SingleImageSection } from '@/components/shop-editor/image-sections'
 import { EditorGate, VisibilitySection } from '@/components/shop-editor/overview'
+import { ShippingSection } from '@/components/shop-editor/shipping-section'
 import { SpecialDaysSection } from '@/components/shop-editor/special-days'
 
 /** PROJ-7: One section of the shop page (e.g. /laden/geschichte). */
@@ -38,6 +39,8 @@ function Section({ id }: { id: SectionId }) {
       return <HoursSection />
     case 'sonderzeiten':
       return <SpecialDaysSection />
+    case 'versand':
+      return <ShippingSection />
     case 'kontakt':
       return <ContactSection />
     case 'sichtbarkeit':

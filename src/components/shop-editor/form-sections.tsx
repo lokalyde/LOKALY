@@ -5,6 +5,7 @@ import { parsePhoneNumberWithError } from 'libphonenumber-js'
 import { MapPin } from 'lucide-react'
 import { OTHER_CRAFT } from '@shared/seller-application/lists'
 import { emptyOpeningHours, HOURS_NOTE_MAX, NAME_MAX, openingHoursProblems, STORY_MIN, type OpeningHours } from '@shared/seller-application/schemas'
+import { shippingForm, type ShippingForm } from '@shared/shop-editor/shipping'
 import { regionLabel, SHOP_STORY_MAX, type Shop } from '@shared/shop-editor/shop'
 import { sectionBase } from '@shared/shop-editor/state'
 import type { FormSection } from '@shared/shop-editor/schemas'
@@ -36,6 +37,7 @@ interface Values {
   highlights: { highlights: string[] }
   oeffnungszeiten: { hours: OpeningHours; note: string }
   kontakt: { publicPhone: string; showPhone: boolean; publicEmail: string; showEmail: boolean }
+  versand: ShippingForm
 }
 
 /** "+494521123456" → "04521 123456" (saved again as +49… after checking). */
@@ -56,11 +58,12 @@ function valuesOf<S extends FormSection>(section: S, shop: Shop): Values[S] {
     highlights: { highlights: shop.highlights },
     oeffnungszeiten: { hours: shop.openingHours ?? emptyOpeningHours(), note: shop.openingHoursNote },
     kontakt: { publicPhone: readablePhone(shop.publicPhone), showPhone: shop.showPhone, publicEmail: shop.publicEmail, showEmail: shop.showEmail },
+    versand: shippingForm(shop.shipping),
   }
   return structuredClone(all[section])
 }
 
-function useSectionForm<S extends FormSection>(section: S) {
+export function useSectionForm<S extends FormSection>(section: S) {
   const { shop, apply, setDirty, locked } = useEditor()
   const [saved, setSaved] = React.useState(() => valuesOf(section, shop))
   const [values, setValues] = React.useState(saved)
@@ -122,7 +125,7 @@ function useSectionForm<S extends FormSection>(section: S) {
 
 type Form<S extends FormSection> = ReturnType<typeof useSectionForm<S>>
 
-function Shell<S extends FormSection>({
+export function Shell<S extends FormSection>({
   section,
   form,
   input,
@@ -175,7 +178,7 @@ function Shell<S extends FormSection>({
   )
 }
 
-function Field({
+export function Field({
   id,
   label,
   value,

@@ -6,6 +6,7 @@ import {
   type TimeRange,
   type Weekday,
 } from '../seller-application/schemas'
+import { deliverySummary, hasDeliveryOption, type ShippingRates, type ShippingSettings } from './shipping'
 
 /**
  * PROJ-7: The shop editor ("Meine Ladenseite"), shared by web, app and tests.
@@ -79,6 +80,10 @@ export interface Shop {
   publishedSince: string | null
   /** Fixed address of the public page, given at the first publication. */
   slug: string | null
+  /** PROJ-8: shipping and pickup of the shop */
+  shipping: ShippingSettings
+  /** PROJ-8: current DHL price list (the same for every shop, read only) */
+  rates: ShippingRates
 }
 
 // --- Sections ------------------------------------------------------------------------
@@ -94,6 +99,7 @@ export type SectionId =
   | 'highlights'
   | 'oeffnungszeiten'
   | 'sonderzeiten'
+  | 'versand'
   | 'kontakt'
   | 'sichtbarkeit'
 
@@ -102,7 +108,7 @@ export interface SectionInfo {
   title: string
   /** Needed for publishing */
   required: boolean
-  group: 'laden' | 'bilder' | 'angebot' | 'zeiten' | 'kontakt'
+  group: 'laden' | 'bilder' | 'angebot' | 'zeiten' | 'verkauf' | 'kontakt'
 }
 
 export const SECTIONS: SectionInfo[] = [
@@ -116,6 +122,7 @@ export const SECTIONS: SectionInfo[] = [
   { id: 'highlights', title: 'Highlights', required: false, group: 'angebot' },
   { id: 'oeffnungszeiten', title: 'Öffnungszeiten', required: false, group: 'zeiten' },
   { id: 'sonderzeiten', title: 'Sonderzeiten', required: false, group: 'zeiten' },
+  { id: 'versand', title: 'Versand und Abholung', required: true, group: 'verkauf' },
   { id: 'kontakt', title: 'Kontakt für Kund:innen', required: false, group: 'kontakt' },
   { id: 'sichtbarkeit', title: 'Sichtbarkeit', required: false, group: 'kontakt' },
 ]
@@ -125,6 +132,7 @@ export const SECTION_GROUPS: { id: SectionInfo['group']; title: string }[] = [
   { id: 'bilder', title: 'Bilder' },
   { id: 'angebot', title: 'Was du machst' },
   { id: 'zeiten', title: 'Zeiten' },
+  { id: 'verkauf', title: 'Verkauf' },
   { id: 'kontakt', title: 'Kontakt und Sichtbarkeit' },
 ]
 
@@ -160,6 +168,7 @@ export function missingForPublish(shop: Shop): Missing[] {
   }
   if (gallery(shop).length === 0) missing.push({ section: 'fotos', text: 'Mindestens ein Foto als Titelbild' })
   if (!shop.mainCraft) missing.push({ section: 'gewerk', text: 'Haupt-Gewerk' })
+  if (!hasDeliveryOption(shop.shipping)) missing.push({ section: 'versand', text: 'Versand oder Abholung' })
   return missing
 }
 
@@ -241,6 +250,8 @@ export function sectionSummary(shop: Shop, section: SectionId, today: string): S
       const n = upcomingSpecialDays(shop.specialDays, today).length
       return n ? ok(plural(n, 'kommender Eintrag', 'kommende Einträge')) : leer
     }
+    case 'versand':
+      return isMissing ? fehlt() : ok(deliverySummary(shop.shipping) ?? '')
     case 'kontakt': {
       const shown = [shop.showPhone && shop.publicPhone && 'Telefon', shop.showEmail && shop.publicEmail && 'E-Mail'].filter(Boolean)
       if (shown.length) return ok(`${shown.join(' und ')} sichtbar`)

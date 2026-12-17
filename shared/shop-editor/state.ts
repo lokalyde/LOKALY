@@ -14,6 +14,7 @@ import {
   type Shop,
   type SpecialDraft,
 } from './shop'
+import { EMPTY_RATES, EMPTY_SHIPPING, NEEDS_OPTION_MESSAGE, type ShippingRates, type ShippingSettings } from './shipping'
 
 /**
  * PROJ-7: What the database function shop_editor_state returns, and how web and app
@@ -47,12 +48,72 @@ export interface EditorStateRow {
     visibility: 'entwurf' | 'veroeffentlicht'
     published_since: string | null
     slug: string | null
+    // PROJ-8: shipping and pickup (missing in older answers: all off)
+    ship_enabled?: boolean
+    ship_warensendung?: boolean
+    ship_ready_from?: number | null
+    ship_ready_to?: number | null
+    ship_extra_item_cents?: number
+    ship_free_from_cents?: number | null
+    pickup_enabled?: boolean
+    pickup_ready_days?: number | null
+    pickup_hold_days?: number
+    pickup_note?: string
   }
   images: { id: string; kind: ImageKind; storage_path: string; position: number; is_cover: boolean }[]
   special_days: { id: string; kind: 'tag' | 'urlaub'; from: string; to: string; closed: boolean; ranges: TimeRange[]; note: string }[]
   /** Application photos still to copy into shop-media (first open), else null. */
   pending_photos: string[] | null
   today: string
+  /** PROJ-8: the central DHL price list (cheapest first), null while there is none. */
+  shipping_rates?: ShippingRatesRow | null
+}
+
+export interface ShippingRatesRow {
+  tiers: {
+    code: string
+    name: string
+    price_cents: number
+    max_weight_g: number
+    max_length_cm: number
+    max_width_cm: number
+    max_height_cm: number
+  }[]
+  age_check_cents: number | null
+  updated_at: string | null
+}
+
+type ShopRow = EditorStateRow['shop']
+
+export function shippingFromRow(s: ShopRow): ShippingSettings {
+  const d = EMPTY_SHIPPING
+  return {
+    shipEnabled: s.ship_enabled ?? d.shipEnabled,
+    warensendung: s.ship_warensendung ?? d.warensendung,
+    readyFrom: s.ship_ready_from ?? d.readyFrom,
+    readyTo: s.ship_ready_to ?? d.readyTo,
+    extraItemCents: s.ship_extra_item_cents ?? d.extraItemCents,
+    freeFromCents: s.ship_free_from_cents ?? d.freeFromCents,
+    pickupEnabled: s.pickup_enabled ?? d.pickupEnabled,
+    pickupReadyDays: s.pickup_ready_days ?? d.pickupReadyDays,
+    pickupHoldDays: s.pickup_hold_days ?? d.pickupHoldDays,
+    pickupNote: s.pickup_note ?? d.pickupNote,
+  }
+}
+
+export function ratesFromRow(row: ShippingRatesRow | null | undefined): ShippingRates {
+  if (!row) return EMPTY_RATES
+  return {
+    tiers: row.tiers.map((t) => ({
+      code: t.code,
+      name: t.name,
+      priceCents: t.price_cents,
+      maxWeightG: t.max_weight_g,
+      maxCm: [t.max_length_cm, t.max_width_cm, t.max_height_cm],
+    })),
+    ageCheckCents: row.age_check_cents,
+    updatedAt: row.updated_at,
+  }
 }
 
 const REGIONS: Region[] = ['luebeck', 'ostholstein']
@@ -84,6 +145,8 @@ export function shopFromState(state: EditorStateRow, urlFor: (path: string) => s
     visibility: s.visibility,
     publishedSince: s.published_since,
     slug: s.slug,
+    shipping: shippingFromRow(s),
+    rates: ratesFromRow(state.shipping_rates),
   }
 }
 
@@ -107,6 +170,8 @@ export function sectionBase(shop: Shop, section: SectionId): Record<string, unkn
       return { openingHours: shop.openingHours, openingHoursNote: shop.openingHoursNote }
     case 'kontakt':
       return { publicPhone: shop.publicPhone, showPhone: shop.showPhone, publicEmail: shop.publicEmail, showEmail: shop.showEmail }
+    case 'versand':
+      return { ...shop.shipping }
     default:
       return null
   }
@@ -160,6 +225,8 @@ export function editorErrorResult(word: string | null, ctx: ErrorContext = {}): 
       return { ok: false, code: 'regel', message: 'Das Logo ist größer als 5 MB. Bitte wähle ein kleineres.' }
     case 'needs_photo':
       return { ok: false, code: 'regel', message: NEEDS_PHOTO_MESSAGE, shop }
+    case 'needs_option':
+      return { ok: false, code: 'regel', message: NEEDS_OPTION_MESSAGE, shop }
     case 'missing': {
       const missing = shop ? missingForPublish(shop) : []
       const list = missing.length ? missing.map((m) => m.text).join(', ') : 'Pflichtangaben'
