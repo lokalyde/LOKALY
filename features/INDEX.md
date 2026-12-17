@@ -66,6 +66,7 @@
 | PROJ-47 | Admin-Panel: Geschenkkarten | Karten suchen, Guthaben-Verlauf einsehen, Karten sperren | P0 | PROJ-4, PROJ-45 | Planned | [Spec](PROJ-47-admin-panel-geschenkkarten.md) | 2026-12-09 |
 | PROJ-48 | Geschenkkarte im Laden einlösen | Händler scannt den Code in der App und zieht den Betrag ab, ohne Kassensystem | P0 | PROJ-3, PROJ-9, PROJ-45 | Planned | [Spec](PROJ-48-geschenkkarte-im-laden-einloesen.md) | 2026-12-09 |
 | PROJ-49 | Landing-Page „Verkäufer:in werden“ | Eigene Seite mit Vorteilen, Kriterien, 0 % Provision, Ablauf, FAQ und Button „Jetzt loslegen“ zum Antrag (PROJ-5) | P0 | PROJ-5 | Roadmap | – | 2026-12-10 |
+| PROJ-50 | Versandmarken erstellen | Händler erstellt DHL-Versandmarken direkt zur Bestellung, ggf. mit Sendungsverfolgung und Rücksendungen | P0 | PROJ-8, PROJ-16 | Roadmap | – | 2026-12-17 |
 
 <!-- Add features above this line -->
 
@@ -73,10 +74,10 @@
 1. **Fundament:** PROJ-1 → 2 → 3 → 4
 2. **Händlerseite:** PROJ-5 (+ PROJ-49) → 6 → 7 → 8 → 9 → 10 → 11
 3. **Kundenseite:** PROJ-12 → 13 → 14 → 15
-4. **Nach dem Kauf:** PROJ-16 → 17 → 18 → 19 → 20 → 21
+4. **Nach dem Kauf:** PROJ-16 → 50 → 17 → 18 → 19 → 20 → 21
 5. **Inhalte und Betrieb:** PROJ-22 → 23 → 24 → 25 → 26
 6. **Geschenkkarten:** PROJ-45 → 46 → 47 → 48 (Stripe-Aufbau in PROJ-9/15 muss Geschenkkarten bereits berücksichtigen)
 
 Wenn es zeitlich knapp wird, wandern zuerst PROJ-23 (Info-Center) und PROJ-21 (Merkliste) nach P1. PROJ-4, PROJ-19 und PROJ-25 bleiben P0 (nötig für den Betrieb).
 
-## Next Available ID: PROJ-50
+## Next Available ID: PROJ-51
