@@ -275,6 +275,34 @@ Keine neuen Pakete. Der Abruf bei DHL ist eine einfache Web-Anfrage.
 
 **Bis /backend fertig ist:** Der Bereich wird angezeigt, Speichern wird aber noch abgelehnt; die Preistabelle zeigt „Die DHL-Preise werden gerade abgerufen …“. Weil „Versand oder Abholung“ jetzt im Editor als fehlend gilt, ist „Laden veröffentlichen“ in der Oberfläche bis dahin gesperrt (betrifft auch die PROJ-7-E2E-Tests zum Veröffentlichen; sie brauchen ab /backend eine eingerichtete Option im Test-Laden).
 
+## Implementation Notes (Backend, 2026-12-17)
+
+**Migration `supabase/migrations/20261217100000_shipping_and_pickup.sql`** (im Testprojekt eingespielt, ohne Lösch-Befehle, keine neuen RLS-Regeln):
+- **Preisliste `shipping_rates`** mit Verlauf (`valid_from`/`valid_to`, je Code höchstens eine aktuelle Zeile): sieben DHL-Stufen mit Bruttopreis in Cent und Höchstgewicht/-maßen, dazu `ASP` als Zusatzservice. RLS an, keine Rechte für Besucher oder angemeldete Konten; gelesen wird nur über Funktionen.
+- **`private.shipping_rate_status`**: letzter erfolgreicher Abruf, letzter Versuch, letzter Fehler.
+- **Spalten am Laden** (`shops`): `ship_enabled`, `ship_warensendung`, `ship_ready_from/to` (1–10), `ship_extra_item_cents` (0–500), `ship_free_from_cents` (1000–50000 oder leer), `pickup_enabled`, `pickup_ready_days` (0–10), `pickup_hold_days` (3–14, Standard 7), `pickup_note` (≤ 200). Dazu Prüfregeln in der Tabelle (Versand an → von/bis gesetzt, „bis“ ≥ „von“, Abholung an → „abholbereit“ gesetzt). Neue und bestehende Läden: alles aus.
+- **`shop_save_section('versand', …)`**: prüft Typen und alle Grenzen auf dem Server (Hilfsfunktion `private.json_int`), Konflikt-Stand wie PROJ-7, `needs_option` bei veröffentlichtem Laden ohne Option, Warensendung nur einschaltbar, wenn ein Warensendung-Preis vorliegt. Abgeschaltete Optionen behalten ihre Werte.
+- **`shop_editor_state`** liefert die neuen Felder und `shipping_rates` (Format wie in den Frontend-Notizen). **`shop_publish`** verlangt Versand oder Abholung (`missing`). Bereits veröffentlichte Läden bleiben veröffentlicht.
+- **Öffentlich:** `public_shop` liefert `shipping` (Lieferzeit, Zuschlag, Gratis-Grenze, Warensendung) und `pickup` (abholbereit, Frist, Hinweis), jeweils `null`, wenn aus. Neu: `public_shipping_rates()` für alle (Produktseiten, Warenkorb).
+- **Täglicher Abruf:** `shipping_rates_apply(p_rates)` schreibt nur Änderungen (alte Zeile bekommt `valid_to`), `shipping_rates_failed(p_message)` notiert Fehler; beide nur mit geheimem Schlüssel. `cron.job` „fetch-shipping-rates-daily“ um 02:30 UTC.
+- **Admin:** `admin_shipping_rates_status()` (nur Admins) für die Startseite.
+
+**Edge Function `supabase/functions/fetch-shipping-rates`** (im Testprojekt veröffentlicht, `verify_jwt = false`, Schutz über `x-cleanup-token` wie die Aufräum-Dienste):
+- Ruft `GET /catalog/current/products` von „DHL Parcel DE Private Shipping“ auf (Testkatalog; Livekatalog mit Secret `DHL_API_ENV=production`), liest die sieben Stufen (Preis für Region `DEU`, `maxWeight`, `maxLength`, `maxWidth`, `maxDepth`) und den ASP-Preis. Fehlt etwas, wird nichts geschrieben (zuletzt bekannte Preise bleiben).
+- Eigene Anzeigenamen („Paket bis 5 kg“ statt „DHL Paket“). Auswertung in `rules.ts` mit Unit-Tests (`rules.test.ts`), gegen den echten Testkatalog geprüft (Preise wie in der Tabelle oben).
+- Secret `DHL_API_KEY` im Testprojekt eingetragen (2026-12-17). Von Hand ausgelöst: DHL antwortet, alle 8 Preise gelesen, keine Änderung gegenüber der Liste (Status ok). Fehlerfälle ebenfalls geprüft: fehlender Schlüssel und falscher Schlüssel (DHL 401) werden notiert, die Preisliste bleibt unverändert.
+
+**Admin-Startseite:** Zeile „DHL-Preise zuletzt aktualisiert am …“; nach 2 Tagen ohne erfolgreichen Abruf eine Warnung mit letztem Fehler (`src/components/admin/shipping-rates-status.tsx`, `src/lib/admin/shipping-rates.ts`).
+
+**Kein eigener API-Endpunkt:** Wie in PROJ-7 laufen alle Änderungen über Datenbank-Funktionen, die Inhaber:in, aktiven Zugang und Regeln selbst prüfen; Web und App nutzen sie direkt.
+
+**Tests:**
+- `src/lib/shop-editor/shipping.db.test.ts` (neu, 8 Tests gegen das Testprojekt, `DB_TESTS=1`): Preisliste nur durch den Abruf schreibbar, gleiche Preise ändern nichts, Startwerte, Speichern mit Konflikt, 19 ungültige Eingaben, Veröffentlichen nur mit Option, `needs_option`, öffentliche Felder, Alt-Laden ohne Option, Sperre/fremde Konten.
+- Preisverlauf zusätzlich von Hand geprüft (in einer zurückgerollten Transaktion: alte Zeile mit `valid_to`, neue aktuell).
+- PROJ-7-Tests angepasst: Test-Läden haben jetzt Abholung eingeschaltet, damit Veröffentlichen weiter klappt (`shop-editor.db.test.ts`, beide PROJ-7-E2E-Dateien).
+
+**Vor dem Live-Start:** im Live-Projekt `DHL_API_KEY` (Livezugang) und `DHL_API_ENV=production` als Secrets eintragen.
+
 ## QA Test Results
 _To be added by /qa_
 

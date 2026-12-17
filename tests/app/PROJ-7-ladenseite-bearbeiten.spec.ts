@@ -89,6 +89,9 @@ async function makeSeller(page: Page, key: string) {
       story: STORY,
       website: 'https://example.com',
       photo_paths: [photo],
+      // PROJ-8: publishing needs shipping or pickup
+      pickup_enabled: true,
+      pickup_ready_days: 1,
     })
     .select('id')
     .single()

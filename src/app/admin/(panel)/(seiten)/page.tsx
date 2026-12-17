@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { CheckCircle2, Sparkles } from 'lucide-react'
 import { EmptyState } from '@/components/admin/empty-state'
+import { ShippingRatesStatus } from '@/components/admin/shipping-rates-status'
 import { TaskTile, TaskTileSkeleton } from '@/components/admin/task-tile'
 import { countAllOpenTasks, sectionsWithTasks } from '@/lib/admin/tasks'
 import { getOwnFirstName } from '@/lib/auth/profile'
@@ -29,10 +30,15 @@ export default async function AdminStartPage() {
 
   if (sections.length === 0) {
     return (
-      <EmptyState icon={Sparkles} title={greeting} as="h1" size="large">
-        Willkommen im Admin-Bereich. Hier erscheinen künftig deine offenen Aufgaben – zum Beispiel neue Händler zum Prüfen
-        oder Kundenanfragen.
-      </EmptyState>
+      <div>
+        <EmptyState icon={Sparkles} title={greeting} as="h1" size="large">
+          Willkommen im Admin-Bereich. Hier erscheinen künftig deine offenen Aufgaben – zum Beispiel neue Händler zum Prüfen
+          oder Kundenanfragen.
+        </EmptyState>
+        <Suspense fallback={null}>
+          <ShippingRatesStatus />
+        </Suspense>
+      </div>
     )
   }
 
@@ -50,6 +56,10 @@ export default async function AdminStartPage() {
       <EmptyState icon={nothingOpen ? CheckCircle2 : Sparkles} title={greeting} as="h1" size="large">
         {nothingOpen ? 'Alles erledigt – gerade ist nichts offen.' : today.format(new Date())}
       </EmptyState>
+      {/* PROJ-8: daily DHL price refresh */}
+      <Suspense fallback={null}>
+        <ShippingRatesStatus />
+      </Suspense>
     </div>
   )
 }

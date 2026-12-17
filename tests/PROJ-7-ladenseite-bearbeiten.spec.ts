@@ -91,6 +91,9 @@ async function makeSeller(
       website: 'https://example.com',
       instagram: 'toepferei_qa',
       photo_paths: photos,
+      // PROJ-8: publishing needs shipping or pickup
+      pickup_enabled: true,
+      pickup_ready_days: 1,
     })
     .select('id')
     .single()

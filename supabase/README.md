@@ -7,7 +7,7 @@ Bauplan der Datenbank. Gilt für das Testprojekt **„LOKALY Test“** (`qtmkqdo
 | Ordner | Inhalt |
 |---|---|
 | `migrations/` | Jede Änderung an der Datenstruktur als nummerierter Schritt. **Nie nachträglich ändern** – Korrekturen immer als neue Migration. |
-| `functions/` | Server-Funktionen (Edge Functions): `cleanup-trade-documents` (täglicher Aufräum-Job), `delete-account` (Konto löschen aus der App), `send-emails` (E-Mail-Ausgang über Brevo, PROJ-5) |
+| `functions/` | Server-Funktionen (Edge Functions): `cleanup-trade-documents` (täglicher Aufräum-Job), `delete-account` (Konto löschen aus der App), `send-emails` (E-Mail-Ausgang über Brevo, PROJ-5), `fetch-shipping-rates` (tägliche DHL-Preise, PROJ-8) |
 | `seed/` | Beispieldaten-Module (nur Testprojekt), registriert in `seed/modules.mjs` |
 
 ## Befehle
@@ -88,6 +88,21 @@ Die alten Schlüssel (`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role`) werden ni
 - **Brevo-Schlüssel hinterlegen:** Supabase → Edge Functions → Secrets → `BREVO_API_KEY` (API-Schlüssel aus Brevo → SMTP & API → API Keys). Absender ist `noreply@lokaly.de`, die Domain muss in Brevo bestätigt sein. Im Testprojekt beginnt der Betreff mit „[Test]“.
 - **Alte Entwürfe:** Der Job `cleanup-seller-applications-daily` (03:15 UTC) kündigt Entwürfe ohne Änderung nach etwa 5,5 Monaten per Mail an und löscht sie nach 6 Monaten mitsamt Dateien.
 - **Einspielen:** Die Migration enthält `delete`- und `drop`-Befehle. Der Supabase-Zugang von Claude blockiert sie, deshalb diese Teile im SQL-Editor ausführen.
+
+## Versand und Abholung (PROJ-8)
+
+- **Preisliste `shipping_rates`:**
+  - Sieben DHL-Stufen (`PAECKS` … `PAK31`) und der Zusatzservice `ASP` (Alterssichtprüfung), Bruttopreise in Cent.
+  - Aktuell ist die Zeile mit `valid_to` leer. Ändert sich ein Preis, bekommt die alte Zeile `valid_to`, und eine neue kommt dazu (Verlauf).
+  - Kein direkter Zugriff über die API. Lesen über `public_shipping_rates()` (alle) bzw. `shop_editor_state`, schreiben nur über `shipping_rates_apply` (geheimer Schlüssel).
+- **Täglicher Abruf:** `cron.job` „fetch-shipping-rates-daily“ (02:30 UTC) → Edge Function `fetch-shipping-rates` (`verify_jwt = false`, prüft `x-cleanup-token`).
+  - Liest den Produktkatalog von „DHL Parcel DE Private Shipping“. Fehlt eine Stufe oder der ASP-Preis, wird nichts geschrieben.
+  - Status in `private.shipping_rate_status`. Die Admin-Startseite warnt nach 2 Tagen ohne erfolgreichen Abruf.
+  - **Secrets** (Dashboard → Edge Functions → Secrets): `DHL_API_KEY` (Pflicht), `DHL_API_ENV` = `production` für den Livekatalog (sonst Testkatalog).
+  - Von Hand auslösen (SQL-Editor): dieselbe `net.http_post`-Anweisung wie im Cron-Job, Ergebnis in `net._http_response`.
+- **Einstellungen am Laden:** Spalten `ship_*` und `pickup_*` in `shops`. Gespeichert über `shop_save_section('versand', …)`. Ein veröffentlichter Laden kann nicht beide Optionen abschalten (`needs_option`), und `shop_publish` verlangt eine Option.
+- **Öffentlich:** `public_shop` liefert `shipping` und `pickup` (je `null`, wenn aus).
+- **Warensendung:** Preis kommt später über die Products API der Deutschen Post (Code `WARENSENDUNG`). Bis dahin lässt sich die Option nicht einschalten.
 
 ## Anmeldung einrichten (PROJ-2, einmalig pro Projekt)
 
