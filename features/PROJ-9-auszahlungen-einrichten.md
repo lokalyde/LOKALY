@@ -1,6 +1,6 @@
 # PROJ-9: Auszahlungen einrichten (Stripe Connect)
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-12-18
 **Last Updated:** 2026-12-18
 
@@ -72,10 +72,10 @@ Nach der Einrichtung sehen Verkäufer:innen in LOKALY ihr Guthaben, ihre Auszahl
 - [ ] Angenommen sie ändert den Rhythmus und speichert, wenn das gelingt, dann gilt er ab der nächsten Auszahlung, und der Bereich zeigt den neuen Rhythmus
 
 ### Bankkonto ändern
-- [ ] Angenommen die Verkäufer:in will ihr Bankkonto ändern, wenn sie das startet, dann bekommt sie zuerst einen Bestätigungscode an die E-Mail-Adresse ihres Kontos und muss ihn eingeben, bevor sie die neue IBAN eintragen kann
-- [ ] Angenommen der Code ist falsch oder abgelaufen, wenn sie ihn eingibt, dann wird das verweigert, und sie kann einen neuen Code anfordern (mit Begrenzung der Versuche)
+- [ ] Angenommen die Verkäufer:in will ihr Bankkonto ändern, wenn sie das startet, dann muss sie sich zuerst bei Stripe mit einem Code (per SMS oder E-Mail, kurzes Stripe-Fenster) bestätigen, bevor sie die neue IBAN eintragen kann *(geändert in /architecture: Stripes eigene Prüfung statt LOKALY-E-Mail-Code)*
+- [ ] Angenommen der Code ist falsch oder abgelaufen, wenn sie ihn eingibt, dann verweigert Stripe die Änderung, und sie kann einen neuen Code anfordern
 - [ ] Angenommen das Bankkonto wurde geändert, wenn das gespeichert ist, dann bekommt sie eine Info-Mail „Dein Bankkonto für Auszahlungen wurde geändert. Warst du das nicht? Schreib uns.“ mit den letzten 4 Stellen der neuen IBAN
-- [ ] Angenommen auch andere Auszahlungsdaten (z. B. vertretungsberechtigte Person, Firmenadresse bei Stripe) werden geändert, wenn sie das startet, dann gilt dieselbe Absicherung mit Code und Info-Mail
+- [ ] Angenommen auch andere Auszahlungsdaten (z. B. vertretungsberechtigte Person, Firmenadresse bei Stripe) werden geändert, wenn sie das startet, dann gilt dieselbe Absicherung durch Stripe; eine Info-Mail von LOKALY kommt bei Änderungen des Bankkontos
 
 ### Zugang und Rechte
 - [ ] Angenommen eine Person ist nicht die Inhaberin des Ladens, wenn sie Auszahlungsdaten sehen oder ändern will, dann wird das verweigert
@@ -95,7 +95,7 @@ Nach der Einrichtung sehen Verkäufer:innen in LOKALY ihr Guthaben, ihre Auszahl
 - **Firmendaten bei Stripe weichen vom Antrag ab** (anderer Firmenname, andere Rechtsform): Stripe entscheidet über die Prüfung; LOKALY gleicht nicht automatisch ab. Admins können im Status sehen, dass die Einrichtung fertig ist, und bei Zweifeln von Hand prüfen.
 - **Rechtsformen:** Einzelunternehmen, e. K., GbR, GmbH, UG usw. sind möglich, soweit Stripe sie unterstützt; bei Gesellschaften verlangt Stripe ggf. Angaben zu weiteren Personen (Geschäftsführung, Anteilseigner:innen).
 - **Bankkonto wird während einer laufenden Auszahlung geändert:** Die laufende Auszahlung geht noch an das alte Konto; ab der nächsten gilt das neue.
-- **E-Mail-Adresse des Kontos ist nicht mehr erreichbar:** Bankkonto ändern geht dann nicht; Verkäufer:in muss zuerst ihre E-Mail-Adresse ändern (PROJ-2) oder LOKALY kontaktieren.
+- **Telefon oder E-Mail für Stripes Bestätigung nicht mehr erreichbar:** Bankkonto ändern geht dann nicht; Stripe bietet eigene Wege zur Wiederherstellung, sonst LOKALY kontaktieren.
 - **Wöchentlich/monatlich und kleines Guthaben:** Ausgezahlt wird, was am Termin verfügbar ist; Mindestbeträge legt Stripe fest.
 - **Verkäufer:in hört auf / Laden wird gelöscht:** Restguthaben wird noch ausgezahlt, bevor das Konto geschlossen wird (Details bei Löschen des Kontos, PROJ-2/7).
 - **Gleichzeitig auf zwei Geräten:** Der Status kommt immer frisch von Stripe; beim Rhythmus gilt der zuletzt gespeicherte Stand.
@@ -110,7 +110,10 @@ Nach der Einrichtung sehen Verkäufer:innen in LOKALY ihr Guthaben, ihre Auszahl
 - [ ] **Stripe-Kosten prüfen** (`/architecture`): Gebühren für eingebettete Konten (pro aktivem Konto und Monat, pro Auszahlung) und pro Zahlung je Zahlungsart; deckt 10 % des Warenwerts sie auch bei kleinen Bestellungen und mit Versandanteil?
 - [ ] **Haftung bei negativem Guthaben** (Erstattung oder Rückbuchung, wenn das Guthaben nicht reicht): Wer trägt das Risiko, darf Stripe vom Bankkonto der Verkäufer:in einziehen? → `/architecture`, Regeln in PROJ-15/16
 - [ ] **Freigabe nach „versendet“/„abgeholt“:** Wie lange darf Stripe Geld zurückhalten (Höchstdauer)? Was passiert mit Geld aus Abholbestellungen, die nie abgeholt werden? → `/architecture`, PROJ-16
-- [ ] **App:** Gibt es die eingebetteten Stripe-Formulare für React Native/Expo, oder braucht die App dafür eine eingebettete Webansicht? → `/architecture`
+- [ ] **App:** Welche eingebetteten Stripe-Bausteine das React-Native-SDK schon kann (Einrichtung sicher; Auszahlungen und Kontoverwaltung prüfen) → zu Beginn von /frontend prüfen, Ausweichweg siehe Tech Design
+- [ ] **Rechtlich:** Bei getrennter Zahlung und Weitergabe nimmt LOKALY das Geld zuerst selbst an. Klären, wie LOKALY als neutraler Marktplatz auftritt (Vertragspartner:in der Kund:innen bleibt die Verkäufer:in; Angaben auf Kontoauszug und Beleg) → mit PROJ-15/26
+- [ ] **Stripe-Kontokonfiguration bestätigen:** „Stripe sammelt Angaben“ zusammen mit „kein Stripe-Dashboard“ und „LOKALY zahlt Gebühren“ beim Anlegen im Testmodus prüfen; falls Stripe die Kombination nicht zulässt, zurück zu /architecture
+- [ ] **Haltedauer:** Wie lange darf LOKALY Geld vor der Weitergabe halten, bevor Stripe Einschränkungen macht? → vor PROJ-15 klären
 - [ ] **Rechtstexte:** AGB für Verkäufer:innen um Provision, Auszahlungsfreigabe und Stripe-Bedingungen ergänzen → PROJ-26
 - [ ] **Landing-Page „Verkäufer:in werden“ (PROJ-49):** Aussage zur Provision anpassen („10 %, keine weiteren Gebühren“ statt „0 % Provision“)
 
@@ -137,12 +140,95 @@ Nach der Einrichtung sehen Verkäufer:innen in LOKALY ihr Guthaben, ihre Auszahl
 ### Technical Decisions
 | Decision | Rationale | Date |
 |----------|-----------|------|
+| Stripe Connect mit eingebetteten Bausteinen (Einrichtung, Kontoverwaltung, Auszahlungen, Hinweisbanner) | Stripe liefert fertige, geprüfte Formulare auf Deutsch, die in LOKALY eingebettet werden; LOKALY speichert keine Bank- oder Ausweisdaten | 2026-12-18 |
+| Kontoart: kein Stripe-Dashboard, Stripe sammelt Angaben, LOKALY zahlt die Stripe-Gebühren, LOKALY trägt Verluste | Alles in LOKALY; „10 % alles inklusive“ verlangt, dass LOKALY die Gebühren zahlt; als Marktplatz mit getrennter Zahlung haftet die Plattform ohnehin | 2026-12-18 |
+| Stripes eigene Bestätigung (Code per SMS/E-Mail) vor heiklen Änderungen statt eigenem LOKALY-Code; LOKALY schickt Info-Mail | Bewährte Sicherheit ohne eigenen Bau; Stripe kümmert sich um nachgeforderte Angaben; eigener Code würde LOKALY zusätzlich haften lassen | 2026-12-18 |
+| Getrennte Zahlung und Weitergabe (Kund:in zahlt an LOKALY, Weitergabe an die Verkäufer:in nach „versendet“/„abgeholt“, abzüglich Provision) | Einzige Stripe-Variante, die Geld bis zur Lieferung hält, einen Warenkorb aus mehreren Läden aufteilt und Geschenkkarten erlaubt (Vorgabe aus PROJ-45–48); gebaut in PROJ-15/16 | 2026-12-18 |
+| Status kommt per Stripe-Benachrichtigung (Webhook) in die Datenbank | Veröffentlichen, Kaufbarkeit und E-Mails müssen stimmen, auch wenn niemand den Bereich öffnet | 2026-12-18 |
+| Auszahlungsrhythmus über Stripes Auszahlungs-Baustein, Standard täglich beim Anlegen | Stripe bietet täglich/wöchentlich/monatlich schon an; kein eigener Bau | 2026-12-18 |
+| App: Stripe-SDK für React Native; nicht unterstützte Bausteine öffnen die LOKALY-Webseite im In-App-Browser | Stripe verbietet seine Bausteine in eingebetteten Webansichten und empfiehlt für fehlende Bausteine den Browser | 2026-12-18 |
+| Testmodus von Stripe in der Testumgebung | Keine echten Zahlungen oder Ausweise beim Testen; Livemodus erst im Live-Projekt | 2026-12-18 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Überblick
+Stripe übernimmt alles, was mit Identität, Bankkonto und Geld zu tun hat. LOKALY baut drumherum: einen neuen Bereich „Auszahlungen“ im Laden-Editor, in den Stripes fertige Bausteine eingebettet werden, einen kleinen Server-Teil, der Stripe sicher anspricht, und eine Stelle, an der Stripe LOKALY über Änderungen benachrichtigt. LOKALY speichert nur, **ob** ein Konto eingerichtet ist und was fehlt, nie Bank- oder Ausweisdaten.
+
+### A) Bildschirme und Bausteine
+```
+Laden-Editor (Web /konto/laden, App Reiter „Laden“)
++-- Übersicht
+|   +-- Bereich „Verkauf“
+|       +-- Karte „Auszahlungen“ (Status: Fehlt noch / In Prüfung / Eingerichtet / Stripe braucht etwas)
+|   +-- „Fehlt noch“-Liste (+ „Auszahlungen“, sperrt „Laden veröffentlichen“)
++-- Bereich „Auszahlungen“ (/konto/laden/auszahlungen)
+    +-- Noch nicht eingerichtet
+    |   +-- Vorbereitung: „Das brauchst du“ (Ausweis, Firmenangaben, IBAN) + „Auszahlungen einrichten“
+    |   +-- Stripe-Baustein „Einrichtung“ (eingebettet, Deutsch, vorbefüllt aus dem Antrag)
+    +-- In Prüfung / Stripe braucht etwas
+    |   +-- Hinweis mit Frist + Stripe-Baustein „Hinweisbanner“ (führt zu den fehlenden Angaben)
+    +-- Eingerichtet
+        +-- Guthaben
+        |   +-- „wartet auf Versand/Abholung“ (aus LOKALY, ab PROJ-15; bis dahin 0 €)
+        |   +-- „unterwegs“ / „wird als Nächstes ausgezahlt“ (Stripe-Baustein „Auszahlungen“)
+        +-- Auszahlungsliste mit Details (Stripe-Baustein „Auszahlungen“)
+        +-- Auszahlungsrhythmus (im Stripe-Baustein „Auszahlungen“)
+        +-- Bankkonto und Firmendaten (Stripe-Baustein „Kontoverwaltung“, mit Stripes Bestätigung)
+        +-- Hinweis bei gestoppten Zahlungen/Auszahlungen
+
+Admin-Panel → Verkäufer:innen → Detailseite
++-- Zeile „Auszahlungen: <Status>“ (nur lesend)
+```
+Die Stripe-Bausteine werden an die LOKALY-Gestaltung angepasst (Schrift Lokaly Sans, Farbe Tealy, Rundungen), soweit Stripe das erlaubt.
+
+### B) Daten
+**Pro Laden zusätzlich gespeichert** (in der vorhandenen Laden-Datenbank, nur für die Inhaberin und Admins lesbar):
+- Stripe-Kontonummer (Kennung, keine Bankdaten)
+- Zahlungen angenommen: ja/nein
+- Auszahlungen aktiv: ja/nein
+- Angaben vollständig eingereicht: ja/nein
+- Was fehlt gerade (Liste von Stripe) und bis wann (Frist)
+- Grund, falls gestoppt oder abgelehnt
+- Zeitpunkt der letzten Aktualisierung von Stripe
+
+**Daraus abgeleitet** (nicht gespeichert, sondern berechnet): Status „Fehlt noch“, „In Prüfung“, „Eingerichtet“, „Stripe braucht etwas von dir“, „Zahlungen gestoppt“, „Abgelehnt“; „kaufbar“ für PROJ-12/14/15.
+
+**Eingang der Stripe-Benachrichtigungen:** Jede Benachrichtigung wird mit ihrer Kennung vermerkt, damit doppelt zugestellte nicht doppelt wirken (z. B. keine zwei E-Mails).
+
+### C) Abläufe
+1. **Einrichtung starten:** Die Verkäufer:in klickt „Auszahlungen einrichten“. Der Server prüft: angemeldet, Inhaberin, freigegeben, Zugang aktiv. Gibt es noch kein Stripe-Konto, legt er eines an (Deutschland, Euro, Rhythmus täglich, vorbefüllt mit Firmenname, Adresse, E-Mail aus dem Antrag) und merkt sich die Kennung. Dann holt er bei Stripe einen kurzlebigen Zugangsschlüssel nur für dieses Konto, mit dem der Baustein im Browser bzw. in der App angezeigt wird.
+2. **Ausfüllen:** Alles passiert im Stripe-Baustein; Daten gehen direkt an Stripe. Abbrechen ist jederzeit möglich, Stripe merkt sich den Stand.
+3. **Stripe meldet sich:** Bei jeder Änderung (geprüft, etwas fehlt, gestoppt, Auszahlung fehlgeschlagen, Bankkonto geändert) schickt Stripe eine signierte Benachrichtigung an LOKALY. LOKALY prüft die Signatur, aktualisiert den Status und verschickt bei Bedarf eine E-Mail (über die vorhandene E-Mail-Funktion).
+4. **Veröffentlichen:** „Laden veröffentlichen“ prüft zusätzlich „Zahlungen angenommen“. Alt-Läden bleiben veröffentlicht und zeigen „Fehlt noch“.
+5. **Geld (ab PROJ-15/16):** Kund:in zahlt an LOKALY. Nach „versendet“/„abgeholt“ gibt LOKALY den Betrag abzüglich 10 % zzgl. USt. auf den Warenwert an das Stripe-Konto der Verkäufer:in weiter; Stripe zahlt im gewählten Rhythmus aufs Bankkonto aus.
+
+### D) Technische Entscheidungen (warum)
+- **Stripes eingebettete Bausteine statt eigener Formulare:** Identitätsprüfung und Bankdaten sind streng geregelt; Stripe hält die Formulare aktuell, prüft und übersetzt sie. LOKALY muss nichts davon speichern.
+- **Kontoart „alles in LOKALY, Stripe sammelt Angaben“:** Verkäufer:innen bekommen kein eigenes Stripe-Dashboard, sehen alles in LOKALY. Stripe fordert fehlende Angaben selbst nach und schützt heikle Änderungen mit eigener Bestätigung. LOKALY zahlt die Stripe-Gebühren (passt zu „10 % alles inklusive“) und haftet als Marktplatz für Ausfälle (z. B. Rückbuchung bei leerem Guthaben) – das Risiko sinkt, weil Geld erst nach Lieferung weitergegeben wird.
+- **Getrennte Zahlung und Weitergabe:** Nur so kann LOKALY Geld bis zur Lieferung halten, einen Warenkorb aus mehreren Läden aufteilen und Geschenkkarten annehmen. Umgesetzt in PROJ-15/16; PROJ-9 bereitet das Konto dafür vor.
+- **Server-Teil als Supabase-Funktionen** (wie `fetch-shipping-rates`): Der geheime Stripe-Schlüssel liegt nur dort. Web und App nutzen dieselben Funktionen.
+- **Benachrichtigungen statt Nachfragen:** Stripe meldet Änderungen sofort; LOKALY fragt nicht ständig nach. Zusätzlich wird der Status beim Öffnen des Bereichs einmal frisch geholt (falls eine Benachrichtigung verloren ging).
+- **App:** Stripe erlaubt seine Bausteine nicht in eingebetteten Webansichten. Die App nutzt Stripes React-Native-SDK. Bausteine, die das SDK noch nicht kann, öffnen die LOKALY-Webseite „Auszahlungen“ im In-App-Browser (angemeldet), so wie Stripe es empfiehlt. Das braucht einen neuen Entwicklungs-Build der App.
+- **Testmodus:** Die Testumgebung (test.lokaly.de, Supabase-Testprojekt) nutzt Stripes Testmodus mit Testdaten; der Livemodus kommt mit dem Live-Projekt.
+
+### E) Pakete
+- `@stripe/connect-js` und `@stripe/react-connect-js` – eingebettete Bausteine im Web
+- `stripe` – Stripe ansprechen in den Supabase-Funktionen
+- `@stripe/stripe-react-native` – eingebettete Bausteine in der App (Expo-Plugin, neuer Entwicklungs-Build)
+
+### F) Arbeitspakete
+- **/frontend:** Bereich „Auszahlungen“ (Web und App), Karte und „Fehlt noch“ in der Übersicht, Gestaltung der Stripe-Bausteine, Admin-Statuszeile, Texte.
+- **/backend:** Spalten am Laden, Funktion „Konto anlegen und Zugang holen“, Funktion „Stripe-Benachrichtigungen“ mit Signaturprüfung, Regel „Veröffentlichen nur mit Zahlungen“, Kaufbar-Kennzeichen, E-Mails (Stripe braucht etwas, gestoppt, Auszahlung fehlgeschlagen, Bankkonto geändert), Tests.
+
+### G) Manuelle Schritte für den Gründer
+1. Stripe-Konto für LOKALY anlegen (Firmenangaben von LOKALY) und **Connect** aktivieren, Plattform-Art „Marktplatz“.
+2. Im **Testmodus** die Schlüssel erzeugen; den geheimen Schlüssel trägt der Gründer selbst als Supabase-Secret ein (nicht in den Chat), den öffentlichen Schlüssel in Vercel und `.env.local`.
+3. Den Benachrichtigungs-Empfänger (Webhook) bei Stripe eintragen; dessen Geheimnis ebenfalls als Supabase-Secret.
+4. In den Stripe-Einstellungen Branding (Logo, Farbe) und Support-Kontakt hinterlegen.
+5. Vor dem Live-Start: Stripe prüft das LOKALY-Konto; Livemodus-Schlüssel im Live-Projekt.
 
 ## QA Test Results
 _To be added by /qa_
