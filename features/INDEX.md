@@ -25,7 +25,7 @@
 | PROJ-6 | Admin-Panel: Händler prüfen und freigeben | Prüfung von Gewerbenachweis und Wertschöpfung, Freigabe/Ablehnung | P0 | PROJ-4, PROJ-5 | Deployed | [Spec](PROJ-6-haendler-pruefen-und-freigeben.md) | 2026-12-07 |
 | PROJ-7 | Ladenseite bearbeiten | Shop-Editor nach Vorbild des Airbnb-Inserate-Editors: übernimmt die Antragsangaben, Geschichte, Fotos, Adresse, Highlights, Öffnungszeiten inkl. Sonderzeiten | P0 | PROJ-5, PROJ-6 | Deployed | [Spec](PROJ-7-ladenseite-bearbeiten.md) | 2026-12-07 |
 | PROJ-8 | Versand- und Abholoptionen pro Shop | Händler legt fest: Versand, Abholung oder beides, inkl. Versandkosten | P0 | PROJ-7 | Deployed | [Spec](PROJ-8-versand-und-abholung.md) | 2026-12-07 |
-| PROJ-9 | Stripe-Connect-Einrichtung für Händler | Händler verbindet Stripe-Konto (Identität, IBAN), Provision 0 % | P0 | PROJ-5 | Roadmap | – | 2026-12-07 |
+| PROJ-9 | Auszahlungen einrichten (Stripe Connect) | Verkäufer:in richtet Auszahlungen eingebettet in LOKALY ein (Identität, Firma, IBAN); Veröffentlichen erst danach; Guthaben, Auszahlungen, Rhythmus | P0 | PROJ-5, PROJ-6, PROJ-7 | Planned | [Spec](PROJ-9-auszahlungen-einrichten.md) | 2026-12-07 |
 | PROJ-10 | Produktverwaltung | Produkte mit Fotos (auch per Handykamera), Preis, Beschreibung, Kategorie, Bestand; Kennzeichnung alkoholischer Getränke (Altersprüfung) | P0 | PROJ-7 | Roadmap | – | 2026-12-07 |
 | PROJ-11 | Produktvarianten | Einfache Attribute wie Farbe/Größe mit eigenem Bestand | P0 | PROJ-10 | Roadmap | – | 2026-12-07 |
 | PROJ-12 | Öffentliche Produkt- und Händlerseiten | Produktdetail- und Ladenseiten für Kunden, nur freigegebene Händler | P0 | PROJ-6, PROJ-10 | Roadmap | – | 2026-12-07 |
@@ -45,7 +45,7 @@
 | PROJ-26 | Rechtliche Seiten | Impressum, AGB, Widerrufsbelehrung, Datenschutz | P0 | – | Roadmap | – | 2026-12-07 |
 | PROJ-27 | Kartenansicht der Läden | Alle freigegebenen Läden auf einer Karte | P1 | PROJ-12 | Roadmap | – | 2026-12-07 |
 | PROJ-28 | Push-Benachrichtigungen | z. B. neue Bestellung (Händler), abholbereit (Kunde) | P1 | PROJ-3, PROJ-16 | Roadmap | – | 2026-12-07 |
-| PROJ-29 | Provision aktivieren | 10 % Provision pro Verkauf über Stripe Connect | P1 | PROJ-15 | Roadmap | – | 2026-12-07 |
+| PROJ-29 | Provision aktivieren | 10 % zzgl. USt. auf den Warenwert pro Verkauf, alle Stripe-Gebühren inklusive, ab Start | P0 | PROJ-15 | Roadmap | – | 2026-12-07 |
 | PROJ-30 | App-Store-Veröffentlichung | Einreichung bei Apple App Store und Google Play | P1 | PROJ-3 | Roadmap | – | 2026-12-07 |
 | PROJ-31 | Erlebnisse: Workshops anlegen und buchen | Händler bieten Termine mit begrenzten Plätzen an, Kunden buchen und zahlen; inkl. Landing-Page „Erlebnisse auf LOKALY anbieten“ | P1 | PROJ-7, PROJ-15 | Roadmap | – | 2026-12-07 |
 | PROJ-32 | Workshop-Tickets mit QR-Einlass | Online-Ticket als QR-Code, Scan beim Einlass | P1 | PROJ-17, PROJ-31 | Roadmap | – | 2026-12-07 |
@@ -65,19 +65,20 @@
 | PROJ-46 | Geschenkkarte im Checkout einlösen | Guthaben online einlösen, Teil- und Restzahlung, Erstattung bei Widerruf zurück auf die Karte | P0 | PROJ-15, PROJ-45 | Planned | [Spec](PROJ-46-geschenkkarte-im-checkout-einloesen.md) | 2026-12-09 |
 | PROJ-47 | Admin-Panel: Geschenkkarten | Karten suchen, Guthaben-Verlauf einsehen, Karten sperren | P0 | PROJ-4, PROJ-45 | Planned | [Spec](PROJ-47-admin-panel-geschenkkarten.md) | 2026-12-09 |
 | PROJ-48 | Geschenkkarte im Laden einlösen | Händler scannt den Code in der App und zieht den Betrag ab, ohne Kassensystem | P0 | PROJ-3, PROJ-9, PROJ-45 | Planned | [Spec](PROJ-48-geschenkkarte-im-laden-einloesen.md) | 2026-12-09 |
-| PROJ-49 | Landing-Page „Verkäufer:in werden“ | Eigene Seite mit Vorteilen, Kriterien, 0 % Provision, Ablauf, FAQ und Button „Jetzt loslegen“ zum Antrag (PROJ-5) | P0 | PROJ-5 | Roadmap | – | 2026-12-10 |
+| PROJ-49 | Landing-Page „Verkäufer:in werden“ | Eigene Seite mit Vorteilen, Kriterien, 10 % Provision ohne weitere Gebühren, Ablauf, FAQ und Button „Jetzt loslegen“ zum Antrag (PROJ-5) | P0 | PROJ-5 | Roadmap | – | 2026-12-10 |
 | PROJ-50 | Versandmarken erstellen | Händler erstellt DHL-Versandmarken direkt zur Bestellung, ggf. mit Sendungsverfolgung und Rücksendungen | P0 | PROJ-8, PROJ-16 | Roadmap | – | 2026-12-17 |
+| PROJ-51 | Monatsberichte und Provisionsrechnungen | Verkäufer:in lädt Monatsbericht (Umsätze, Provision, Auszahlungen) herunter und erhält monatlich eine Rechnung über die Provision | P0 | PROJ-9, PROJ-15, PROJ-29 | Roadmap | – | 2026-12-18 |
 
 <!-- Add features above this line -->
 
 ## Empfohlene Bau-Reihenfolge (P0, bis Mitte Februar 2027)
 1. **Fundament:** PROJ-1 → 2 → 3 → 4
 2. **Händlerseite:** PROJ-5 (+ PROJ-49) → 6 → 7 → 8 → 9 → 10 → 11
-3. **Kundenseite:** PROJ-12 → 13 → 14 → 15
-4. **Nach dem Kauf:** PROJ-16 → 50 → 17 → 18 → 19 → 20 → 21
+3. **Kundenseite:** PROJ-12 → 13 → 14 → 15 → 29
+4. **Nach dem Kauf:** PROJ-16 → 50 → 17 → 51 → 18 → 19 → 20 → 21
 5. **Inhalte und Betrieb:** PROJ-22 → 23 → 24 → 25 → 26
 6. **Geschenkkarten:** PROJ-45 → 46 → 47 → 48 (Stripe-Aufbau in PROJ-9/15 muss Geschenkkarten bereits berücksichtigen)
 
 Wenn es zeitlich knapp wird, wandern zuerst PROJ-23 (Info-Center) und PROJ-21 (Merkliste) nach P1. PROJ-4, PROJ-19 und PROJ-25 bleiben P0 (nötig für den Betrieb).
 
-## Next Available ID: PROJ-51
+## Next Available ID: PROJ-52

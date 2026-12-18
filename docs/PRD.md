@@ -28,7 +28,7 @@ LOKALY ist ein Online-Marktplatz für Ostholstein und Lübeck. Hier verkaufen au
 | P0 (MVP) | Händler-Profil: Ladenseite mit Geschichte, Fotos, Adresse, Öffnungszeiten | Planned |
 | P0 (MVP) | Produktverwaltung: Fotos (auch per Handykamera), Preis, Bestand, Varianten wie Farbe oder Größe | Planned |
 | P0 (MVP) | Produktsuche mit Kategorien und Filtern (Ort, Abholung möglich, Preis) | Planned |
-| P0 (MVP) | Warenkorb und Checkout: Gastbestellung oder Kundenkonto, Zahlung über Stripe Connect (0 % Provision) | Planned |
+| P0 (MVP) | Warenkorb und Checkout: Gastbestellung oder Kundenkonto, Zahlung über Stripe Connect (10 % Provision zzgl. USt. auf den Warenwert, alle Stripe-Gebühren inklusive) | Planned |
 | P0 (MVP) | Versand und Abholung: der Händler legt pro Shop fest, was er anbietet | Planned |
 | P0 (MVP) | Bestellverwaltung für Händler und Bestell-E-Mails | Planned |
 | P0 (MVP) | Kundenkonto mit Bestellübersicht, Merkliste und Lieblingshändlern (aktiv beworben, z. B. nach Gastbestellung) | Planned |
@@ -40,7 +40,6 @@ LOKALY ist ein Online-Marktplatz für Ostholstein und Lübeck. Hier verkaufen au
 | P0 (MVP) | LOKALY-Geschenkkarten: digital kaufen und verschenken, online und im Laden einlösen | Planned |
 | P1 | Kartenansicht der Läden | Planned |
 | P1 | Push-Benachrichtigungen (z. B. neue Bestellung, Bestellung abholbereit) | Planned |
-| P1 | Provision von 10 % aktivieren | Planned |
 | P1 | App-Store-Veröffentlichung (eigene Phase nach Entwicklungsende) | Planned |
 | P1 | Erlebnisse: Workshops mit Online-Tickets und QR-Einlass | Planned |
 | P1 | Newsroom | Planned |
@@ -68,7 +67,7 @@ Hinweis: Ein Start im Frühjahr liegt vor der Hauptsaison, Touristenkäufe sind 
 - **Budget:** minimal. Kostenlose Tarife, Store-Konten (Apple 99 €/Jahr, Google einmalig 25 $), Stripe-Gebühren pro Zahlung.
 - **Backend:** Supabase (EU-Region) als gemeinsames Backend für Web und App
 - **Oberflächen:** Web-App mit Next.js (diese Vorlage) und native App mit React Native (Expo) als eigenes Projekt. Kunden- und Händlerfunktionen gibt es in beiden, der Admin-Bereich nur im Web. Die Workflow-Skills (`/frontend`, `/qa`, `/deploy`) sind auf Next.js ausgelegt und werden für die App sinngemäß angewendet.
-- **Zahlungen:** Stripe Connect von Anfang an, Provision zunächst 0 %, später 10 %. Stripe übernimmt Identitäts- und Bankprüfung der Händler.
+- **Zahlungen:** Stripe Connect von Anfang an, 10 % Provision zzgl. USt. auf den Warenwert ab Start, alle Stripe-Gebühren inklusive (Entscheidung 2026-12-18, PROJ-9). Stripe übernimmt Identitäts- und Bankprüfung der Händler.
 - **Händlerprüfung:** manuell durch Admins (Gewerbenachweis und lokale Wertschöpfung) — bewusst „Do things that don't scale“
 - **Startregion:** Ostholstein und Lübeck. Weitere Regionen sollen ohne Umbau möglich sein.
 - **Design-System:** siehe `docs/design-system.md` (Schrift Lokaly Sans, Akzentfarbe Tealy). Logos in `assets/logos/`, Schriftdateien in `assets/fonts/LokalySans/`.
@@ -78,7 +77,6 @@ Hinweis: Ein Start im Frühjahr liegt vor der Hauptsaison, Touristenkäufe sind 
 - Eigene Produkte von LOKALY (Ausnahme: LOKALY-Geschenkkarten, PROJ-45 bis 48)
 - Anfertigung auf Bestellung oder Personalisierung (bewusste Abgrenzung zu Etsy)
 - Eigene Logistik oder Versanddienst durch LOKALY
-- Provision im MVP
 - Vollständige Warenwirtschaft (Einkauf, Lieferanten, Inventur, Buchhaltungsexport) — bewusst verworfen zugunsten eines kompakten Kassensystems (P1)
 - Admin-Panel in der App
 - Aktive Vermarktung außerhalb von Ostholstein und Lübeck (Verkäufer:innen von außerhalb dürfen sich aber anmelden; LOKALY entscheidet im Einzelfall über die Freigabe)

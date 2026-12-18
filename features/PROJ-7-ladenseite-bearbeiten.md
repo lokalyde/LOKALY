@@ -150,7 +150,7 @@ Die öffentliche Ladenseite selbst baut PROJ-12. PROJ-7 legt fest, **was** dort 
 |----------|-----------|------|
 | Verkäufer:innen veröffentlichen selbst, sobald Pflichtangaben da sind; keine erneute Admin-Prüfung | Geprüft wurde bei der Freigabe (PROJ-6); kein Warten, weniger Arbeit für Admins; Eingriff bleibt über „Zugang entziehen“ | 2026-12-14 |
 | Pflicht zum Veröffentlichen: Name, Adresse, Gewerk, Geschichte (mind. 150 Zeichen), mind. ein Foto als Titelbild | Fast alles kommt aus dem Antrag; genug für eine glaubwürdige Seite; Porträt, Logo, Öffnungszeiten, Highlights bleiben freiwillig | 2026-12-14 |
-| Veröffentlichen ohne Produkte und ohne Stripe erlaubt | Läden können früh sichtbar werden; Produkte und Zahlung kommen mit eigenen Features | 2026-12-14 |
+| Veröffentlichen ohne Produkte und ohne Stripe erlaubt | Läden können früh sichtbar werden; Produkte und Zahlung kommen mit eigenen Features. **Teilweise ersetzt durch PROJ-9 (2026-12-18): Veröffentlichen erst mit eingerichteten Auszahlungen.** | 2026-12-14 |
 | Änderungen sind nach dem Speichern sofort live, Bereich für Bereich (Airbnb-Vorbild) | Einfach und schnell, wichtig z. B. für kurzfristig geänderte Öffnungszeiten | 2026-12-14 |
 | Sonderzeiten: Einzeltage (geschlossen oder andere Zeiten) und Urlaub von–bis, nur Anzeige | Deckt Feiertage, verkaufsoffene Sonntage und Betriebsferien ab; Verkauf pausieren gehört zu Warenkorb/Checkout | 2026-12-14 |
 | Name und Adresse frei änderbar, Admins werden über Protokoll und Hinweis informiert | Keine Wartezeit, aber ein Umzug aus der Region oder ein neuer Name fallen auf | 2026-12-14 |
