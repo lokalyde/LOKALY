@@ -24,7 +24,7 @@
 | PROJ-5 | Händler-Registrierung mit Gewerbenachweis | „Verkäufer:in werden“: mehrstufiger Antrag (Airbnb-Vorbild) mit Laden, Highlights, Öffnungszeiten, Gewerk, Fotos und Gewerbeanmeldung; Web und App | P0 | PROJ-2, PROJ-3 | Approved | [Spec](PROJ-5-verkaeuferin-werden-antrag.md) | 2026-12-07 |
 | PROJ-6 | Admin-Panel: Händler prüfen und freigeben | Prüfung von Gewerbenachweis und Wertschöpfung, Freigabe/Ablehnung | P0 | PROJ-4, PROJ-5 | Deployed | [Spec](PROJ-6-haendler-pruefen-und-freigeben.md) | 2026-12-07 |
 | PROJ-7 | Ladenseite bearbeiten | Shop-Editor nach Vorbild des Airbnb-Inserate-Editors: übernimmt die Antragsangaben, Geschichte, Fotos, Adresse, Highlights, Öffnungszeiten inkl. Sonderzeiten | P0 | PROJ-5, PROJ-6 | Deployed | [Spec](PROJ-7-ladenseite-bearbeiten.md) | 2026-12-07 |
-| PROJ-8 | Versand- und Abholoptionen pro Shop | Händler legt fest: Versand, Abholung oder beides, inkl. Versandkosten | P0 | PROJ-7 | In Progress | [Spec](PROJ-8-versand-und-abholung.md) | 2026-12-07 |
+| PROJ-8 | Versand- und Abholoptionen pro Shop | Händler legt fest: Versand, Abholung oder beides, inkl. Versandkosten | P0 | PROJ-7 | Approved | [Spec](PROJ-8-versand-und-abholung.md) | 2026-12-07 |
 | PROJ-9 | Stripe-Connect-Einrichtung für Händler | Händler verbindet Stripe-Konto (Identität, IBAN), Provision 0 % | P0 | PROJ-5 | Roadmap | – | 2026-12-07 |
 | PROJ-10 | Produktverwaltung | Produkte mit Fotos (auch per Handykamera), Preis, Beschreibung, Kategorie, Bestand; Kennzeichnung alkoholischer Getränke (Altersprüfung) | P0 | PROJ-7 | Roadmap | – | 2026-12-07 |
 | PROJ-11 | Produktvarianten | Einfache Attribute wie Farbe/Größe mit eigenem Bestand | P0 | PROJ-10 | Roadmap | – | 2026-12-07 |

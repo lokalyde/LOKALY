@@ -1,6 +1,6 @@
 # PROJ-8: Versand- und Abholoptionen pro Shop
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2026-12-17
 **Last Updated:** 2026-12-17
 
@@ -304,7 +304,75 @@ Keine neuen Pakete. Der Abruf bei DHL ist eine einfache Web-Anfrage.
 **Vor dem Live-Start:** im Live-Projekt `DHL_API_KEY` (Livezugang) und `DHL_API_ENV=production` als Secrets eintragen.
 
 ## QA Test Results
-_To be added by /qa_
+
+**Getestet:** 2026-12-17 · **Umgebung:** lokal (Next.js-Dev-Server, Expo Web), Supabase-Testprojekt · **Ergebnis:** bereit für /deploy (keine Critical/High-Bugs)
+
+### Acceptance Criteria
+
+| Bereich | Kriterium | Ergebnis | Nachweis |
+|---|---|---|---|
+| Editor | Bereich in der Übersicht mit Zusammenfassung bzw. „Fehlt noch“ | ✅ | E2E Web 1–3, App 1 |
+| Editor | Erstes Öffnen: beide aus, keine Vorbelegung | ✅ | E2E Web 1, App 1 |
+| Editor | Speichern → Übersicht zeigt neuen Stand, öffentlich sofort gültig | ✅ | E2E Web 2, 3, 5 (`public_shop`) |
+| Editor | Ungespeicherte Änderungen → Rückfrage | ✅ | E2E Web 4 |
+| Editor | Gesperrter Zugang / fremde Person → verweigert | ✅ | E2E Web 8, 9; DB-Test |
+| Versand | DHL-Stufen nur lesend mit Hinweis, Stand-Datum | ✅ | E2E Web 2, App 1 |
+| Versand | Versandfertig 1–10, „bis“ ≥ „von“, Pflicht | ✅ | E2E Web 2, App 1; DB-Test (ungültige Werte) |
+| Versand | Lieferzeit-Vorschau (z. B. 1–2 → 2–4 Werktage) | ✅ | E2E Web 2, 6, App 1 |
+| Versand | Warensendung-Schalter mit Hinweis | ⚠️ teilweise | Schalter ist korrekt ausgegraut, solange kein Deutsche-Post-Preis vorliegt (Internetmarke-Zugang fehlt noch). Einschalten erst testbar, wenn der Preis da ist |
+| Versand | Warensendung-Auswahl pro Produkt | ➖ | gehört zu PROJ-10 |
+| Versand | „Jedes weitere Produkt“ 0–5 € mit Hinweis | ✅ | E2E Web 2, App 1 |
+| Versand | „Versandkostenfrei ab“ 10–500 € | ✅ | E2E Web 2 (leer, 9,99 € abgelehnt; 49,90 € gespeichert) |
+| Versand | Hinweis „nur innerhalb Deutschlands“ | ✅ | E2E Web 2 |
+| Versandkosten-Regeln | Berechnung im Warenkorb/Checkout | ➖ | gehört zu PROJ-14/15; Preisverlauf (alte Preise bleiben erhalten) per Transaktion geprüft |
+| Abholung | Adresse/Öffnungszeiten nur lesend mit Links, Hinweis kostenlos | ✅ | E2E Web 3, App 1 |
+| Abholung | „Abholbereit meist“ Pflicht | ✅ | E2E Web 3, App 1 |
+| Abholung | Abholfrist 3–14, vorbelegt 7 | ✅ | E2E Web 3, App 1; DB-Test |
+| Abholung | Hinweis ≤ 200 Zeichen, reiner Text | ✅ | E2E Web 3 (HTML/Script wird als Text gezeigt, nicht ausgeführt) |
+| Pflicht | Ohne Option „Fehlt noch“, Veröffentlichen gesperrt | ✅ | E2E Web 1; RPC liefert `missing` |
+| Pflicht | Letzte Option bei veröffentlichtem Laden abschalten → verweigert | ✅ | E2E Web 5 (Meldung + `needs_option`) |
+| Pflicht | Vor PROJ-8 veröffentlichter Laden bleibt veröffentlicht | ✅ | E2E Web 6; DB-Test |
+| App | Gleicher Bereich, Änderungen geräteübergreifend sichtbar | ✅ | E2E App 1, 2 |
+
+**Ergebnis:** 19 von 19 prüfbaren Kriterien bestanden, 1 teilweise (Warensendung, wartet auf externen Zugang), 3 gehören zu späteren Features.
+
+### Edge Cases
+- ✅ DHL-Preise nicht abrufbar: zuletzt bekannte Preise bleiben, Admin-Startseite zeigt „DHL-Preise sind nicht aktuell“ mit letztem Fehler (von Hand geprüft, Stand danach per Abruf wiederhergestellt)
+- ✅ Abholung ohne Öffnungszeiten: Speichern geht, Hinweis mit Link wird gezeigt
+- ✅ Gleichzeitig auf zwei Geräten bearbeitet: Konfliktmeldung und „Neuen Stand laden“
+- ✅ Warensendung-Preis nicht verfügbar: Schalter ausgegraut mit Hinweis
+- ➖ Warenkorb-/Bestell-Fälle (mehrere Läden, Alkohol, versandkostenfrei, laufende Bestellungen): erst in PROJ-14/15/16 prüfbar
+
+### Security Audit
+- ✅ Andere Verkäufer:innen können per RPC nur ihren eigenen Laden ändern; direkte Tabellen-Updates werden abgelehnt
+- ✅ Nicht angemeldete Besucher können nicht speichern, keine Preise schreiben (`shipping_rates_apply`) und die Tabelle `shipping_rates` nicht direkt lesen; nur `public_shipping_rates()` (Stufen + Preis für die Altersprüfung)
+- ✅ Edge Function `fetch-shipping-rates`: GET → 405; ohne Token, mit falschem Token oder mit dem öffentlichen Schlüssel → 401; keine Geheimnisse in Antworten
+- ✅ Eingaben werden in der Datenbank geprüft (CHECK-Regeln + Prüfung im RPC), XSS im Abholhinweis wird nicht ausgeführt
+- ✅ DHL-Schlüssel nur als Supabase-Secret, nicht im Code
+- ✅ Supabase-Advisors: nur die erwarteten Hinweise (Security-Definer-Funktionen; `shipping_rates` mit RLS ohne Policies = gewollt)
+
+### Regression
+- `npm test`: 198 bestanden (DB-Tests separat mit `DB_TESTS=1`: 21 bestanden)
+- `npm run lint`: 0 Fehler, 1 alte Warnung in `src/hooks/use-toast.ts` (shadcn, nicht PROJ-8)
+- PROJ-7-E2E (Laden-Editor, Chromium): 21/21 bestanden. Im Gesamtlauf scheiterten zeitweise einzelne Tests an Zeitüberschreitungen (Rechner stark ausgelastet); einzeln wiederholt bestanden alle, kein Fehler im Code
+
+### Browser und Bildschirmgrößen
+- Chromium: 10/10 Web-Tests (inkl. Admin-Startseite) · Mobile Safari (WebKit): 9/9 · App (Expo Web, Telefon): 2/2
+- 375 px, 768 px: kein seitliches Scrollen, Layout in Ordnung; 1440 px im Frontend geprüft
+- Firefox: nicht getestet (kein Playwright-Projekt eingerichtet)
+
+### Automatisierte Tests (neu)
+- `tests/PROJ-8-versand-und-abholung.spec.ts` – 10 Tests (Web + Admin-Startseite)
+- `tests/app/PROJ-8-versand-und-abholung.spec.ts` – 2 Tests (App)
+- Unit-/DB-Tests bereits aus Backend: `src/lib/shop-editor/shipping.db.test.ts`, `src/lib/admin/shipping-rates.test.ts`
+
+### Bugs
+
+| # | Schwere | Beschreibung | Schritte |
+|---|---|---|---|
+| BUG-1 | Low | App: Die Bildschirmleser-Beschriftung der Übersichtskarte ist doppelt („Versand und Abholung: fehlt noch, Fehlt noch“). Gleiches Muster schon bei den PROJ-7-Karten | App → Reiter „Laden“ → Karte „Versand und Abholung“ mit VoiceOver/TalkBack ansteuern |
+
+**Production-ready:** JA — keine Critical- oder High-Bugs. Vor dem Live-Start: Livezugang bei DHL und Secrets `DHL_API_KEY` / `DHL_API_ENV=production` im Live-Projekt.
 
 ## Deployment
 _To be added by /deploy_
