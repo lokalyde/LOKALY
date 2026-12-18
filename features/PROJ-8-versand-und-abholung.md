@@ -1,6 +1,6 @@
 # PROJ-8: Versand- und Abholoptionen pro Shop
 
-## Status: Approved
+## Status: Deployed
 **Created:** 2026-12-17
 **Last Updated:** 2026-12-17
 
@@ -100,14 +100,15 @@ Jede Verkäufer:in legt in ihrem Laden-Editor fest, ob sie **verschickt**, **Abh
 - [x] **Voraussetzung (geklärt 2026-12-17):** Ja – der Produktkatalog von „DHL Parcel DE Private Shipping“ liefert Bruttopreise, Höchstgewicht/-maße und Zusatzservices (Testzugang geprüft). Ursprüngliche Frage: Gibt es eine offizielle DHL-/Deutsche-Post-Schnittstelle, die aktuelle Privatkunden-Preise liefert? Gründer-Entscheidung: nur mit Schnittstelle. Falls es keine gibt → `/refine PROJ-8` (Alternative z. B. zentrale Preisliste von LOKALY gepflegt). Hinweis des Gründers: DHL bietet mindestens eine Schnittstelle zum Erstellen von Versandmarken mit ausführlicher Dokumentation und Zugangsschlüsseln (DHL-Entwicklerportal). `/architecture` prüft, ob sie oder eine andere DHL-Schnittstelle auch die Privatkunden-Preise liefert.
   - **Recherche 2026-12-17 (/architecture):** Für DHL Paket/Päckchen gibt es keine dokumentierte Preis-Schnittstelle. „Parcel DE Shipping“ (Versandmarken für Geschäftskunden) liefert nur Etikett und Sendungsnummer, keinen Preis, und rechnet über den Geschäftskundenvertrag ab. Die „Products API“ (Internetmarke) liefert Preise nur für Briefprodukte. **Kandidat:** „DHL Parcel DE Private Shipping“ (Privatkunden-Versand für Plattformen) hat einen Produktkatalog (täglich abrufen); ob er Preise enthält, ist nicht dokumentiert.
   - **Nächster Schritt (Gründer):** Registrierung im DHL-Entwicklerportal, Testzugang für „DHL Parcel DE Private Shipping“; dann prüfen, ob der Katalog Päckchen/Paket mit Preisen liefert. Danach `/architecture PROJ-8` fortsetzen. Fallback, falls nein: zentrale Preisliste, die der Gründer einmal im Jahr im Admin-Panel pflegt (Gründer muss zustimmen).
-- [ ] Bei DHL nachfragen: Darf LOKALY den Katalog von „Private Shipping“ nutzen, um Käufer:innen Versandkosten anzuzeigen, und dürfen gewerbliche Verkäufer:innen später darüber Versandmarken zu Privatkundenpreisen erstellen? (In den gefundenen Bedingungen kein Verbot für Gewerbetreibende, nur Weiterverkauf von Marken verboten; nicht ausdrücklich bestätigt.)
+- [ ] Bei DHL nachfragen (Anfrage über das Kontaktformular gestellt am 2026-12-18, inkl. Frage zu den „PS“-Preisen; Antwort ausstehend): Darf LOKALY den Katalog von „Private Shipping“ nutzen, um Käufer:innen Versandkosten anzuzeigen, und dürfen gewerbliche Verkäufer:innen später darüber Versandmarken zu Privatkundenpreisen erstellen? (In den gefundenen Bedingungen kein Verbot für Gewerbetreibende, nur Weiterverkauf von Marken verboten; nicht ausdrücklich bestätigt.)
 - [x] (geklärt, siehe Tech Design) Welche DHL-/Post-Produkte genau als Stufen (z. B. Kleinpaket/Warensendung, Päckchen S, Päckchen M, Paket 2/5/10/31,5 kg)? Abhängig davon, was die Schnittstelle liefert
 - [x] (geklärt: Service „ASP“ Alterssichtprüfung ab 16/18, ein Preis, im Test 1,99 €) Preis und Name des DHL-Zusatzservice für die Altersprüfung (ab 16 / ab 18, z. B. Bier/Wein vs. Spirituosen) – ein Zuschlag für alles oder je nach Produkt?
 - [ ] **Neues Feature vorschlagen:** einmalige Altersprüfung im Kundenkonto per Ausweis/Reisepass/amtlichem Dokument, danach Alkoholkauf ohne erneute Prüfung. Rechtlich zu klären: ersetzt das beim Versand die Altersprüfung an der Haustür (Jugendschutzgesetz, Versandhandel)? Darf/soll die Ausweiskopie gespeichert werden (DSGVO, Personalausweisgesetz) oder besser ein Dienst zur Altersprüfung? Bis dahin gilt im Versand immer der DHL-Zuschlag.
 - [ ] Die günstigeren Varianten im Katalog mit Kürzel „PS“ (z. B. Paket 2 kg 5,99 € statt 6,19 €): Was ist die Bedingung (vermutlich Einlieferung an Packstation/Paketshop)? Bis zur Klärung gelten die Standardpreise
 - [ ] Der Katalog weist für nationale Päckchen/Pakete 0 % MwSt aus. Wie wird Versand auf der Rechnung der Verkäufer:in besteuert (folgt die Umsatzsteuer der Ware)? → steuerlich klären vor PROJ-15
 - [ ] Zugang zur **Deutsche Post INTERNETMARKE / Products API** beantragen (Formular deutschepost.de/formular-ima, Portokasse nötig, Freischaltung bis 24 h), um den Warensendung-Preis abzurufen. Bis dahin bleibt die Warensendung-Option ausgegraut
-- [ ] Livezugang („Production“) für Private Shipping bei DHL beantragen (Freischaltung von Hand) und prüfen, ob die Livepreise den Testpreisen entsprechen → vor /deploy
+- [x] Livezugang („Production (Europe)“) für Private Shipping bei DHL freigeschaltet (2026-12-18, sofort aktiviert; derselbe Schlüssel wie im Test)
+- [ ] Beim Live-Start (eigenes Live-Projekt) prüfen, ob die Livepreise den Testpreisen entsprechen (erster Abruf mit `DHL_API_ENV=production`)
 - [ ] Rechtstexte: Lieferzeitangabe und Versandkosten-Hinweis passend zu PROJ-26 (AGB) formulieren
 
 ## Decision Log
@@ -375,4 +376,23 @@ Keine neuen Pakete. Der Abruf bei DHL ist eine einfache Web-Anfrage.
 **Production-ready:** JA — keine Critical- oder High-Bugs. Vor dem Live-Start: Livezugang bei DHL und Secrets `DHL_API_KEY` / `DHL_API_ENV=production` im Live-Projekt.
 
 ## Deployment
-_To be added by /deploy_
+**Umgebung:** Testumgebung
+**Deployed:** 2026-12-18
+**Shop:** https://test.lokaly.de (Bereich unter `/konto/laden/versand`)
+**Backend:** Supabase-Projekt „LOKALY Test“ (`qtmkqdovskvviccecucg`)
+**Commit:** `f2d7c64` auf `main` (Vercel baut jeden Push auf `main` automatisch)
+
+**Vor der Bereitstellung geprüft**
+- `npm run build` ohne Fehler; `npm run lint` 0 Fehler (1 alte Warnung in einer shadcn-Datei).
+- QA bestanden (Approved), keine Critical/High-Bugs.
+- Keine Geheimnisse im Repository. Der DHL-Schlüssel liegt nur als Supabase-Secret (`DHL_API_KEY`); Vercel braucht keine neue Umgebungsvariable.
+- Migration `shipping_and_pickup` eingespielt, Edge Function `fetch-shipping-rates` bereitgestellt, nächtlicher Abruf (`fetch-shipping-rates-daily`) aktiv; letzter erfolgreicher Abruf 2026-12-18 03:30 Uhr, 8 aktuelle Preise.
+
+**Nach der Bereitstellung geprüft**
+- test.lokaly.de lädt; `/konto/laden/versand` leitet ohne Anmeldung zur Anmeldung.
+- PROJ-8-E2E-Tests direkt gegen test.lokaly.de, Chrome und Mobile Safari: 18/18 bestanden. Testkonten danach gelöscht.
+
+**Hinweise**
+- Die Testumgebung nutzt den DHL-Testzugang (Sandbox). Der Livezugang ist bei DHL freigeschaltet (2026-12-18); im künftigen Live-Projekt `DHL_API_KEY` und `DHL_API_ENV=production` als Secrets eintragen.
+- DHL-Anfrage zur Nutzung durch einen Marktplatz gestellt (2026-12-18), Antwort ausstehend.
+- BUG-1 (Low) offen, siehe QA.
