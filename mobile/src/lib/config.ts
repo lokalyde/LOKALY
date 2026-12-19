@@ -8,6 +8,7 @@ type Extra = {
   googleWebClientId: string
   googleIosClientId: string
   websiteUrl: string
+  stripePublishableKey: string
 }
 
 const extra = (Constants.expoConfig?.extra ?? {}) as Partial<Extra>
@@ -19,6 +20,7 @@ export const appConfig: Extra = {
   googleWebClientId: extra.googleWebClientId ?? '',
   googleIosClientId: extra.googleIosClientId ?? '',
   websiteUrl: extra.websiteUrl ?? 'https://lokaly.de',
+  stripePublishableKey: /^pk_(test|live)_/.test(extra.stripePublishableKey ?? '') ? (extra.stripePublishableKey as string) : '',
 }
 
 export const configOk = Boolean(appConfig.supabaseUrl && appConfig.supabasePublishableKey)

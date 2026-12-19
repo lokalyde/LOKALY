@@ -32,6 +32,10 @@ export const SECTION_TEXTS: Record<SectionId, { heading: string; intro: string }
     heading: 'Versand und Abholung',
     intro: 'Wie kommen deine Produkte zu Kund:innen? Du brauchst mindestens eine Möglichkeit, um deinen Laden zu veröffentlichen.',
   },
+  auszahlungen: {
+    heading: 'Auszahlungen',
+    intro: 'Damit du Geld aus Bestellungen bekommst, richtest du hier deine Auszahlungen über unseren Zahlungspartner Stripe ein. Du brauchst sie, um deinen Laden zu veröffentlichen.',
+  },
   sichtbarkeit: {
     heading: 'Sichtbarkeit',
     intro: 'Veröffentlichte Läden sehen alle auf LOKALY. Offline nehmen kannst du ihn jederzeit, deine Angaben bleiben erhalten.',

@@ -100,3 +100,13 @@ export function checkPublicEnv(): { ok: true; env: PublicEnv } | { ok: false; pr
     throw error
   }
 }
+
+/**
+ * PROJ-9: Public Stripe key for the embedded payout forms (pk_test_… in the test
+ * environment). Optional on purpose: without it only the payouts section shows a notice,
+ * the rest of LOKALY keeps working.
+ */
+export function getStripePublishableKey(): string | null {
+  const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+  return key && /^pk_(test|live)_/.test(key) ? key : null
+}

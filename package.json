@@ -44,6 +44,8 @@
     "@radix-ui/react-toast": "^1.2.15",
     "@radix-ui/react-toggle": "^1.2.4",
     "@radix-ui/react-tooltip": "^1.2.8",
+    "@stripe/connect-js": "^3.5.1",
+    "@stripe/react-connect-js": "^3.5.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.39.3",
     "class-variance-authority": "^0.7.1",

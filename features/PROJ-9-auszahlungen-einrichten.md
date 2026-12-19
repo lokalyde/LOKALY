@@ -1,8 +1,8 @@
 # PROJ-9: Auszahlungen einrichten (Stripe Connect)
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-18
-**Last Updated:** 2026-12-18
+**Last Updated:** 2026-12-19
 
 ## Dependencies
 - Requires: PROJ-5 (Antrag) – Firmen- und Kontaktdaten, die bei der Einrichtung vorbefüllt werden
@@ -110,7 +110,7 @@ Nach der Einrichtung sehen Verkäufer:innen in LOKALY ihr Guthaben, ihre Auszahl
 - [ ] **Stripe-Kosten prüfen** (`/architecture`): Gebühren für eingebettete Konten (pro aktivem Konto und Monat, pro Auszahlung) und pro Zahlung je Zahlungsart; deckt 10 % des Warenwerts sie auch bei kleinen Bestellungen und mit Versandanteil?
 - [ ] **Haftung bei negativem Guthaben** (Erstattung oder Rückbuchung, wenn das Guthaben nicht reicht): Wer trägt das Risiko, darf Stripe vom Bankkonto der Verkäufer:in einziehen? → `/architecture`, Regeln in PROJ-15/16
 - [ ] **Freigabe nach „versendet“/„abgeholt“:** Wie lange darf Stripe Geld zurückhalten (Höchstdauer)? Was passiert mit Geld aus Abholbestellungen, die nie abgeholt werden? → `/architecture`, PROJ-16
-- [ ] **App:** Welche eingebetteten Stripe-Bausteine das React-Native-SDK schon kann (Einrichtung sicher; Auszahlungen und Kontoverwaltung prüfen) → zu Beginn von /frontend prüfen, Ausweichweg siehe Tech Design
+- [x] **App:** Welche eingebetteten Stripe-Bausteine das React-Native-SDK schon kann → geklärt in /frontend (2026-12-19): Einrichtung und Auszahlungen (inkl. Bankkonto und Rhythmus) ja; Kontoverwaltung nein; Hinweisbanner gibt es im SDK, wird in der installierten Version 0.81 aber nicht exportiert. Siehe Implementation Notes
 - [ ] **Rechtlich:** Bei getrennter Zahlung und Weitergabe nimmt LOKALY das Geld zuerst selbst an. Klären, wie LOKALY als neutraler Marktplatz auftritt (Vertragspartner:in der Kund:innen bleibt die Verkäufer:in; Angaben auf Kontoauszug und Beleg) → mit PROJ-15/26
 - [ ] **Stripe-Kontokonfiguration bestätigen:** „Stripe sammelt Angaben“ zusammen mit „kein Stripe-Dashboard“ und „LOKALY zahlt Gebühren“ beim Anlegen im Testmodus prüfen; falls Stripe die Kombination nicht zulässt, zurück zu /architecture
 - [ ] **Haltedauer:** Wie lange darf LOKALY Geld vor der Weitergabe halten, bevor Stripe Einschränkungen macht? → vor PROJ-15 klären
@@ -148,6 +148,12 @@ Nach der Einrichtung sehen Verkäufer:innen in LOKALY ihr Guthaben, ihre Auszahl
 | Auszahlungsrhythmus über Stripes Auszahlungs-Baustein, Standard täglich beim Anlegen | Stripe bietet täglich/wöchentlich/monatlich schon an; kein eigener Bau | 2026-12-18 |
 | App: Stripe-SDK für React Native; nicht unterstützte Bausteine öffnen die LOKALY-Webseite im In-App-Browser | Stripe verbietet seine Bausteine in eingebetteten Webansichten und empfiehlt für fehlende Bausteine den Browser | 2026-12-18 |
 | Testmodus von Stripe in der Testumgebung | Keine echten Zahlungen oder Ausweise beim Testen; Livemodus erst im Live-Projekt | 2026-12-18 |
+| Eine Server-Funktion `payouts` mit zwei Aktionen („status“, „session“) für Web und App | Web und App nutzen dieselbe Stelle; der Browser ruft sie mit der eigenen Anmeldung auf, der geheime Stripe-Schlüssel bleibt in Supabase | 2026-12-19 |
+| Status-Spalten `payout_*` am Laden, fehlende Spalten gelten als „nicht eingerichtet“ | Gleiches Muster wie PROJ-8 (`ship_*`); das Frontend funktioniert schon vor dem Backend | 2026-12-19 |
+| Öffentlicher Stripe-Schlüssel `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, für Web und App derselbe, bewusst optional | Fehlt er, zeigt nur der Bereich „Auszahlungen“ einen Hinweis; der Rest von LOKALY läuft weiter. Die App liest ihn wie die Supabase-Werte aus `.env.local` | 2026-12-19 |
+| App: Stripe-SDK ohne Expo-Plugin, in Expo Go und in der Browser-Vorschau Link zu lokaly.de | Das Plugin richtet nur Apple Pay/Google Pay ein (verlangt eine Apple-Händler-ID); die Connect-Bausteine brauchen es nicht. Expo Go enthält den Stripe-Code nicht | 2026-12-19 |
+| App: „Firmendaten bei Stripe“ öffnet lokaly.de im Browser, Bankkonto und Rhythmus bleiben in der App | Die Kontoverwaltung fehlt im SDK; Bankkonto und Rhythmus stecken im Auszahlungs-Baustein, den das SDK kann | 2026-12-19 |
+| Hinweisbanner nur im Web; in der App die eigene Liste „Stripe braucht …“ und „Fehlende Angaben nachreichen“ (öffnet die Einrichtung) | Banner wird vom SDK 0.81 nicht exportiert; die Einrichtung fragt fehlende Angaben genauso ab | 2026-12-19 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
@@ -229,6 +235,36 @@ Die Stripe-Bausteine werden an die LOKALY-Gestaltung angepasst (Schrift Lokaly S
 3. Den Benachrichtigungs-Empfänger (Webhook) bei Stripe eintragen; dessen Geheimnis ebenfalls als Supabase-Secret.
 4. In den Stripe-Einstellungen Branding (Logo, Farbe) und Support-Kontakt hinterlegen.
 5. Vor dem Live-Start: Stripe prüft das LOKALY-Konto; Livemodus-Schlüssel im Live-Projekt.
+
+## Implementation Notes (Frontend, 2026-12-19)
+
+**Gemeinsam (Web und App), `shared/shop-editor/payouts.ts`:**
+- Status aus den Stripe-Angaben: „Fehlt noch“, „In Prüfung“, „Eingerichtet“, „Stripe braucht etwas von dir“, „Auszahlungen pausiert“, „Zahlungen gestoppt“, „Stripe kann dein Konto nicht freischalten“; Texte dazu, Stripe-Anforderungen in einfachen Worten (z. B. „Ausweis oder Reisepass“), Frist
+- `Shop.payouts` (aus den Spalten `payout_*`, fehlend = nicht eingerichtet); neuer Bereich „Auszahlungen“ in der Gruppe „Verkauf“ (Pflichtangabe)
+- „Fehlt noch: Auszahlungen“ sperrt „Laden veröffentlichen“, solange Stripe keine Zahlungen annimmt
+- Aufruf der Server-Funktion `payouts` (Aktionen `status` und `session`) mit Fehlerwörtern `gesperrt`, `kein-zugang`, sonst „Stripe ist gerade nicht erreichbar …“
+- LOKALY-Gestaltung für die Stripe-Formulare (Tealy, Ink, 8 px Rundung, Lokaly Sans im Web)
+
+**Web (`/konto/laden/auszahlungen`):**
+- Status mit Erklärung, „Das brauchst du“ (Ausweis, Firmenangaben, IBAN), „Auszahlungen einrichten“ bzw. „Einrichtung fortsetzen“
+- Stripe-Einrichtung eingebettet (deutsch), „Später weitermachen“; Status wird beim Öffnen und nach dem Schließen frisch geholt
+- „Stripe braucht etwas“/„gestoppt“/„pausiert“: Liste mit Frist, Stripe-Hinweisbanner, „Fehlende Angaben nachreichen“
+- Eingerichtet: „Wartet auf Versand oder Abholung“ (bis PROJ-15 immer 0 €), Stripe-Auszahlungen (Guthaben, Liste mit Details, Rhythmus, Bankkonto mit Stripes Code-Bestätigung), „Firmendaten bei Stripe“ (Kontoverwaltung)
+- Übersicht: Karte „Auszahlungen“ mit Status; veröffentlichte Läden ohne Auszahlungen zeigen „Dein Laden ist noch nicht bestellbar“ (auch im Bereich „Sichtbarkeit“)
+- Stripe nicht erreichbar: Hinweis plus „Erneut versuchen“, Einrichten gesperrt; fehlt der Stripe-Schlüssel: Hinweis „Auszahlungen können gerade nicht eingerichtet werden …“
+- Schriftdateien für die Stripe-Formulare unter `public/fonts/`
+
+**Admin:** Detailseite einer Verkäufer:in zeigt „Auszahlungen: <Status>“ (nur lesend, ohne Bank- oder Ausweisdaten).
+
+**App (Reiter „Laden“ → „Auszahlungen“):** gleicher Aufbau; Einrichtung (Vollbild von Stripe) und Auszahlungen über `@stripe/stripe-react-native` 0.81; „Firmendaten auf lokaly.de ändern“ öffnet die Webseite; in Expo Go und der Browser-Vorschau führt ein Knopf zu lokaly.de. Hinweis „noch nicht bestellbar“ in Übersicht und „Sichtbarkeit“.
+
+**Pakete:** Web `@stripe/connect-js`, `@stripe/react-connect-js`; App `@stripe/stripe-react-native`, `react-native-webview` (neuer Entwicklungs-Build nötig).
+
+**Für /backend offen:**
+- Spalten `payout_*` am Laden und in `shop_editor_state` bzw. `admin_seller_review_detail` (`payout_has_account`, `payout_charges_enabled`, `payout_payouts_enabled`, `payout_details_submitted`, `payout_requirements`, `payout_deadline`, `payout_disabled_reason`, `payout_held_cents`, `payout_updated_at`)
+- Server-Funktion `payouts` (Antwort `{ payouts: {payout_*} }` bzw. `{ clientSecret }`, Fehler `{ error: 'gesperrt' | 'kein-zugang' }`), Webhook-Funktion, Regel „Veröffentlichen nur mit Zahlungen“ in der Datenbank
+- E2E-Tests von PROJ-7/8, die Läden veröffentlichen, müssen die Test-Läden als „Zahlungen angenommen“ anlegen, sobald die Datenbank-Regel gilt
+- Umgebungsvariable `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` in `.env.local.example`, `.env.local` und Vercel (trägt der Gründer ein)
 
 ## QA Test Results
 _To be added by /qa_

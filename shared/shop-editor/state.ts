@@ -14,6 +14,7 @@ import {
   type Shop,
   type SpecialDraft,
 } from './shop'
+import { payoutsFromRow, type PayoutRow } from './payouts'
 import { EMPTY_RATES, EMPTY_SHIPPING, NEEDS_OPTION_MESSAGE, type ShippingRates, type ShippingSettings } from './shipping'
 
 /**
@@ -26,7 +27,8 @@ export const SHOP_MEDIA_BUCKET = 'shop-media'
 export const SIGNED_URL_SECONDS = 60 * 60
 
 export interface EditorStateRow {
-  shop: {
+  // PROJ-9: payout status columns (payout_*), see payouts.ts
+  shop: PayoutRow & {
     id: string
     name: string
     street: string
@@ -147,6 +149,7 @@ export function shopFromState(state: EditorStateRow, urlFor: (path: string) => s
     slug: s.slug,
     shipping: shippingFromRow(s),
     rates: ratesFromRow(state.shipping_rates),
+    payouts: payoutsFromRow(s),
   }
 }
 

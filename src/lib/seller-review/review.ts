@@ -1,3 +1,4 @@
+import type { PayoutAccount } from '@shared/shop-editor/payouts'
 import type { ApplicationStatus, SellerApplication } from '@shared/seller-application/application'
 
 /**
@@ -336,7 +337,7 @@ export interface ReviewDetail {
   /** The signed-in admin is the applicant (test application). */
   ownApplication: boolean
   /** Only for approved: shop access state. */
-  shop: { access: 'aktiv' | 'entzogen'; visibility: 'entwurf' | 'veroeffentlicht' } | null
+  shop: { access: 'aktiv' | 'entzogen'; visibility: 'entwurf' | 'veroeffentlicht'; payouts: PayoutAccount } | null
   decidedAt: string | null
   /** PROJ-7: last time the seller changed shop name or address (null = never). */
   nameAddressChangedAt: string | null

@@ -6,6 +6,7 @@ import {
   type TimeRange,
   type Weekday,
 } from '../seller-application/schemas'
+import { PAYOUT_STATUS_LABELS, payoutStatus, payoutsMissing, type PayoutAccount } from './payouts'
 import { deliverySummary, hasDeliveryOption, type ShippingRates, type ShippingSettings } from './shipping'
 
 /**
@@ -84,6 +85,8 @@ export interface Shop {
   shipping: ShippingSettings
   /** PROJ-8: current DHL price list (the same for every shop, read only) */
   rates: ShippingRates
+  /** PROJ-9: payout status reported by Stripe (no bank or ID data) */
+  payouts: PayoutAccount
 }
 
 // --- Sections ------------------------------------------------------------------------
@@ -100,6 +103,7 @@ export type SectionId =
   | 'oeffnungszeiten'
   | 'sonderzeiten'
   | 'versand'
+  | 'auszahlungen'
   | 'kontakt'
   | 'sichtbarkeit'
 
@@ -123,6 +127,7 @@ export const SECTIONS: SectionInfo[] = [
   { id: 'oeffnungszeiten', title: 'Öffnungszeiten', required: false, group: 'zeiten' },
   { id: 'sonderzeiten', title: 'Sonderzeiten', required: false, group: 'zeiten' },
   { id: 'versand', title: 'Versand und Abholung', required: true, group: 'verkauf' },
+  { id: 'auszahlungen', title: 'Auszahlungen', required: true, group: 'verkauf' },
   { id: 'kontakt', title: 'Kontakt für Kund:innen', required: false, group: 'kontakt' },
   { id: 'sichtbarkeit', title: 'Sichtbarkeit', required: false, group: 'kontakt' },
 ]
@@ -169,6 +174,7 @@ export function missingForPublish(shop: Shop): Missing[] {
   if (gallery(shop).length === 0) missing.push({ section: 'fotos', text: 'Mindestens ein Foto als Titelbild' })
   if (!shop.mainCraft) missing.push({ section: 'gewerk', text: 'Haupt-Gewerk' })
   if (!hasDeliveryOption(shop.shipping)) missing.push({ section: 'versand', text: 'Versand oder Abholung' })
+  if (payoutsMissing(shop.payouts)) missing.push({ section: 'auszahlungen', text: 'Auszahlungen' })
   return missing
 }
 
@@ -252,6 +258,11 @@ export function sectionSummary(shop: Shop, section: SectionId, today: string): S
     }
     case 'versand':
       return isMissing ? fehlt() : ok(deliverySummary(shop.shipping) ?? '')
+    case 'auszahlungen': {
+      const status = payoutStatus(shop.payouts)
+      const label = PAYOUT_STATUS_LABELS[status]
+      return status === 'eingerichtet' || status === 'in_pruefung' ? ok(label) : fehlt(label)
+    }
     case 'kontakt': {
       const shown = [shop.showPhone && shop.publicPhone && 'Telefon', shop.showEmail && shop.publicEmail && 'E-Mail'].filter(Boolean)
       if (shown.length) return ok(`${shown.join(' und ')} sichtbar`)

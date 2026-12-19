@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyOpeningHours } from '../seller-application/schemas'
 import { contactSchema, sectionSchemas, shippingSchema } from './schemas'
+import { EMPTY_PAYOUTS } from './payouts'
 import { EMPTY_RATES, EMPTY_SHIPPING } from './shipping'
 import {
   normalizeTime,
@@ -44,6 +45,7 @@ function shop(patch: Partial<Shop> = {}): Shop {
     slug: null,
     shipping: { ...EMPTY_SHIPPING, pickupEnabled: true, pickupReadyDays: 1 },
     rates: EMPTY_RATES,
+    payouts: { ...EMPTY_PAYOUTS, hasAccount: true, detailsSubmitted: true, chargesEnabled: true, payoutsEnabled: true },
     ...patch,
   }
 }
@@ -53,6 +55,17 @@ const day = (patch: Partial<SpecialDay>): SpecialDay => ({ id: 'd1', kind: 'tag'
 describe('missingForPublish', () => {
   it('is empty when everything needed is there', () => {
     expect(missingForPublish(shop())).toEqual([])
+  })
+  it('names the payouts while Stripe accepts no payments (PROJ-9)', () => {
+    expect(missingForPublish(shop({ payouts: EMPTY_PAYOUTS }))).toEqual([{ section: 'auszahlungen', text: 'Auszahlungen' }])
+    const checking = { ...EMPTY_PAYOUTS, hasAccount: true, detailsSubmitted: true }
+    expect(missingForPublish(shop({ payouts: checking })).map((m) => m.section)).toEqual(['auszahlungen'])
+  })
+  it('shows the payout status on the card (PROJ-9)', () => {
+    expect(sectionSummary(shop(), 'auszahlungen', '2027-01-01')).toEqual({ state: 'ok', text: 'Eingerichtet' })
+    expect(sectionSummary(shop({ payouts: EMPTY_PAYOUTS }), 'auszahlungen', '2027-01-01')).toEqual({ state: 'fehlt', text: 'Fehlt noch' })
+    const checking = { ...EMPTY_PAYOUTS, hasAccount: true, detailsSubmitted: true }
+    expect(sectionSummary(shop({ payouts: checking }), 'auszahlungen', '2027-01-01')).toEqual({ state: 'ok', text: 'In Prüfung' })
   })
   it('names story, photo and craft', () => {
     const m = missingForPublish(shop({ story: 'kurz', images: [], mainCraft: '' }))

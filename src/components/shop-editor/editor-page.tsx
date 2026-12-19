@@ -3,12 +3,14 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { ChevronRight, Lock } from 'lucide-react'
+import { canSell } from '@shared/shop-editor/payouts'
 import { LOCKED_MESSAGE, missingForPublish, type SectionId, type Shop } from '@shared/shop-editor/shop'
 import { Button } from '@/components/ui/button'
 import { EditorLink, EditorProvider, useEditor } from './editor-provider'
 import { AddressSection, ContactSection, CraftsSection, HighlightsSection, HoursSection, NameSection, StorySection } from './form-sections'
 import { PhotosSection, SingleImageSection } from './image-sections'
-import { ShopOverview } from './overview'
+import { PayoutsSection } from './payouts-section'
+import { NotSellingNotice, ShopOverview } from './overview'
 import { ShippingSection } from './shipping-section'
 import { DoneBar, SectionFrame } from './section-frame'
 import { SpecialDaysSection } from './special-days'
@@ -49,6 +51,8 @@ function Section({ id }: { id: SectionId }) {
       return <SpecialDaysSection />
     case 'versand':
       return <ShippingSection />
+    case 'auszahlungen':
+      return <PayoutsSection />
     case 'kontakt':
       return <ContactSection />
     case 'sichtbarkeit':
@@ -84,6 +88,7 @@ function VisibilitySection() {
             </ul>
           </div>
         )}
+        {published && !canSell(shop.payouts) && <NotSellingNotice className="mt-0" />}
         <VisibilityControls />
       </div>
     </SectionFrame>

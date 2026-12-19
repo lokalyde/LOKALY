@@ -27,6 +27,10 @@ const state: EditorStateRow = {
     slug: null,
     pickup_enabled: true,
     pickup_ready_days: 1,
+    payout_has_account: true,
+    payout_details_submitted: true,
+    payout_charges_enabled: true,
+    payout_payouts_enabled: true,
   },
   images: [
     { id: 'i2', kind: 'galerie', storage_path: 'u/b.jpg', position: 1, is_cover: false },
@@ -49,6 +53,19 @@ describe('shopFromState', () => {
   it('treats an unknown region as outside the start region', () => {
     expect(shopFromState({ ...state, shop: { ...state.shop, region: null } }, () => '').region).toBeNull()
     expect(shopFromState({ ...state, shop: { ...state.shop, region: 'hamburg' } }, () => '').region).toBeNull()
+  })
+})
+
+describe('payouts (PROJ-9)', () => {
+  it('counts as not set up when the answer has no payout fields yet', () => {
+    const older = { ...state.shop }
+    delete older.payout_has_account
+    delete older.payout_details_submitted
+    delete older.payout_charges_enabled
+    delete older.payout_payouts_enabled
+    const shop = shopFromState({ ...state, shop: older }, () => '')
+    expect(shop.payouts.chargesEnabled).toBe(false)
+    expect(editorErrorResult('missing', { shop }).message).toBe('Zum Veröffentlichen fehlt noch: Auszahlungen.')
   })
 })
 

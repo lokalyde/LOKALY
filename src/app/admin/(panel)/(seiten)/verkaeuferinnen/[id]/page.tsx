@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowLeft, FileQuestion, MailWarning } from 'lucide-react'
 import { STATUS_LABELS } from '@shared/seller-application/application'
+import { ADMIN_PAYOUT_LABELS, payoutStatus } from '@shared/shop-editor/payouts'
 import { EmptyState } from '@/components/admin/empty-state'
 import { ApplicationDetails } from '@/components/admin/seller-review/application-details'
 import { ApplicationFiles } from '@/components/admin/seller-review/application-files'
@@ -63,6 +64,11 @@ export default async function SellerReviewDetailPage({ params }: { params: Promi
             {overdue && <Badge className="rounded-full bg-destructive/10 font-semibold text-destructive hover:bg-destructive/10">Überfällig</Badge>}
             {detail.rejectionReason && <span>· Grund: {detail.rejectionReason}</span>}
           </div>
+          {detail.shop && (
+            <p className="text-sm text-pebble" data-testid="payout-status">
+              Auszahlungen: <span className="font-semibold text-ink">{ADMIN_PAYOUT_LABELS[payoutStatus(detail.shop.payouts)]}</span>
+            </p>
+          )}
         </div>
         {detail.nameAddressChangedAt && (
           <p className="rounded-xl bg-paper p-3 text-sm text-ink" role="status">

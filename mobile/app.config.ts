@@ -75,5 +75,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '',
     googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '',
     websiteUrl: process.env.EXPO_PUBLIC_WEBSITE_URL ?? 'https://lokaly.de',
+    // PROJ-9: public Stripe key (pk_…) for the embedded payout forms, same as the website's
+    stripePublishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '',
   },
 })

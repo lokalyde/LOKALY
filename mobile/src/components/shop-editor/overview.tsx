@@ -18,6 +18,7 @@ import {
   type SectionId,
   type Shop,
 } from '@shared/shop-editor/shop'
+import { canSell } from '@shared/shop-editor/payouts'
 import { ErrorAlert } from '@/components/lokaly/error-alert'
 import { PageTitle } from '@/components/lokaly/page-title'
 import { Placeholder } from '@/components/lokaly/placeholder'
@@ -143,6 +144,26 @@ function MissingList({ shop, title, className }: { shop: Shop; title: string; cl
   )
 }
 
+/** PROJ-9: A published shop whose payouts are missing or stopped cannot sell. */
+function NotSellingNotice({ shop, className }: { shop: Shop; className?: string }) {
+  if (shop.visibility !== 'veroeffentlicht' || canSell(shop.payouts)) return null
+  return (
+    <View className={cn('gap-2 rounded-xl bg-paper p-5', className)}>
+      <View className="flex-row items-center gap-2">
+        <Icon as={CircleAlert} size={20} strokeWidth={1.75} className="text-ink" />
+        <Text role="heading" className="flex-1 text-base font-semibold text-ink">
+          Dein Laden ist noch nicht bestellbar
+        </Text>
+      </View>
+      <Text className="text-base text-ink">Kund:innen sehen deinen Laden, können aber erst kaufen, wenn deine Auszahlungen eingerichtet sind.</Text>
+      <Pressable onPress={() => openSection('auszahlungen')} accessibilityRole="link" className="flex-row items-center gap-0.5 py-1">
+        <Text className="text-base font-semibold text-ink underline">Zu den Auszahlungen</Text>
+        <Icon as={ChevronRight} size={16} className="text-ink" />
+      </Pressable>
+    </View>
+  )
+}
+
 /** "Laden veröffentlichen" or "Laden offline nehmen" (asks first). */
 function VisibilityControls() {
   const { shop, run } = useEditor()
@@ -235,6 +256,7 @@ export function ShopOverview() {
         </View>
 
         <MissingList shop={shop} title="Das fehlt noch zum Veröffentlichen" className="mt-6" />
+        <NotSellingNotice shop={shop} className="mt-6" />
 
         <View className="mt-8 gap-10">
           {SECTION_GROUPS.map((group) => (
@@ -306,6 +328,7 @@ export function VisibilitySection() {
           )}
         </View>
         <MissingList shop={shop} title="Das fehlt noch:" />
+        <NotSellingNotice shop={shop} />
         <VisibilityControls />
       </View>
     </SectionFrame>

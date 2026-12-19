@@ -1,3 +1,4 @@
+import { payoutsFromRow, type PayoutRow } from '@shared/shop-editor/payouts'
 import type { ApplicationStatus } from '@shared/seller-application/application'
 import { fromRow, type ApplicationRow, type FileRow } from '@/lib/seller-application/rows'
 import { createClient } from '@/lib/supabase/server'
@@ -152,7 +153,8 @@ interface DetailRow {
   rejection_reasons: { slug: string; name: string }[] | null
   mail_failed: boolean
   own_application: boolean
-  shop: { access: 'aktiv' | 'entzogen'; visibility: 'entwurf' | 'veroeffentlicht' } | null
+  /** PROJ-9: payout_* columns delivered by the database from /backend on */
+  shop: (PayoutRow & { access: 'aktiv' | 'entzogen'; visibility: 'entwurf' | 'veroeffentlicht' }) | null
   /** PROJ-7: delivered by the database from /backend on */
   name_address_changed_at?: string | null
 }
@@ -215,7 +217,7 @@ export async function loadReviewDetail(id: string): Promise<ReviewDetail | null>
       termsVersion: d.application.terms_version ?? null,
     },
     ownApplication: d.own_application,
-    shop: d.shop,
+    shop: d.shop ? { access: d.shop.access, visibility: d.shop.visibility, payouts: payoutsFromRow(d.shop) } : null,
     decidedAt: d.application.decided_at,
     nameAddressChangedAt: d.name_address_changed_at ?? null,
   }
