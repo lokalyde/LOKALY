@@ -83,6 +83,11 @@ async function makeSeller(name: string, shopName: string, city = 'Lübeck'): Pro
     .select('id')
     .single()
   if (shopError) throw shopError
+  // PROJ-9: publishing needs payouts that Stripe accepts (no real Stripe account behind it)
+  const { error: payoutError } = await svc
+    .from('shop_payouts')
+    .insert({ shop_id: shop.id, stripe_account_id: `acct_qa${run}${shop.id.slice(0, 8)}`, charges_enabled: true, payouts_enabled: true, details_submitted: true })
+  if (payoutError) throw payoutError
   const client = createClient(URL_, PUB, opts)
   const { error: signInError } = await client.auth.signInWithPassword({ email, password })
   if (signInError) throw signInError

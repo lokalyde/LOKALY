@@ -153,6 +153,10 @@ Nach der Einrichtung sehen Verkäufer:innen in LOKALY ihr Guthaben, ihre Auszahl
 | Öffentlicher Stripe-Schlüssel `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, für Web und App derselbe, bewusst optional | Fehlt er, zeigt nur der Bereich „Auszahlungen“ einen Hinweis; der Rest von LOKALY läuft weiter. Die App liest ihn wie die Supabase-Werte aus `.env.local` | 2026-12-19 |
 | App: Stripe-SDK ohne Expo-Plugin, in Expo Go und in der Browser-Vorschau Link zu lokaly.de | Das Plugin richtet nur Apple Pay/Google Pay ein (verlangt eine Apple-Händler-ID); die Connect-Bausteine brauchen es nicht. Expo Go enthält den Stripe-Code nicht | 2026-12-19 |
 | App: „Firmendaten bei Stripe“ öffnet lokaly.de im Browser, Bankkonto und Rhythmus bleiben in der App | Die Kontoverwaltung fehlt im SDK; Bankkonto und Rhythmus stecken im Auszahlungs-Baustein, den das SDK kann | 2026-12-19 |
+| Stand in eigener Tabelle `shop_payouts`, nur für den Server (RLS an, keine Richtlinien) | Stripe-Konto-ID und Stripe-Stand gehören nicht in die von Verkäufer:innen bearbeitbare Tabelle `shops`; Geräte sehen nur die `payout_*`-Felder über `shop_editor_state` (Entscheidung Gründer 2026-12-19) | 2026-12-19 |
+| Nur die Fähigkeit `transfers` („Geld von LOKALY empfangen“) | Bei getrennter Zahlung nimmt LOKALY das Geld an; die Verkäufer:in braucht keine eigene Kartenzahlung. Weniger Prüfaufwand (Entscheidung Gründer 2026-12-19) | 2026-12-19 |
+| Webhook speichert den Stand über `payouts_apply_account`; jede Ereignis-ID einmal, ältere Stände werden verworfen; E-Mails entstehen in der Datenbank beim Wechsel | Stripe schickt Ereignisse doppelt und in beliebiger Reihenfolge; Mails nur bei echten Änderungen | 2026-12-19 |
+| Konto wird erst beim ersten Öffnen der Einrichtung angelegt, vorausgefüllt mit E-Mail, Ladenname und Website | Keine leeren Stripe-Konten für Verkäufer:innen, die nie verkaufen; Rechtsform kennt LOKALY nicht, daher keine weiteren Vorbelegungen | 2026-12-19 |
 | Hinweisbanner nur im Web; in der App die eigene Liste „Stripe braucht …“ und „Fehlende Angaben nachreichen“ (öffnet die Einrichtung) | Banner wird vom SDK 0.81 nicht exportiert; die Einrichtung fragt fehlende Angaben genauso ab | 2026-12-19 |
 
 ---
@@ -260,11 +264,33 @@ Die Stripe-Bausteine werden an die LOKALY-Gestaltung angepasst (Schrift Lokaly S
 
 **Pakete:** Web `@stripe/connect-js`, `@stripe/react-connect-js`; App `@stripe/stripe-react-native`, `react-native-webview` (neuer Entwicklungs-Build nötig).
 
-**Für /backend offen:**
+**Für /backend offen (erledigt 2026-12-20, siehe Backend-Notizen):**
 - Spalten `payout_*` am Laden und in `shop_editor_state` bzw. `admin_seller_review_detail` (`payout_has_account`, `payout_charges_enabled`, `payout_payouts_enabled`, `payout_details_submitted`, `payout_requirements`, `payout_deadline`, `payout_disabled_reason`, `payout_held_cents`, `payout_updated_at`)
 - Server-Funktion `payouts` (Antwort `{ payouts: {payout_*} }` bzw. `{ clientSecret }`, Fehler `{ error: 'gesperrt' | 'kein-zugang' }`), Webhook-Funktion, Regel „Veröffentlichen nur mit Zahlungen“ in der Datenbank
 - E2E-Tests von PROJ-7/8, die Läden veröffentlichen, müssen die Test-Läden als „Zahlungen angenommen“ anlegen, sobald die Datenbank-Regel gilt
 - Umgebungsvariable `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` in `.env.local.example`, `.env.local` und Vercel (trägt der Gründer ein)
+
+## Implementation Notes (Backend, 2026-12-20)
+
+**Datenbank (`supabase/migrations/20261219100000_payouts.sql`, im Testprojekt eingespielt):**
+- Tabelle `shop_payouts` (nur Server): Stripe-Konto, Zahlungen angenommen (`transfers` aktiv), Auszahlungen aktiv, Angaben gesendet, offene Anforderungen, Frist, Sperrgrund, letzte 4 Ziffern des Bankkontos
+- `private.stripe_events`: jede Stripe-Ereignis-ID nur einmal
+- `shop_editor_state` und `admin_seller_review_detail` liefern die `payout_*`-Felder; `public_shop` liefert `can_sell`
+- `shop_publish` verlangt zusätzlich „Stripe nimmt Zahlungen an“ (`missing`)
+- Server-Funktionen (nur `service_role`): `payouts_owner_context`, `payouts_link_account`, `payouts_apply_account` (mit Mails bei Wechseln), `payouts_payout_failed`
+- Teil 2 (SQL-Editor, Gründer): E-Mail-Vorlagen `payout_*` in der Regel von `email_outbox`
+
+**Edge Functions (im Testprojekt veröffentlicht):**
+- `payouts` (`verify_jwt = true`): Aktionen `status` und `session`, Konto-Anlage (DE, Gebühren und Verluste bei LOKALY, Stripe sammelt Angaben, kein Stripe-Dashboard, nur `transfers`, täglicher Rhythmus), Account Session mit Einrichtung, Auszahlungen (ohne Sofort- und manuelle Auszahlung), Kontoverwaltung, Hinweisbanner
+- `stripe-webhook` (`verify_jwt = false`, Stripe-Signatur): `account.updated`, `capability.updated`, `account.external_account.created/updated`, `payout.failed`
+- Gemeinsame Regeln in `supabase/functions/_shared/stripe-connect.ts` (Vitest)
+- `send-emails`: fünf neue Mails (Stripe braucht etwas, Zahlungen gestoppt, Auszahlungen pausiert, Auszahlung fehlgeschlagen, Bankkonto geändert)
+
+**Tests:** `src/lib/shop-editor/payouts.db.test.ts` (Rechte, Veröffentlichen, Zustände, Mails, doppelte und verspätete Ereignisse); Test-Läden in PROJ-7/8-Tests bekommen eingerichtete Auszahlungen. Stripe-Regeln und Mail-Vorlagen als Unit-Tests.
+
+**Secrets (Gründer):** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; Webhook-Ziel in Stripe (verbundene Konten). Doku in `supabase/README.md`.
+
+**Nächster Schritt (Gründer-Wunsch 2026-12-20):** Gestaltung nach Vorbild-Videos: Startseite für Verkäufer:innen mit Aufgaben-Karten, Kontoeinstellungen mit „Zahlungen & Auszahlungen“ (neuer Platz der Auszahlungen), Umbau „Shop bearbeiten“ (PROJ-7). Wird als PROJ-52 bzw. über `/refine PROJ-7` geplant.
 
 ## QA Test Results
 _To be added by /qa_

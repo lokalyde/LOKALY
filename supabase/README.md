@@ -7,7 +7,7 @@ Bauplan der Datenbank. Gilt für das Testprojekt **„LOKALY Test“** (`qtmkqdo
 | Ordner | Inhalt |
 |---|---|
 | `migrations/` | Jede Änderung an der Datenstruktur als nummerierter Schritt. **Nie nachträglich ändern** – Korrekturen immer als neue Migration. |
-| `functions/` | Server-Funktionen (Edge Functions): `cleanup-trade-documents` (täglicher Aufräum-Job), `delete-account` (Konto löschen aus der App), `send-emails` (E-Mail-Ausgang über Brevo, PROJ-5), `fetch-shipping-rates` (tägliche DHL-Preise, PROJ-8) |
+| `functions/` | Server-Funktionen (Edge Functions): `cleanup-trade-documents` (täglicher Aufräum-Job), `delete-account` (Konto löschen aus der App), `send-emails` (E-Mail-Ausgang über Brevo, PROJ-5), `fetch-shipping-rates` (tägliche DHL-Preise, PROJ-8), `payouts` und `stripe-webhook` (Auszahlungen über Stripe Connect, PROJ-9); gemeinsame Regeln in `_shared/` |
 | `seed/` | Beispieldaten-Module (nur Testprojekt), registriert in `seed/modules.mjs` |
 
 ## Befehle
@@ -104,6 +104,24 @@ Die alten Schlüssel (`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role`) werden ni
 - **Öffentlich:** `public_shop` liefert `shipping` und `pickup` (je `null`, wenn aus).
 - **Warensendung:** Preis kommt später über die Products API der Deutschen Post (Code `WARENSENDUNG`). Bis dahin lässt sich die Option nicht einschalten.
 
+## Auszahlungen über Stripe Connect (PROJ-9)
+
+- **Tabelle `shop_payouts`** (eine Zeile pro Laden, sobald das Stripe-Konto angelegt ist):
+  - Stripe-Konto-ID und der Stand, den Stripe meldet: nimmt Zahlungen an (`charges_enabled` = Fähigkeit `transfers` aktiv), Auszahlungen aktiv, Angaben gesendet, offene Anforderungen, Frist, Grund einer Sperre, letzte 4 Ziffern des Bankkontos.
+  - **Nur der Server** liest und schreibt sie (RLS an, keine Richtlinien, Rechte nur für `service_role`). Bank- und Ausweisdaten liegen nur bei Stripe.
+  - Geräte sehen den Stand als `payout_*`-Felder in `shop_editor_state`, Admins in `admin_seller_review_detail`, Kund:innen nur `can_sell` in `public_shop`.
+- **Veröffentlichen:** `shop_publish` verlangt zusätzlich, dass Stripe Zahlungen annimmt (`private.shop_can_sell`). Stoppt Stripe später, bleibt der Laden sichtbar, `can_sell` wird `false`.
+- **Edge Function `payouts`** (`verify_jwt = true`), aufgerufen von Website und App mit `{ action: 'status' | 'session' }`:
+  - prüft die Person beim Auth-Server und über `payouts_owner_context` (eigener Laden, Zugang aktiv),
+  - legt beim ersten `session` das Stripe-Konto an (Land DE, LOKALY trägt Gebühren und Verluste, Stripe fragt die Angaben ab, kein Stripe-Dashboard, nur `transfers`, tägliche Auszahlung) und merkt es mit `payouts_link_account` (zwei Geräte gleichzeitig: das erste Konto gewinnt),
+  - gibt das `clientSecret` einer Account Session für die eingebetteten Stripe-Formulare zurück bzw. bei `status` den frischen Stand (`payouts_apply_account`).
+- **Edge Function `stripe-webhook`** (`verify_jwt = false`, prüft stattdessen die Stripe-Signatur):
+  - Ereignisse von **verbundenen Konten**: `account.updated`, `capability.updated`, `account.external_account.created`, `account.external_account.updated`, `payout.failed`.
+  - Jede Ereignis-ID zählt nur einmal (`private.stripe_events`), ein älterer Stand nach einem neueren ändert nichts.
+  - Mails über den E-Mail-Ausgang: `payout_braucht_etwas`, `payout_zahlungen_gestoppt`, `payout_auszahlungen_pausiert`, `payout_fehlgeschlagen`, `payout_bankkonto_geaendert`.
+- **Secrets** (Dashboard → Edge Functions → Secrets): `STRIPE_SECRET_KEY` (Test: `sk_test_…`), `STRIPE_WEBHOOK_SECRET` (`whsec_…` des Webhook-Ziels in Stripe).
+- **Stripe einrichten:** Webhook-Ziel `https://<projekt-id>.supabase.co/functions/v1/stripe-webhook` mit Ereignisquelle „Verbundene Konten“ und den Ereignissen oben. Der öffentliche Schlüssel `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` gehört in die Einstellungen von Website und App.
+
 ## Anmeldung einrichten (PROJ-2, einmalig pro Projekt)
 
 Alles im Supabase-Dashboard des jeweiligen Projekts. Geheimnisse (Brevo-Schlüssel, Google-/Apple-Secret) **nur dort eintragen, nie in den Chat oder ins Repository**.
@@ -187,6 +205,7 @@ Supabase pausiert Projekte im kostenlosen Tarif, wenn sie etwa eine Woche kaum g
 4. Edge Function `functions/cleanup-trade-documents` veröffentlichen, **mit `verify_jwt = false`**.
    Edge Function `functions/delete-account` veröffentlichen, **mit `verify_jwt = true`** (Standard).
    Edge Function `functions/send-emails` veröffentlichen, **mit `verify_jwt = false`**, und das Secret `BREVO_API_KEY` setzen.
+   Edge Functions `functions/payouts` (**`verify_jwt = true`**) und `functions/stripe-webhook` (**`verify_jwt = false`**) veröffentlichen, beide mit `functions/_shared/`. Secrets `STRIPE_SECRET_KEY` (Live: `sk_live_…`) und `STRIPE_WEBHOOK_SECRET` setzen, Webhook-Ziel in Stripe anlegen (siehe PROJ-9).
 5. Neue API-Schlüssel erzeugen und in die Einstellungen der Live-Umgebung eintragen (`NEXT_PUBLIC_APP_ENV=live`).
 6. **Keine** Beispieldaten laden (der Befehl verweigert es ohnehin).
 7. `npm run verify:supabase` gegen die Live-Einstellungen ausführen, Security Advisor prüfen.

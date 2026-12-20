@@ -41,4 +41,22 @@ describe('Mail-Vorlagen', () => {
   it('PROJ-6: Wieder freigeschaltet', () => {
     expect(renderMail('wieder_freigeschaltet', { business_name: 'Laden' }, 'live').subject).toContain('wieder freigeschaltet')
   })
+
+  it('PROJ-9: Auszahlungs-Mails verlinken die Auszahlungen der passenden Umgebung', () => {
+    for (const template of ['payout_braucht_etwas', 'payout_zahlungen_gestoppt', 'payout_auszahlungen_pausiert', 'payout_fehlgeschlagen', 'payout_bankkonto_geaendert'] as const) {
+      const mail = renderMail(template, { first_name: 'Kim', business_name: 'Töpferei Meer' }, 'test')
+      expect(mail.html).toContain('Hallo Kim,')
+      expect(mail.html).toContain('„Töpferei Meer“')
+      expect(mail.html).toContain('https://test.lokaly.de/konto/laden/auszahlungen')
+    }
+  })
+
+  it('PROJ-9: Frist, Betrag und letzte vier Ziffern', () => {
+    expect(renderMail('payout_braucht_etwas', { deadline: '2027-01-15T00:00:00+00:00' }, 'live').html).toContain('bis zum 15.1.2027')
+    expect(renderMail('payout_fehlgeschlagen', { amount_cents: 123456 }, 'live').html).toContain('über 1.234,56 €')
+    const bank = renderMail('payout_bankkonto_geaendert', { last4: '3000' }, 'live').html
+    expect(bank).toContain('endet jetzt auf 3000')
+    expect(bank).toContain('Warst du das nicht? Schreib uns')
+    expect(renderMail('payout_bankkonto_geaendert', { last4: '<b>12' }, 'live').html).not.toContain('<b>12')
+  })
 })

@@ -96,6 +96,11 @@ async function makeSeller(page: Page, key: string) {
     .select('id')
     .single()
   if (shopError) throw shopError
+  // PROJ-9: publishing needs payouts that Stripe accepts (no real Stripe account behind it)
+  const { error: payoutError } = await admin
+    .from('shop_payouts')
+    .insert({ shop_id: shop.id, stripe_account_id: `acct_qa${run}${shop.id.slice(0, 8)}`, charges_enabled: true, payouts_enabled: true, details_submitted: true })
+  if (payoutError) throw payoutError
   return { id, email, name, shopId: shop.id as string }
 }
 

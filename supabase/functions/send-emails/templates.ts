@@ -10,6 +10,12 @@ export type TemplateName =
   | 'antrag_abgelehnt'
   | 'freigabe_entzogen'
   | 'wieder_freigeschaltet'
+  // PROJ-9: payouts (Stripe Connect)
+  | 'payout_braucht_etwas'
+  | 'payout_zahlungen_gestoppt'
+  | 'payout_auszahlungen_pausiert'
+  | 'payout_fehlgeschlagen'
+  | 'payout_bankkonto_geaendert'
 
 export interface RenderedMail {
   subject: string
@@ -42,6 +48,12 @@ function germanDate(iso: unknown): string {
   return match ? `${Number(match[3])}.${Number(match[2])}.${match[1]}` : ''
 }
 
+function euro(cents: unknown): string {
+  const value = Number(cents)
+  if (!Number.isFinite(value)) return ''
+  return `${(value / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+}
+
 function frame(title: string, body: string, button: { label: string; href: string }, footnote: string): string {
   return `<!DOCTYPE html>
 <html lang="de">
@@ -69,6 +81,8 @@ export function renderMail(template: TemplateName, payload: Record<string, unkno
   const site = SITE[environment]
   const hello = payload.first_name ? `Hallo ${escapeHtml(payload.first_name)},` : 'Hallo,'
   const shop = escapeHtml(payload.business_name || 'deinen Laden')
+  const payoutsButton = { label: 'Zu deinen Auszahlungen', href: `${site}/konto/laden/auszahlungen` }
+  const payoutsFootnote = 'Du hast diese E-Mail bekommen, weil du auf LOKALY als Verkäufer:in Auszahlungen über Stripe eingerichtet hast.'
   switch (template) {
     case 'antrag_eingegangen':
       return {
@@ -142,5 +156,61 @@ export function renderMail(template: TemplateName, payload: Record<string, unkno
           'Du hast diese E-Mail bekommen, weil du auf LOKALY als Verkäufer:in eingetragen bist.',
         ),
       }
+    case 'payout_braucht_etwas': {
+      const date = germanDate(payload.deadline)
+      return {
+        subject: 'Stripe braucht noch etwas von dir',
+        html: frame(
+          'Bitte ergänze deine Angaben',
+          `${hello}<br /><br />Stripe, unser Partner für Zahlungen, braucht für „${shop}“ noch eine Angabe von dir${date ? `, bitte bis zum ${date}` : ''}. Dein Laden verkauft weiter wie bisher.<br /><br />Es dauert meist nur ein paar Minuten. Wenn die Angabe fehlt, kann Stripe Zahlungen später anhalten.`,
+          payoutsButton,
+          payoutsFootnote,
+        ),
+      }
+    }
+    case 'payout_zahlungen_gestoppt':
+      return {
+        subject: 'Dein Laden kann gerade nicht verkaufen',
+        html: frame(
+          'Stripe hat Zahlungen angehalten',
+          `${hello}<br /><br />Stripe, unser Partner für Zahlungen, nimmt für „${shop}“ gerade keine Zahlungen an. Deine Ladenseite bleibt sichtbar, aber Kund:innen können im Moment nichts bei dir kaufen.<br /><br />Unter „Auszahlungen“ siehst du, was Stripe von dir braucht. Sobald alles da ist, geht es automatisch weiter.`,
+          payoutsButton,
+          payoutsFootnote,
+        ),
+      }
+    case 'payout_auszahlungen_pausiert':
+      return {
+        subject: 'Deine Auszahlungen sind pausiert',
+        html: frame(
+          'Auszahlungen pausiert',
+          `${hello}<br /><br />Stripe zahlt dein Guthaben für „${shop}“ gerade nicht auf dein Bankkonto aus. Du kannst weiter verkaufen, dein Geld bleibt sicher bei Stripe.<br /><br />Unter „Auszahlungen“ siehst du, was fehlt. Danach wird alles nachgezahlt.`,
+          payoutsButton,
+          payoutsFootnote,
+        ),
+      }
+    case 'payout_fehlgeschlagen': {
+      const amount = euro(payload.amount_cents)
+      return {
+        subject: 'Eine Auszahlung hat nicht geklappt',
+        html: frame(
+          'Auszahlung fehlgeschlagen',
+          `${hello}<br /><br />eine Auszahlung${amount ? ` über ${amount}` : ''} für „${shop}“ konnte nicht auf dein Bankkonto überwiesen werden. Meist stimmt die IBAN nicht oder das Konto ist geschlossen.<br /><br />Das Geld ist nicht verloren: Es liegt wieder in deinem Guthaben. Prüfe bitte dein Bankkonto unter „Auszahlungen“.`,
+          payoutsButton,
+          payoutsFootnote,
+        ),
+      }
+    }
+    case 'payout_bankkonto_geaendert': {
+      const last4 = String(payload.last4 ?? '').replace(/\D/g, '').slice(-4)
+      return {
+        subject: 'Dein Bankkonto für Auszahlungen wurde geändert',
+        html: frame(
+          'Neues Bankkonto für Auszahlungen',
+          `${hello}<br /><br />dein Bankkonto für Auszahlungen von „${shop}“ wurde geändert${last4 ? `. Es endet jetzt auf ${last4}` : ''}.<br /><br />Warst du das nicht? Schreib uns bitte sofort über das Kontaktformular.`,
+          payoutsButton,
+          'Aus Sicherheitsgründen informieren wir dich bei jeder Änderung deines Bankkontos.',
+        ),
+      }
+    }
   }
 }
