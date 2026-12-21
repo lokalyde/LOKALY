@@ -342,6 +342,9 @@ Admin-Panel (PROJ-6, kleine Ergänzung)
 - Datenbank-Änderungen, die löschen oder Zugriffsregeln ändern, führst du wie bisher im SQL-Editor aus (Anleitung kommt in /backend).
 - Danach einmal in der App testen: Kamera-Zugriff erlauben, wenn das Handy fragt.
 
+### Tech Design der Überarbeitung (2026-12-21)
+Gemeinsam mit PROJ-52 und PROJ-53 geplant: siehe **PROJ-52 → Tech Design**. Kurz: „Shop bearbeiten“ zieht nach `/mein-laden/shop/…` (alte Adressen leiten weiter), bekommt ein neues Gerüst (Kartenliste links, Bereich rechts, Zahnrad-Liste), die Formulare der Bereiche bleiben. Die öffentliche Laden-Schnittstelle liefert zusätzlich Vorname und „Auf LOKALY seit“. Auszahlungen ziehen in die Kontoeinstellungen.
+
 ## Implementation Notes (Frontend, Web)
 **Stand 2026-12-15, vom Gründer abgenommen („passt alles“).**
 

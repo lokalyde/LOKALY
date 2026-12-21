@@ -1,6 +1,6 @@
 # PROJ-53: Kontoeinstellungen mit Bereichen
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-12-21
 **Last Updated:** 2026-12-21
 
@@ -133,7 +133,7 @@ Optik: Aufbau, Abstände, Rundungen, Schatten und Übergänge eng an Airbnb ange
 - Darstellung geprüft bei 375 px, 768 px und 1440 px ohne seitliches Scrollen
 
 ## Open Questions
-- [ ] Wie lange bleibt die alte Adresse `/konto/laden/auszahlungen` als Weiterleitung bestehen (Vorschlag: dauerhaft, kostet nichts)?
+- [x] Wie lange bleibt die alte Adresse als Weiterleitung? → dauerhaft (2026-12-21, /architecture)
 - [ ] Symbole für die Bereiche: aus dem vorhandenen Symbol-Satz oder eigene LOKALY-Illustrationen (wie bei Airbnb als Kacheln)?
 - [ ] Reiter „Zahlungen“ für Kund:innen: genauer Inhalt wird mit PROJ-45/46 festgelegt
 - [ ] Schließt LOKALY das Stripe-Konto beim Löschen selbst, oder bleibt es bei Stripe nur „abgekoppelt“? (Klärung in /architecture, je nach Möglichkeiten von Stripe)
@@ -163,12 +163,16 @@ Optik: Aufbau, Abstände, Rundungen, Schatten und Übergänge eng an Airbnb ange
 <!-- Added by /architecture -->
 | Decision | Rationale | Date |
 |----------|-----------|------|
+| Adressen `/konto/einstellungen/persoenliche-daten`, `…/anmeldung-und-sicherheit`, `…/zahlungen-und-auszahlungen` | Eigene Adresse je Bereich für Sprünge aus E-Mails und Karten | 2026-12-21 |
+| Bereiche-Liste und Sichtbarkeit als gemeinsame Regel in `shared/` | Website und App zeigen dieselben Bereiche | 2026-12-21 |
+| Vorhandene Formulare aus PROJ-2 wandern in die Zeilen; Auszahlungs-Bereich aus PROJ-9 wird unverändert eingebettet | Keine neue Logik, nur neuer Rahmen | 2026-12-21 |
+| Guthaben-Prüfung in der vorhandenen Lösch-Funktion (Stripe), bei Nichterreichbarkeit ablehnen | Sicher auf dem Server; niemand verliert den Zugang zu seinem Geld | 2026-12-21 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+Gemeinsam mit PROJ-52 und dem Umbau von PROJ-7 geplant: siehe **PROJ-52 → Tech Design** (Adressen, Gerüst Liste links/Inhalt rechts, Zeilen-Bearbeitung, Reiter „Auszahlungen“, Guthaben-Prüfung beim Löschen, E-Mail-Links).
 
 ## QA Test Results
 _To be added by /qa_
