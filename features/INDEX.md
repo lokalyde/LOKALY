@@ -69,7 +69,7 @@
 | PROJ-50 | Versandmarken erstellen | Händler erstellt DHL-Versandmarken direkt zur Bestellung, ggf. mit Sendungsverfolgung und Rücksendungen | P0 | PROJ-8, PROJ-16 | Roadmap | – | 2026-12-17 |
 | PROJ-51 | Monatsberichte und Provisionsrechnungen | Verkäufer:in lädt Monatsbericht (Umsätze, Provision, Auszahlungen) herunter und erhält monatlich eine Rechnung über die Provision | P0 | PROJ-9, PROJ-15, PROJ-29 | Roadmap | – | 2026-12-18 |
 | PROJ-52 | Verkäufer-Startseite mit Menü | Startseite „Heute“ für Verkäufer:innen mit oberer Leiste, Aufgaben-Karten „Für die Veröffentlichung erforderlich“ und seitlichem Menü; Web und App | P0 | PROJ-7, PROJ-9 | Planned | [Spec](PROJ-52-verkaeufer-startseite-mit-menue.md) | 2026-12-21 |
-| PROJ-53 | Kontoeinstellungen mit Bereichen | Kontoeinstellungen als eigene Seite mit Liste links (z. B. Persönliche Daten, Anmeldung & Sicherheit, Zahlungen & Auszahlungen); neuer Platz der Auszahlungen aus PROJ-9 | P0 | PROJ-2, PROJ-9 | Roadmap | – | 2026-12-21 |
+| PROJ-53 | Kontoeinstellungen mit Bereichen | Kontoeinstellungen als eigene Seite mit Liste links (z. B. Persönliche Daten, Anmeldung & Sicherheit, Zahlungen & Auszahlungen); neuer Platz der Auszahlungen aus PROJ-9 | P0 | PROJ-2, PROJ-9 | Planned | [Spec](PROJ-53-kontoeinstellungen-mit-bereichen.md) | 2026-12-21 |
 | PROJ-54 | Team-Center | Verkäufer:in lädt Mitarbeiter:innen in den Laden ein; eigene Zugänge mit eingeschränkten Rechten (z. B. Bestellungen bearbeiten, Kasse) | P1 | PROJ-2, PROJ-7 | Roadmap | – | 2026-12-21 |
 | PROJ-55 | Einblicke für Verkäufer:innen | Zahlen zum eigenen Laden: Aufrufe, Bestellungen, Umsatz | P1 | PROJ-12, PROJ-15 | Roadmap | – | 2026-12-21 |
 
