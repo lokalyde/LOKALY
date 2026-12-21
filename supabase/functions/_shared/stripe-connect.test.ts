@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountState, newAccountParams, parseAction, SESSION_COMPONENTS } from './stripe-connect'
+import { accountSettings, accountState, newAccountParams, parseAction, SESSION_COMPONENTS } from './stripe-connect'
 
 describe('accountState', () => {
   it('maps a fresh account (nothing sent yet)', () => {
@@ -40,26 +40,35 @@ describe('accountState', () => {
   })
 })
 
-describe('newAccountParams', () => {
-  it('sets the controller of the tech design and prefills what Stripe allows', () => {
+describe('newAccountParams (Accounts v2)', () => {
+  it('creates a recipient without Stripe dashboard; LOKALY pays fees and carries losses', () => {
     const p = newAccountParams({ email: 'kim@example.com', name: 'Töpferei Holm', website: 'https://toepferei.example' }, 'shop-1')
-    expect(p.controller).toEqual({
-      fees: { payer: 'application' },
-      losses: { payments: 'application' },
-      requirement_collection: 'stripe',
-      stripe_dashboard: { type: 'none' },
+    expect(p).toEqual({
+      display_name: 'Töpferei Holm',
+      contact_email: 'kim@example.com',
+      identity: { country: 'DE' },
+      dashboard: 'none',
+      defaults: { responsibilities: { fees_collector: 'application', losses_collector: 'application' } },
+      configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
+      metadata: { shop_id: 'shop-1', source: 'lokaly' },
     })
-    expect(p.capabilities).toEqual({ transfers: { requested: true } })
-    expect(p.country).toBe('DE')
-    expect(p.settings.payouts.schedule.interval).toBe('daily')
-    expect(p.business_profile).toEqual({ name: 'Töpferei Holm', url: 'https://toepferei.example' })
-    expect(p.metadata.shop_id).toBe('shop-1')
   })
 
-  it('leaves out empty or unsafe values', () => {
-    const p = newAccountParams({ email: '', name: '', website: 'javascript:alert(1)' }, 's')
-    expect(p.email).toBeUndefined()
-    expect(p.business_profile).toEqual({ name: undefined, url: undefined })
+  it('leaves out empty values', () => {
+    const p = newAccountParams({ email: '', name: '' }, 's')
+    expect(p.contact_email).toBeUndefined()
+    expect(p.display_name).toBeUndefined()
+  })
+})
+
+describe('accountSettings', () => {
+  it('daily payouts and a safe website only', () => {
+    expect(accountSettings({ website: 'https://toepferei.example' })).toEqual({
+      schedule: { settings: { payouts: { schedule: { interval: 'daily' } } } },
+      website: { business_profile: { url: 'https://toepferei.example' } },
+    })
+    expect(accountSettings({ website: 'javascript:alert(1)' }).website).toBeNull()
+    expect(accountSettings({}).website).toBeNull()
   })
 })
 

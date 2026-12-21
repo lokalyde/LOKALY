@@ -50,30 +50,35 @@ export interface Prefill {
 }
 
 /**
- * New connected account (Tech Design PROJ-9): Germany, euro, LOKALY pays Stripe's fees and
- * carries losses, Stripe collects the details, no Stripe dashboard. Only "transfers" (the
- * account receives money from LOKALY). Payouts daily by default. Prefilled where Stripe
- * allows it without knowing the legal form: e-mail, shop name, website.
+ * New connected account (Tech Design PROJ-9), created with Accounts v2 (Stripe refuses v1
+ * account creation for new Connect platforms since API 2026-12-16; tested 2026-12-20):
+ * Germany, no Stripe dashboard (Stripe collects the details in the embedded forms), LOKALY
+ * pays Stripe's fees and carries the losses (Stripe allows only "application" for a
+ * recipient-only account). Configuration "recipient" with stripe_transfers only: the account receives
+ * money from LOKALY. Prefilled: e-mail and shop name.
+ * Everything else keeps using v1 endpoints, which accept v2 account ids.
  */
 export function newAccountParams(prefill: Prefill, shopId: string) {
+  return {
+    display_name: prefill.name || undefined,
+    contact_email: prefill.email || undefined,
+    identity: { country: 'DE' },
+    dashboard: 'none' as const,
+    defaults: { responsibilities: { fees_collector: 'application' as const, losses_collector: 'application' as const } },
+    configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } } },
+    metadata: { shop_id: shopId, source: 'lokaly' },
+  }
+}
+
+/**
+ * Settings set with v1 right after creation: daily payouts by default and the website, if
+ * Stripe accepts it (Stripe refuses e.g. example domains; the seller can enter it later).
+ */
+export function accountSettings(prefill: Prefill) {
   const website = prefill.website && /^https:\/\/[^\s]+\.[^\s]+$/.test(prefill.website) ? prefill.website : undefined
   return {
-    country: 'DE',
-    default_currency: 'eur',
-    email: prefill.email || undefined,
-    controller: {
-      fees: { payer: 'application' as const },
-      losses: { payments: 'application' as const },
-      requirement_collection: 'stripe' as const,
-      stripe_dashboard: { type: 'none' as const },
-    },
-    capabilities: { transfers: { requested: true } },
-    business_profile: {
-      name: prefill.name || undefined,
-      url: website,
-    },
-    settings: { payouts: { schedule: { interval: 'daily' as const } } },
-    metadata: { shop_id: shopId, source: 'lokaly' },
+    schedule: { settings: { payouts: { schedule: { interval: 'daily' as const } } } },
+    website: website ? { business_profile: { url: website } } : null,
   }
 }
 

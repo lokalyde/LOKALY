@@ -3,7 +3,7 @@
 // Called by the signed-in seller: supabase.functions.invoke('payouts', { body: { action } })
 //   action "status":  fetches the account from Stripe, stores it (payouts_apply_account)
 //                     and answers { payouts: { payout_* } }
-//   action "session": creates the Stripe account on first use (prefilled, see
+//   action "session": creates the Stripe account on first use (Accounts v2, prefilled, see
 //                     _shared/stripe-connect.ts) and answers { clientSecret } for the
 //                     embedded Stripe forms of this one account
 // Checks: user verified with the Auth server; own shop; access active. Refusals:
@@ -13,7 +13,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import Stripe from 'npm:stripe@23'
-import { accountState, newAccountParams, parseAction, SESSION_COMPONENTS, type Prefill } from '../_shared/stripe-connect.ts'
+import { accountSettings, accountState, newAccountParams, parseAction, SESSION_COMPONENTS, type Prefill } from '../_shared/stripe-connect.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -103,7 +103,16 @@ Deno.serve(async (req) => {
 
     // action === 'session'
     if (!accountId) {
-      const created = await stripe.accounts.create(newAccountParams(ctx.prefill ?? {}, shopId))
+      const prefill = ctx.prefill ?? {}
+      const created = await stripe.v2.core.accounts.create(newAccountParams(prefill, shopId))
+      // v1 settings on the new account; not fatal (Stripe's defaults apply, the seller can change them).
+      const settings = accountSettings(prefill)
+      for (const update of [settings.schedule, settings.website]) {
+        if (!update) continue
+        await stripe.accounts.update(created.id, update).catch((error: unknown) =>
+          console.warn('[payouts] setting not accepted by Stripe', error instanceof Error ? error.message : String(error)),
+        )
+      }
       const { data: linked, error } = await supabase.rpc('payouts_link_account', { p_shop: shopId, p_account: created.id })
       if (error) throw new Error(error.message)
       accountId = linked as string

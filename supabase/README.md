@@ -113,7 +113,8 @@ Die alten Schlüssel (`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role`) werden ni
 - **Veröffentlichen:** `shop_publish` verlangt zusätzlich, dass Stripe Zahlungen annimmt (`private.shop_can_sell`). Stoppt Stripe später, bleibt der Laden sichtbar, `can_sell` wird `false`.
 - **Edge Function `payouts`** (`verify_jwt = true`), aufgerufen von Website und App mit `{ action: 'status' | 'session' }`:
   - prüft die Person beim Auth-Server und über `payouts_owner_context` (eigener Laden, Zugang aktiv),
-  - legt beim ersten `session` das Stripe-Konto an (Land DE, LOKALY trägt Gebühren und Verluste, Stripe fragt die Angaben ab, kein Stripe-Dashboard, nur `transfers`, tägliche Auszahlung) und merkt es mit `payouts_link_account` (zwei Geräte gleichzeitig: das erste Konto gewinnt),
+  - legt beim ersten `session` das Stripe-Konto über **Accounts v2** an (Stripe erlaubt für neue Plattformen nur noch v2): Empfänger-Konto mit `stripe_transfers`, Land DE, LOKALY trägt Gebühren und Verluste, Stripe fragt die Angaben ab, kein Stripe-Dashboard. Danach setzt es über v1 den täglichen Auszahlungsrhythmus und die Website (nicht schlimm, wenn Stripe sie ablehnt). Das Konto merkt es mit `payouts_link_account` (zwei Geräte gleichzeitig: das erste Konto gewinnt),
+  - alle anderen Aufrufe (Stand lesen, Account Session) nutzen die bisherige Schnittstelle, die v2-Konten annimmt,
   - gibt das `clientSecret` einer Account Session für die eingebetteten Stripe-Formulare zurück bzw. bei `status` den frischen Stand (`payouts_apply_account`).
 - **Edge Function `stripe-webhook`** (`verify_jwt = false`, prüft stattdessen die Stripe-Signatur):
   - Ereignisse von **verbundenen Konten**: `account.updated`, `capability.updated`, `account.external_account.created`, `account.external_account.updated`, `payout.failed`.

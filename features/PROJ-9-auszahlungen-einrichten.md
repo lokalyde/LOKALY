@@ -112,7 +112,7 @@ Nach der Einrichtung sehen Verkäufer:innen in LOKALY ihr Guthaben, ihre Auszahl
 - [ ] **Freigabe nach „versendet“/„abgeholt“:** Wie lange darf Stripe Geld zurückhalten (Höchstdauer)? Was passiert mit Geld aus Abholbestellungen, die nie abgeholt werden? → `/architecture`, PROJ-16
 - [x] **App:** Welche eingebetteten Stripe-Bausteine das React-Native-SDK schon kann → geklärt in /frontend (2026-12-19): Einrichtung und Auszahlungen (inkl. Bankkonto und Rhythmus) ja; Kontoverwaltung nein; Hinweisbanner gibt es im SDK, wird in der installierten Version 0.81 aber nicht exportiert. Siehe Implementation Notes
 - [ ] **Rechtlich:** Bei getrennter Zahlung und Weitergabe nimmt LOKALY das Geld zuerst selbst an. Klären, wie LOKALY als neutraler Marktplatz auftritt (Vertragspartner:in der Kund:innen bleibt die Verkäufer:in; Angaben auf Kontoauszug und Beleg) → mit PROJ-15/26
-- [ ] **Stripe-Kontokonfiguration bestätigen:** „Stripe sammelt Angaben“ zusammen mit „kein Stripe-Dashboard“ und „LOKALY zahlt Gebühren“ beim Anlegen im Testmodus prüfen; falls Stripe die Kombination nicht zulässt, zurück zu /architecture
+- [x] **Stripe-Kontokonfiguration bestätigen:** im Testmodus geprüft (2026-12-20). Stripe nimmt neue Konten nur noch über Accounts v2 an; Empfänger-Konto ohne Stripe-Dashboard, LOKALY zahlt Gebühren und trägt Verluste (für Empfänger-Konten die einzige erlaubte Wahl). Siehe Technical Decisions
 - [ ] **Haltedauer:** Wie lange darf LOKALY Geld vor der Weitergabe halten, bevor Stripe Einschränkungen macht? → vor PROJ-15 klären
 - [ ] **Rechtstexte:** AGB für Verkäufer:innen um Provision, Auszahlungsfreigabe und Stripe-Bedingungen ergänzen → PROJ-26
 - [ ] **Landing-Page „Verkäufer:in werden“ (PROJ-49):** Aussage zur Provision anpassen („10 %, keine weiteren Gebühren“ statt „0 % Provision“)
@@ -157,6 +157,9 @@ Nach der Einrichtung sehen Verkäufer:innen in LOKALY ihr Guthaben, ihre Auszahl
 | Nur die Fähigkeit `transfers` („Geld von LOKALY empfangen“) | Bei getrennter Zahlung nimmt LOKALY das Geld an; die Verkäufer:in braucht keine eigene Kartenzahlung. Weniger Prüfaufwand (Entscheidung Gründer 2026-12-19) | 2026-12-19 |
 | Webhook speichert den Stand über `payouts_apply_account`; jede Ereignis-ID einmal, ältere Stände werden verworfen; E-Mails entstehen in der Datenbank beim Wechsel | Stripe schickt Ereignisse doppelt und in beliebiger Reihenfolge; Mails nur bei echten Änderungen | 2026-12-19 |
 | Konto wird erst beim ersten Öffnen der Einrichtung angelegt, vorausgefüllt mit E-Mail, Ladenname und Website | Keine leeren Stripe-Konten für Verkäufer:innen, die nie verkaufen; Rechtsform kennt LOKALY nicht, daher keine weiteren Vorbelegungen | 2026-12-19 |
+| Konto-Anlage über Accounts v2 als Empfänger-Konto („recipient“ mit `stripe_transfers`), alles andere (Stand lesen, eingebettete Formulare, Webhook) weiter über die bisherige Schnittstelle | Stripe lehnt seit API-Version 2026-12-16 die Anlage über Accounts v1 für neue Plattformen ab (Test 2026-12-20). Die bisherige Schnittstelle akzeptiert v2-Konten, und v2-Konten senden weiter `account.updated` an „Verbundene Konten“. Freigabe Gründer 2026-12-20 | 2026-12-20 |
+| Website und täglicher Auszahlungsrhythmus werden nach der Anlage gesetzt; lehnt Stripe sie ab, geht es ohne weiter | Stripe lehnt manche Adressen ab (z. B. Beispiel-Domains); die Verkäufer:in trägt sie dann im Stripe-Formular ein | 2026-12-20 |
+| Stripe-Bestätigungsfenster (Anmeldung/SMS-Code bei Stripe) bleibt beim Einrichten und bei heiklen Änderungen, auch auf der Website und in der App | Nur abschaltbar, wenn LOKALY die Verantwortung für die Angaben übernimmt (`requirements_collector = application`); so bleibt die zweite Sicherung bei Stripe und die Haftung geringer (Entscheidung Gründer 2026-12-21, Option A) | 2026-12-21 |
 | Hinweisbanner nur im Web; in der App die eigene Liste „Stripe braucht …“ und „Fehlende Angaben nachreichen“ (öffnet die Einrichtung) | Banner wird vom SDK 0.81 nicht exportiert; die Einrichtung fragt fehlende Angaben genauso ab | 2026-12-19 |
 
 ---
@@ -281,7 +284,7 @@ Die Stripe-Bausteine werden an die LOKALY-Gestaltung angepasst (Schrift Lokaly S
 - Teil 2 (SQL-Editor, Gründer): E-Mail-Vorlagen `payout_*` in der Regel von `email_outbox`
 
 **Edge Functions (im Testprojekt veröffentlicht):**
-- `payouts` (`verify_jwt = true`): Aktionen `status` und `session`, Konto-Anlage (DE, Gebühren und Verluste bei LOKALY, Stripe sammelt Angaben, kein Stripe-Dashboard, nur `transfers`, täglicher Rhythmus), Account Session mit Einrichtung, Auszahlungen (ohne Sofort- und manuelle Auszahlung), Kontoverwaltung, Hinweisbanner
+- `payouts` (`verify_jwt = true`): Aktionen `status` und `session`, Konto-Anlage über **Accounts v2** als Empfänger-Konto (DE, Gebühren und Verluste bei LOKALY, Stripe sammelt Angaben im Formular, kein Stripe-Dashboard, nur `stripe_transfers`); danach täglicher Rhythmus und Website über v1, falls Stripe sie annimmt; Account Session mit Einrichtung, Auszahlungen (ohne Sofort- und manuelle Auszahlung), Kontoverwaltung, Hinweisbanner
 - `stripe-webhook` (`verify_jwt = false`, Stripe-Signatur): `account.updated`, `capability.updated`, `account.external_account.created/updated`, `payout.failed`
 - Gemeinsame Regeln in `supabase/functions/_shared/stripe-connect.ts` (Vitest)
 - `send-emails`: fünf neue Mails (Stripe braucht etwas, Zahlungen gestoppt, Auszahlungen pausiert, Auszahlung fehlgeschlagen, Bankkonto geändert)
@@ -289,6 +292,8 @@ Die Stripe-Bausteine werden an die LOKALY-Gestaltung angepasst (Schrift Lokaly S
 **Tests:** `src/lib/shop-editor/payouts.db.test.ts` (Rechte, Veröffentlichen, Zustände, Mails, doppelte und verspätete Ereignisse); Test-Läden in PROJ-7/8-Tests bekommen eingerichtete Auszahlungen. Stripe-Regeln und Mail-Vorlagen als Unit-Tests.
 
 **Secrets (Gründer):** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; Webhook-Ziel in Stripe (verbundene Konten). Doku in `supabase/README.md`.
+
+**Praxistest Sandbox (2026-12-20):** Konto-Anlage, eingebettetes Formular (Account Session) und Statusabruf mit einem Testladen erfolgreich; Webhook prüft die Signatur.
 
 **Nächster Schritt (Gründer-Wunsch 2026-12-20):** Gestaltung nach Vorbild-Videos: Startseite für Verkäufer:innen mit Aufgaben-Karten, Kontoeinstellungen mit „Zahlungen & Auszahlungen“ (neuer Platz der Auszahlungen), Umbau „Shop bearbeiten“ (PROJ-7). Wird als PROJ-52 bzw. über `/refine PROJ-7` geplant.
 
