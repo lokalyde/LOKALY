@@ -2,12 +2,13 @@
 
 ## Status: Deployed
 **Created:** 2026-12-14
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-21
 
 ## Dependencies
 - Requires: PROJ-5 (Verkäufer:in-Antrag): Angaben, Fotos, Formate für Öffnungszeiten, Highlights, Gewerke
 - Requires: PROJ-6 (Händler prüfen und freigeben): Laden-Entwurf entsteht bei der Freigabe; Laden-Zugang „aktiv/entzogen“ ist die maßgebliche Sperre; Admin-Protokoll
 - Nutzt: PROJ-1 (Ablagen und Regionen), PROJ-2 (Händler-Rolle, Konto löschen), PROJ-3 (App mit Reiter „Laden“)
+- Neu gestaltet zusammen mit: PROJ-52 (Verkaufs-Bereich, Reiter „Laden“, Aufgaben-Liste) und PROJ-53 (Kontoeinstellungen, neuer Platz der Auszahlungen)
 - Wird genutzt von: PROJ-8 (Versand und Abholung), PROJ-10 (Produkte), PROJ-12 (öffentliche Ladenseite zeigt diese Angaben), PROJ-27 (Karte)
 
 ## Zusammenfassung
@@ -33,8 +34,25 @@ Die öffentliche Ladenseite selbst baut PROJ-12. PROJ-7 legt fest, **was** dort 
 11. **Kontakt für Kund:innen** (freiwillig): öffentliche Telefonnummer und öffentliche E-Mail, je mit eigenem Schalter
 12. **Sichtbarkeit**: veröffentlichen oder offline nehmen
 
+### Überarbeitung 2026-12-21: „Shop bearbeiten“ im Airbnb-Aufbau
+Funktion und Regeln (Pflichtangaben, Veröffentlichen, Fotos, Sonderzeiten, Kontakt) bleiben. Neu sind **Aufbau, Optik und Übergänge** nach Vorbild des Airbnb-Inserate-Editors. Schrift, Farben, Logo, Symbole und Illustrationen bleiben LOKALY (kein Nachbau). Umgesetzt wird das zusammen mit PROJ-52 und PROJ-53.
+
+- **Name:** überall **„Shop bearbeiten“**, in Web und App, nie „Shop Editor“.
+- **Computer:** links eine Spalte mit Zurück-Pfeil (zu „Heute“), Überschrift „Shop bearbeiten“, Status darunter und Zahnrad; darunter eine scrollbare Liste von **Karten** mit kleiner Vorschau je Bereich. Rechts der geöffnete Bereich mit Überschrift, kurzer Erklärung, Inhalt und unten rechts „Speichern“ (grau, solange nichts geändert ist).
+- **Reihenfolge der Karten:** „Laden fertigstellen“ bzw. „Laden veröffentlichen“ (oben), Fotos (Fotostapel mit Anzahl), Ladenname, Geschichte (gekürzt), Adresse, Über dich, Logo, Gewerk, Highlights, Öffnungszeiten, Sonderzeiten, Kontakt.
+- **Zahnrad → „Einstellungen“:** Zeilen mit Pfeil: **Sichtbarkeit** (veröffentlichen/offline nehmen) und **Versand & Abholung** (PROJ-8).
+- **Handy-Browser und App:** erst die Kartenliste; ein Tipp öffnet den Bereich als eigene Seite von rechts, unten feste Leiste mit „Speichern“. In der App im Reiter „Laden“.
+- **Auswahllisten** (Gewerk, Highlights): auf dem Handy als Blatt von unten, auf dem Computer als Fenster in der Mitte, unten „Fertig“.
+- **Fotos:** Raster, oben rechts „+“ (Kamera oder Galerie), Sortieren durch Ziehen, Titelbild markiert.
+- **Über dich** (ersetzt „Porträt“): rundes Porträt (ohne Foto: Anfangsbuchstabe), Vorname und „Auf LOKALY seit [Jahr]“. Der Vorname wird öffentlich. Keine Steckbrief-Fragen.
+- **Fehlende Angaben:** obere Karte „Laden fertigstellen“ mit Zahl der offenen Schritte und rot „Für die Veröffentlichung erforderlich“; Klick öffnet dieselbe Liste wie die Aufgaben-Karte auf „Heute“ (PROJ-52), inklusive „Auszahlungen einrichten“ (führt in die Kontoeinstellungen, PROJ-53). Betroffene Karten mit Warnpunkt und Text, im geöffneten Bereich oben eine Leiste, was hier fehlt. Freiwillige leere Bereiche zeigen grau „Hinzufügen“.
+- **Status** unter der Überschrift: „Veröffentlicht“ (grüner Punkt) oder „Nicht veröffentlicht“; Klick öffnet „Sichtbarkeit“.
+- **Adressen:** jeder Bereich hat eine eigene Adresse; ohne Bereich öffnet sich auf dem Computer „Fotos“.
+- **Übergänge:** gewählte Karte mit dunklem Rahmen, rechts sanftes Überblenden, Kartenliste bleibt stehen; nach dem Speichern zeigt die Karte sofort den neuen Stand und kurz „Gespeichert“. „Bewegung reduzieren“ schaltet die Animationen ab.
+- **Auszahlungen** sind nicht mehr Teil von „Shop bearbeiten“ (Umzug nach PROJ-53).
+
 ### Was öffentlich wird und was nicht
-- **Öffentlich, sobald veröffentlicht:** Name, Adresse, Region, Geschichte, Fotos, Titelbild, Porträt, Logo, Gewerk, Highlights, Öffnungszeiten, Sonderzeiten und die öffentlichen Kontaktdaten, sofern eingeschaltet.
+- **Öffentlich, sobald veröffentlicht:** Vorname der Inhaber:in (aus dem Konto, seit 2026-12-21), Name, Adresse, Region, Geschichte, Fotos, Titelbild, Porträt, Logo, Gewerk, Highlights, Öffnungszeiten, Sonderzeiten und die öffentlichen Kontaktdaten, sofern eingeschaltet.
 - **Nie öffentlich:** Website und Instagram aus dem Antrag. Kund:innen sollen auf LOKALY bleiben und nicht zu externen Seiten oder fremden Webshops geführt werden. Beides bleibt gespeichert und ist nur für Admins sichtbar.
 - **Nie öffentlich:** die Telefonnummer aus dem Antrag. Sie ist für LOKALY bestimmt. Die öffentliche Nummer ist ein eigenes Feld.
 
@@ -61,11 +79,15 @@ Die öffentliche Ladenseite selbst baut PROJ-12. PROJ-7 legt fest, **was** dort 
 - Mehrere Läden pro Konto oder mehrere Bearbeiter:innen pro Laden → nicht im MVP
 - Übersetzungen der Ladenseite (z. B. Englisch für Tourist:innen) → später
 - Bewertungen → **PROJ-41**
+- Steckbrief-Fragen zur Inhaber:in (z. B. „Meine Arbeit“, „Wofür ich mich begeistere“) → bewusst nicht für den Start (2026-12-21)
+- Vorschau-Knopf „Anzeigen“ → mit **PROJ-12**
+- Auszahlungen im Editor → umgezogen nach **PROJ-53** (Kontoeinstellungen)
+- Zweite Ansicht wie Airbnbs „Leitfaden zur Ankunft“ → bei LOKALY nichts Vergleichbares
 
 ## Acceptance Criteria
 
 ### Zugang und Einstieg
-- [ ] Angenommen eine Verkäufer:in ist freigegeben und ihr Laden-Zugang ist aktiv, wenn sie auf der Kontoseite „Ladenseite einrichten“ wählt (Web) oder in der App den Reiter „Laden“ öffnet, dann öffnet sich der Editor mit der Übersicht aller Bereiche
+- [ ] Angenommen eine Verkäufer:in ist freigegeben und ihr Laden-Zugang ist aktiv, wenn sie im Verkaufs-Bereich (PROJ-52) den Reiter „Laden“ öffnet (Web und App), dann öffnet sich „Shop bearbeiten“ mit der Kartenliste aller Bereiche (überarbeitet 2026-12-21; vorher über „Ladenseite einrichten“ auf der Kontoseite, dieser Weg entfällt)
 - [ ] Angenommen der Editor wird zum ersten Mal geöffnet, wenn die Übersicht erscheint, dann sind alle Angaben aus dem Antrag schon eingetragen (Name, Adresse, Geschichte aus „Herstellung“, Fotos, Gewerk, Highlights, Öffnungszeiten, Antragstelefon als Vorschlag für die öffentliche Nummer), und der Laden ist „Nicht veröffentlicht“
 - [ ] Angenommen ein Konto ohne Händler-Rolle oder ohne Laden, wenn es den Editor aufruft, dann wird es abgewiesen (Web: zur Kontoseite; App: Reiter „Laden“ nicht sichtbar)
 - [ ] Angenommen der Laden-Zugang wurde entzogen (PROJ-6), wenn die Verkäufer:in den Editor öffnet oder speichern will, dann ist nichts änderbar, und sie sieht „Dein Zugang ist gesperrt. Bei Fragen schreib uns.“; das gilt sofort, auch wenn sie noch angemeldet ist
@@ -74,6 +96,26 @@ Die öffentliche Ladenseite selbst baut PROJ-12. PROJ-7 legt fest, **was** dort 
 ### Übersicht
 - [ ] Angenommen die Übersicht ist offen, wenn die Verkäufer:in sie ansieht, dann sieht sie je Bereich eine kurze Zusammenfassung (z. B. „3 Fotos“, „Mo–Fr 10–18 Uhr“) und bei fehlenden Pflichtangaben den Hinweis „Fehlt noch“, bei leeren freiwilligen Bereichen „Noch nicht ausgefüllt“
 - [ ] Angenommen der Laden ist nicht veröffentlicht, wenn Pflichtangaben fehlen, dann ist „Laden veröffentlichen“ gesperrt und eine Liste nennt, was noch fehlt; ein Tipp auf einen Eintrag öffnet den Bereich
+
+### Aufbau „Shop bearbeiten“ (Überarbeitung 2026-12-21)
+- [ ] Angenommen „Shop bearbeiten“ wird auf dem Computer geöffnet, dann steht links die Spalte mit Zurück-Pfeil, Überschrift „Shop bearbeiten“, Status und Zahnrad und darunter die Kartenliste; rechts ist der gewählte Bereich offen (ohne bestimmten Bereich: „Fotos“)
+- [ ] Angenommen die Kartenliste ist sichtbar, dann stehen die Karten in dieser Reihenfolge: „Laden fertigstellen“ bzw. „Laden veröffentlichen“, Fotos, Ladenname, Geschichte, Adresse, Über dich, Logo, Gewerk, Highlights, Öffnungszeiten, Sonderzeiten, Kontakt; jede mit kleiner Vorschau (z. B. Fotostapel mit „6 Fotos“, gekürzte Geschichte, Adresse)
+- [ ] Angenommen eine Karte wird angeklickt, dann bekommt sie einen dunklen Rahmen, rechts blendet der Bereich sanft über, die Kartenliste bleibt an ihrer Stelle, und die Adresse im Browser zeigt den Bereich
+- [ ] Angenommen die Adresse eines Bereichs wird direkt geöffnet (z. B. aus einer Aufgaben-Karte), dann ist genau dieser Bereich offen
+- [ ] Angenommen ein Bereich ist offen und nichts wurde geändert, dann ist „Speichern“ grau und nicht klickbar
+- [ ] Angenommen eine Änderung wurde gespeichert, dann zeigt die Karte sofort den neuen Stand und kurz „Gespeichert“
+- [ ] Angenommen das Zahnrad wird geklickt, dann erscheint die Liste „Einstellungen“ mit den Zeilen „Sichtbarkeit“ und „Versand & Abholung“; der Zurück-Pfeil führt zur Kartenliste
+- [ ] Angenommen der Status unter der Überschrift wird geklickt, dann öffnet sich „Sichtbarkeit“
+- [ ] Angenommen „Shop bearbeiten“ wird auf dem Handy (Browser oder App) geöffnet, dann erscheint zuerst nur die Kartenliste; ein Tipp öffnet den Bereich als eigene Seite von rechts mit fester Leiste „Speichern“ unten
+- [ ] Angenommen Gewerk oder Highlights werden bearbeitet, dann öffnet sich die Auswahl auf dem Handy als Blatt von unten und auf dem Computer als Fenster in der Mitte, jeweils mit „Fertig“
+- [ ] Angenommen „Fotos“ ist offen, dann sieht die Verkäufer:in ein Raster mit markiertem Titelbild und oben rechts „+“ zum Hinzufügen (Kamera oder Galerie)
+- [ ] Angenommen „Über dich“, dann zeigt die Karte das runde Porträt (ohne Foto den Anfangsbuchstaben), den Vornamen und „Auf LOKALY seit [Jahr]“; der Vorname wird in den Kontoeinstellungen (PROJ-53) geändert
+- [ ] Angenommen Pflichtangaben oder Auszahlungen fehlen, dann steht oben die Karte „Laden fertigstellen“ mit der Zahl offener Schritte und rot „Für die Veröffentlichung erforderlich“; ein Klick öffnet dieselbe Liste wie auf „Heute“ (PROJ-52), „Auszahlungen einrichten“ führt in die Kontoeinstellungen
+- [ ] Angenommen alle Schritte sind erledigt und der Laden ist nicht veröffentlicht, dann heißt die obere Karte „Laden veröffentlichen“
+- [ ] Angenommen in einem Bereich fehlt eine Pflichtangabe, dann trägt seine Karte einen Warnpunkt mit Text (z. B. „Mindestens 1 Foto fehlt“, „Noch 40 Zeichen“), und im geöffneten Bereich steht oben eine Leiste, was fehlt
+- [ ] Angenommen ein freiwilliger Bereich ist leer, dann zeigt seine Karte grau „Hinzufügen“ ohne Warnpunkt
+- [ ] Angenommen das Gerät ist auf „Bewegung reduzieren“ gestellt, dann erscheinen Bereiche ohne Gleit- und Überblend-Animation
+- [ ] Angenommen „Shop bearbeiten“ ist offen (Web oder App), dann steht nirgends „Shop Editor“ oder ein Punkt „Auszahlungen“
 
 ### Bereiche bearbeiten
 - [ ] Angenommen ein Bereich ist geöffnet, wenn die Verkäufer:in ändert und „Speichern“ wählt, dann ist die Änderung gespeichert, die Übersicht zeigt den neuen Stand, und bei einem veröffentlichten Laden ist sie sofort öffentlich
@@ -86,7 +128,7 @@ Die öffentliche Ladenseite selbst baut PROJ-12. PROJ-7 legt fest, **was** dort 
 - [ ] Angenommen es gibt mehrere Fotos, wenn die Verkäufer:in ein Foto an eine andere Stelle zieht (Web mit Maus, Finger oder Tastatur; App mit dem Finger; auf Handy, Tablet und Computer), dann steht es danach dort, und die neue Reihenfolge ist gespeichert; die Knöpfe „nach vorn/nach hinten“ führen zum selben Ergebnis
 - [ ] Angenommen es gibt Fotos, aber kein Titelbild wurde gewählt, wenn gespeichert wird, dann ist das erste Foto das Titelbild
 - [ ] Angenommen das Titelbild wird entfernt, wenn noch weitere Fotos da sind, dann wird das nächste Foto Titelbild; ist kein Foto mehr da und der Laden ist veröffentlicht, dann wird das Entfernen verweigert mit „Ein veröffentlichter Laden braucht mindestens ein Foto.“
-- [ ] Angenommen „Porträt“, wenn die Verkäufer:in ein Foto hinzufügt oder entfernt, dann ist genau ein Bild erlaubt (gleiche Formate und Größe wie bei Fotos), mit Hinweis „Zeig dich gern bei der Arbeit, so lernen Kund:innen dich kennen.“
+- [ ] Angenommen „Über dich“ (vorher „Porträt“), wenn die Verkäufer:in ein Foto hinzufügt oder entfernt, dann ist genau ein Bild erlaubt (gleiche Formate und Größe wie bei Fotos), mit Hinweis „Zeig dich gern bei der Arbeit, so lernen Kund:innen dich kennen.“
 - [ ] Angenommen „Logo“, wenn die Verkäufer:in ein Bild hinzufügt oder entfernt, dann ist genau ein Bild erlaubt (JPG, PNG, WebP, max. 5 MB), und sie sieht eine Vorschau im runden bzw. quadratischen Ausschnitt
 - [ ] Angenommen „Gewerk“, wenn es geändert wird, dann wählt sie genau ein Haupt-Gewerk und bis zu zwei weitere aus derselben Liste wie im Antrag; bei „Sonstiges Handwerk“ ist ein Freitext (max. 80 Zeichen) Pflicht
 - [ ] Angenommen „Highlights“, wenn sie geändert werden, dann wählt sie aus derselben Liste wie im Antrag
@@ -141,6 +183,8 @@ Die öffentliche Ladenseite selbst baut PROJ-12. PROJ-7 legt fest, **was** dort 
 - [ ] Texte der Hinweise im Editor (z. B. zum Porträt) sind Entwürfe. Endgültige Formulierungen vor dem Start festlegen.
 - [ ] Sollen Admins zusätzlich eine Mail bekommen, wenn Name oder Adresse geändert werden, oder reicht der Hinweis im Admin-Panel? Für den Start: nur Hinweis und Protokoll.
 - [ ] Brauchen Verkäufer:innen später eine Möglichkeit, Website oder Instagram trotzdem zu zeigen (z. B. nur Instagram ohne Link)? Für den Start: nein.
+- [ ] Illustrationen/Vorschaubilder für leere Karten (z. B. Logo, Über dich): vorhandene Symbole oder eigene LOKALY-Illustrationen? (2026-12-21)
+- [ ] Bestehende Tests (E2E Web und App) müssen nach der Neugestaltung angepasst werden; im Tech Design der Überarbeitung einplanen (2026-12-21)
 - [ ] Vor dem Live-Start: Vercel Hobby ist laut Vercel nur für nicht-kommerzielle Nutzung gedacht. Für den Live-Betrieb prüfen, ob ein Wechsel auf Vercel Pro nötig ist (betrifft auch die Bild-Auslieferung über die Website).
 
 ## Decision Log
@@ -162,6 +206,14 @@ Die öffentliche Ladenseite selbst baut PROJ-12. PROJ-7 legt fest, **was** dort 
 | Öffentlicher Kontakt: eigene Telefonnummer und E-Mail, je freiwillig und standardmäßig aus | Antragstelefon ist für LOKALY; private Handynummern nicht ungefragt öffentlich | 2026-12-14 |
 | Website und Instagram nie öffentlich, nur für Admins gespeichert | Kund:innen bleiben auf LOKALY und werden nicht zu externen Seiten oder fremden Webshops geführt | 2026-12-14 |
 | Geschichte 150–3000 Zeichen, reiner Text ohne Links | Untergrenze wie „Herstellung“ im Antrag; mehr Raum für die Ladengeschichte; keine Links nach außen | 2026-12-14 |
+| Neugestaltung als „Shop bearbeiten“ nach Airbnb-Inserate-Editor: Kartenliste links, Bereich rechts; Handy: Liste, dann Bereich von rechts | Wunsch des Gründers (Video 2026-12-21); bewährter, ruhiger Aufbau; Regeln bleiben unverändert | 2026-12-21 |
+| Name überall „Shop bearbeiten“, nie „Shop Editor“ | Verständlich und deutsch, Wunsch des Gründers | 2026-12-21 |
+| Zahnrad → „Einstellungen“ mit Sichtbarkeit und Versand & Abholung | Selten genutzte Einstellungen getrennt von der Gestaltung, wie bei Airbnb | 2026-12-21 |
+| Auswahllisten als Blatt (Handy) bzw. Fenster (Computer) mit „Fertig“ | Lange Listen bleiben übersichtlich; Vorbild Airbnb „Interessen“ | 2026-12-21 |
+| „Porträt“ wird „Über dich“ mit Vorname und „Auf LOKALY seit“; Vorname öffentlich; keine Steckbrief-Fragen | Zeigt den Menschen hinter dem Laden (Vision); Geschichte erzählt schon genug; Steckbrief später möglich | 2026-12-21 |
+| Fehlende Angaben in drei Stufen: obere Karte (gleiche Liste wie „Heute“), Warnpunkt auf Karten, Leiste im Bereich | Man sieht sofort, was fehlt und wo; eine gemeinsame Aufgaben-Liste für PROJ-52 und PROJ-7 | 2026-12-21 |
+| Einstieg nur noch über den Reiter „Laden“ im Verkaufs-Bereich; „Ladenseite einrichten“ auf der Kontoseite entfällt | Ein klarer Weg, passend zu PROJ-52 | 2026-12-21 |
+| Jeder Bereich mit eigener Adresse; ohne Bereich auf dem Computer „Fotos“ | Direkte Sprünge aus Aufgaben-Karten und E-Mails; Fotos sind das Wichtigste, wie bei Airbnb | 2026-12-21 |
 
 ### Technical Decisions
 | Decision | Rationale | Date |
