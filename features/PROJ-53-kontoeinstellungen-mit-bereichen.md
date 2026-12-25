@@ -1,6 +1,6 @@
 # PROJ-53: Kontoeinstellungen mit Bereichen
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-21
 **Last Updated:** 2026-12-21
 
@@ -173,6 +173,16 @@ Optik: Aufbau, Abstände, Rundungen, Schatten und Übergänge eng an Airbnb ange
 
 ## Tech Design (Solution Architect)
 Gemeinsam mit PROJ-52 und dem Umbau von PROJ-7 geplant: siehe **PROJ-52 → Tech Design** (Adressen, Gerüst Liste links/Inhalt rechts, Zeilen-Bearbeitung, Reiter „Auszahlungen“, Guthaben-Prüfung beim Löschen, E-Mail-Links).
+
+## Implementation Notes (Frontend, Web) – 2026-12-21
+Gemeinsam mit PROJ-52 gebaut (Details dort).
+- Neue Route-Gruppe `(konto)`: `/konto/einstellungen` (Handy: Liste; Computer: Persönliche Daten), `/konto/einstellungen/[bereich]`; eigene Leiste mit Logo und „Fertig“ (zurück zur Herkunft, sonst Startseite des Modus)
+- `SettingsShell` (Liste links/Bereich rechts, „Änderungen verwerfen?“), `SettingRows`/`SettingRow` (Zeilen mit Bearbeiten/Abbrechen, andere Zeilen gesperrt, „Gespeichert“)
+- Vorhandene Formulare (Vorname, E-Mail, Passwort) melden jetzt „gespeichert“ und „ungespeicherte Änderungen“ an die Zeile; E-Mail gekürzt, ausstehende Bestätigung wird angezeigt; Bestätigungslink führt zu „Persönliche Daten“
+- „Zahlungen & Auszahlungen“ mit Reiter „Auszahlungen“: der bisherige Auszahlungs-Bereich aus PROJ-9 ohne Editor-Rahmen; Stripe-Formulare werden erst im Browser geladen (behebt einen Server-Fehler)
+- Alte Adressen `/konto/laden/…` leiten dauerhaft weiter (Auszahlungen → Kontoeinstellungen)
+- „Verkäufer:in werden“ ist aus den Einstellungen entfernt (`account-card.tsx`, `settings-section.tsx` gelöscht)
+- Noch offen: App; Guthaben-Prüfung beim Löschen und E-Mail-Links (Backend)
 
 ## QA Test Results
 _To be added by /qa_

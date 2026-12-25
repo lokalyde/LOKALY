@@ -264,7 +264,8 @@ export function ShopOverview() {
               <Text role="heading" className="text-[22px] font-medium tracking-tight text-ink">
                 {group.title}
               </Text>
-              {SECTIONS.filter((s) => s.group === group.id).map((s) => (
+              {/* "Angaben zur Barrierefreiheit" and "Team" are web-only for now (2026-12-23) */}
+              {SECTIONS.filter((s) => s.group === group.id && s.id !== 'barrierefreiheit' && s.id !== 'team').map((s) => (
                 <SectionCard key={s.id} shop={shop} id={s.id} title={s.title} today={today} />
               ))}
             </View>

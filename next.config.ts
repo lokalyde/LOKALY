@@ -13,6 +13,8 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
+  // Development only: lets a phone in the same Wi-Fi open the dev server (e.g. http://192.168.178.45:3000).
+  allowedDevOrigins: ['192.168.178.45', '192.168.*.*'],
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]
   },

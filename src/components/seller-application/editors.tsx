@@ -195,6 +195,10 @@ export function HighlightPicker({ chosen, onChange }: { chosen: string[]; onChan
 const tile =
   'relative h-auto min-h-[104px] flex-col items-start justify-between gap-3 whitespace-normal rounded-xl border border-linen bg-snow p-4 text-left text-[15px] font-medium text-ink shadow-none transition-[border-color,box-shadow,background-color] duration-150 hover:border-ink hover:bg-snow hover:text-ink data-[state=on]:border-ink data-[state=on]:bg-paper data-[state=on]:text-ink data-[state=on]:shadow-[inset_0_0_0_1px_#222222]'
 
+/** A row in the one-column craft list: like the highlight list, "+" turns into a tick. */
+const listRow =
+  '-mx-3 flex h-auto w-[calc(100%+24px)] items-center justify-start gap-4 rounded-xl px-3 py-3 text-left font-normal transition-colors duration-150 hover:bg-paper hover:text-ink data-[state=on]:bg-transparent data-[state=on]:text-ink data-[state=on]:hover:bg-paper'
+
 export interface CraftChoice {
   mainCraft: string
   extraCrafts: string[]
@@ -210,11 +214,14 @@ export function CraftPicker({
   onChange,
   onLimit,
   problems,
+  list = false,
 }: {
   value: CraftChoice
   onChange: (value: CraftChoice) => void
   onLimit: (message: string) => void
   problems?: Record<string, string>
+  /** One column of rows (icon left, name right), e.g. inside a side panel */
+  list?: boolean
 }) {
   const { mainCraft: main, extraCrafts: extra, otherCraft: other } = value
   const usesOther = main === OTHER_CRAFT || extra.includes(OTHER_CRAFT)
@@ -229,24 +236,55 @@ export function CraftPicker({
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {CRAFTS.map((c) => {
-          const Icon = listIcon(c.icon)
-          const isMain = c.slug === main
-          const on = isMain || extra.includes(c.slug)
-          return (
-            <Toggle key={c.slug} pressed={on} onPressedChange={() => pick(c.slug)} className={tile}>
-              <Icon className="h-7 w-7" strokeWidth={1.25} aria-hidden="true" />
-              <span className="leading-snug">{c.name}</span>
-              {on && (
-                <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-semibold text-snow motion-safe:animate-fade-in">
-                  {isMain ? 'Haupt' : <Check className="h-3 w-3" aria-label="gewählt" />}
-                </span>
-              )}
-            </Toggle>
-          )
-        })}
-      </div>
+      {list ? (
+        <ul>
+          {CRAFTS.map((c) => {
+            const Icon = listIcon(c.icon)
+            const isMain = c.slug === main
+            const on = isMain || extra.includes(c.slug)
+            return (
+              <li key={c.slug}>
+                <Toggle pressed={on} onPressedChange={() => pick(c.slug)} className={listRow}>
+                  <Icon className="!h-6 !w-6 text-ink" strokeWidth={1.5} aria-hidden="true" />
+                  <span className="min-w-0 flex-1 text-[15px] text-ink">{c.name}</span>
+                  {isMain ? (
+                    <span className="rounded-full bg-ink px-2.5 py-1 text-xs font-semibold text-snow motion-safe:animate-fade-in">Haupt</span>
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-[background-color,border-color,color] duration-200 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none',
+                        on ? 'border-ink bg-ink text-snow' : 'border-mist bg-snow text-ink',
+                      )}
+                    >
+                      {on ? <Check className="!h-4 !w-4 motion-safe:animate-fade-in" strokeWidth={2.5} /> : <Plus className="!h-4 !w-4" />}
+                    </span>
+                  )}
+                </Toggle>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {CRAFTS.map((c) => {
+            const Icon = listIcon(c.icon)
+            const isMain = c.slug === main
+            const on = isMain || extra.includes(c.slug)
+            return (
+              <Toggle key={c.slug} pressed={on} onPressedChange={() => pick(c.slug)} className={tile}>
+                <Icon className="h-7 w-7" strokeWidth={1.25} aria-hidden="true" />
+                <span className="leading-snug">{c.name}</span>
+                {on && (
+                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-[11px] font-semibold text-snow motion-safe:animate-fade-in">
+                    {isMain ? 'Haupt' : <Check className="h-3 w-3" aria-label="gewählt" />}
+                  </span>
+                )}
+              </Toggle>
+            )
+          })}
+        </div>
+      )}
       {problems?.mainCraft && (
         <p className="mt-3 text-sm font-medium text-destructive" role="alert">
           {problems.mainCraft}

@@ -202,7 +202,7 @@ function Progress({ phase, slug }: { phase: Phase | null; slug: string }) {
         return (
           <div key={p} className="h-1.5 overflow-hidden bg-linen">
             <div
-              className="h-full bg-ink transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+              className="h-full bg-ink transition-[width] duration-300 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
               style={{ width: `${Math.round(value * 100)}%` }}
             />
           </div>

@@ -13,13 +13,17 @@ import { GENERIC_ERROR } from '@shared/auth/errors'
 import { changePasswordSchema, PASSWORD_MIN, type ChangePasswordInput } from '@shared/auth/schemas'
 
 /** PROJ-2: Old password required; other devices are signed out afterwards (server action). */
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ onDone, onDirtyChange }: { onDone?: () => void; onDirtyChange?: (dirty: boolean) => void } = {}) {
   const [error, setError] = React.useState<string | null>(null)
   const [done, setDone] = React.useState(false)
   const form = useForm<ChangePasswordInput>({
     resolver: zodResolver(changePasswordSchema),
     defaultValues: { currentPassword: '', newPassword: '' },
   })
+
+  // PROJ-53: the settings row asks before unsaved changes are lost
+  const isDirty = form.formState.isDirty
+  React.useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange])
 
   async function onSubmit(values: ChangePasswordInput) {
     setError(null)
@@ -34,8 +38,9 @@ export function ChangePasswordForm() {
         }
         return
       }
-      setDone(true)
       form.reset()
+      if (onDone) return onDone()
+      setDone(true)
     } catch {
       setError(GENERIC_ERROR)
     }

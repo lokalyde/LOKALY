@@ -6,7 +6,8 @@ import { OTHER_CRAFT } from '@shared/seller-application/lists'
 import { emptyOpeningHours, HOURS_NOTE_MAX, NAME_MAX, openingHoursProblems, STORY_MIN, type OpeningHours } from '@shared/seller-application/schemas'
 import type { FormSection } from '@shared/shop-editor/schemas'
 import { shippingForm, type ShippingForm } from '@shared/shop-editor/shipping'
-import { CONFLICT_MESSAGE, regionLabel, SHOP_STORY_MAX, type Shop } from '@shared/shop-editor/shop'
+import { EMPTY_LOCATION } from '@shared/shop-editor/location'
+import { CONFLICT_MESSAGE, regionLabel, SHOP_STORY_MAX, type SectionId, type Shop } from '@shared/shop-editor/shop'
 import { sectionBase } from '@shared/shop-editor/state'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -32,6 +33,12 @@ interface Values {
   oeffnungszeiten: { hours: OpeningHours; note: string }
   kontakt: { publicPhone: string; showPhone: boolean; publicEmail: string; showEmail: boolean }
   versand: ShippingForm
+  // PROJ-7 "Ort" (2026-12-25): edited on the website for now; the app keeps the types in step
+  standort: { latitude: number | null; longitude: number | null; anchorLatitude: number | null; anchorLongitude: number | null }
+  umgebung: { surroundings: string[] }
+  ausflugsziele: { sights: string[] }
+  nachbarschaft: { neighbourhood: string }
+  anfahrt: { directions: string }
 }
 
 /** "+494521123456" → "04521 123456" (saved again as +49… after checking). */
@@ -44,6 +51,7 @@ function readablePhone(phone: string): string {
 }
 
 function valuesOf<S extends FormSection>(section: S, shop: Shop): Values[S] {
+  const loc = shop.location ?? EMPTY_LOCATION
   const all: Values = {
     name: { name: shop.name },
     adresse: { street: shop.street, houseNumber: shop.houseNumber, postalCode: shop.postalCode, city: shop.city },
@@ -53,6 +61,11 @@ function valuesOf<S extends FormSection>(section: S, shop: Shop): Values[S] {
     oeffnungszeiten: { hours: shop.openingHours ?? emptyOpeningHours(), note: shop.openingHoursNote },
     kontakt: { publicPhone: readablePhone(shop.publicPhone), showPhone: shop.showPhone, publicEmail: shop.publicEmail, showEmail: shop.showEmail },
     versand: shippingForm(shop.shipping),
+    standort: sectionBase(shop, 'standort') as Values['standort'],
+    umgebung: { surroundings: loc.surroundings },
+    ausflugsziele: { sights: loc.sights },
+    nachbarschaft: { neighbourhood: loc.neighbourhood },
+    anfahrt: { directions: loc.directions },
   }
   return JSON.parse(JSON.stringify(all[section])) as Values[S]
 }
@@ -117,7 +130,7 @@ export function useSectionForm<S extends FormSection>(section: S) {
 
 type Form<S extends FormSection> = ReturnType<typeof useSectionForm<S>>
 
-export function Shell<S extends FormSection>({
+export function Shell<S extends FormSection & SectionId>({
   section,
   form,
   input,

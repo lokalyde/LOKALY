@@ -178,7 +178,7 @@ test('Bereiche: Speichern, Rückfrage beim Verlassen, Prüfregeln wie im Web', a
   await expect(page.getByText('Bitte gib eine gültige deutsche Telefonnummer ein, z. B. 0451 123456.')).toBeVisible({ timeout: 30_000 })
 })
 
-test('Sonderzeiten mit Kalender; Fotos aus der Galerie, Titelbild und Reihenfolge per Menü; Veröffentlichen', async ({ page }) => {
+test('Sonderzeiten mit Kalender; Fotos aus der Galerie, Titelfoto und Reihenfolge per Menü; Veröffentlichen', async ({ page }) => {
   await openApp(page)
   const s = await makeSeller(page, 'fotos')
   await openShopTab(page, s.email)
@@ -202,11 +202,11 @@ test('Sonderzeiten mit Kalender; Fotos aus der Galerie, Titelbild und Reihenfolg
   await (await chooser).setFiles({ name: 'laden.png', mimeType: 'image/png', buffer: bytes })
   await expect(page.getByText('2 von 10 Fotos')).toBeVisible({ timeout: 60_000 })
   await page.getByRole('button', { name: 'Aktionen für Foto 2 von 2', exact: true }).click()
-  await page.getByRole('button', { name: 'Als Titelbild' }).click()
-  await expect(page.getByLabel('Foto 2 von 2, Titelbild', { exact: true })).toBeVisible({ timeout: 30_000 })
-  await page.getByRole('button', { name: 'Aktionen für Foto 2 von 2, Titelbild' }).click()
+  await page.getByRole('button', { name: 'Als Titelfoto' }).click()
+  await expect(page.getByLabel('Foto 2 von 2, Titelfoto', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Aktionen für Foto 2 von 2, Titelfoto' }).click()
   await page.getByRole('button', { name: 'Nach vorn' }).click()
-  await expect(page.getByLabel('Foto 1 von 2, Titelbild', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByLabel('Foto 1 von 2, Titelfoto', { exact: true })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Fertig' }).click()
   // Publish
   await page.getByRole('button', { name: 'Laden veröffentlichen' }).click()

@@ -2,15 +2,14 @@
 
 import * as React from 'react'
 import { parsePhoneNumberWithError } from 'libphonenumber-js'
-import { MapPin } from 'lucide-react'
-import { OTHER_CRAFT } from '@shared/seller-application/lists'
 import { emptyOpeningHours, HOURS_NOTE_MAX, NAME_MAX, openingHoursProblems, STORY_MIN, type OpeningHours } from '@shared/seller-application/schemas'
 import { shippingForm, type ShippingForm } from '@shared/shop-editor/shipping'
-import { regionLabel, SHOP_STORY_MAX, type Shop } from '@shared/shop-editor/shop'
+import { EMPTY_LOCATION } from '@shared/shop-editor/location'
+import { SHOP_STORY_MAX, type SectionId, type Shop } from '@shared/shop-editor/shop'
 import { sectionBase } from '@shared/shop-editor/state'
 import type { FormSection } from '@shared/shop-editor/schemas'
 import { floatingInput, floatingLabel } from '@/components/auth/styles'
-import { CraftPicker, HighlightPicker, OpeningHoursEditor } from '@/components/seller-application/editors'
+import { OpeningHoursEditor } from '@/components/seller-application/editors'
 import { CharCount } from '@/components/seller-application/fields'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -20,7 +19,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { saveSection } from '@/lib/shop-editor/actions'
 import { cn } from '@/lib/utils'
 import { useEditor } from './editor-provider'
-import { SaveBar, SectionFrame } from './section-frame'
+import { DoneBar, SaveBar, SectionFrame } from './section-frame'
 
 /**
  * PROJ-7: The sections with a form. Each one keeps its own values until "Speichern";
@@ -38,6 +37,11 @@ interface Values {
   oeffnungszeiten: { hours: OpeningHours; note: string }
   kontakt: { publicPhone: string; showPhone: boolean; publicEmail: string; showEmail: boolean }
   versand: ShippingForm
+  standort: { latitude: number | null; longitude: number | null; anchorLatitude: number | null; anchorLongitude: number | null }
+  umgebung: { surroundings: string[] }
+  ausflugsziele: { sights: string[] }
+  nachbarschaft: { neighbourhood: string }
+  anfahrt: { directions: string }
 }
 
 /** "+494521123456" → "04521 123456" (saved again as +49… after checking). */
@@ -50,6 +54,7 @@ function readablePhone(phone: string): string {
 }
 
 function valuesOf<S extends FormSection>(section: S, shop: Shop): Values[S] {
+  const loc = shop.location ?? EMPTY_LOCATION
   const all: Values = {
     name: { name: shop.name },
     adresse: { street: shop.street, houseNumber: shop.houseNumber, postalCode: shop.postalCode, city: shop.city },
@@ -59,6 +64,11 @@ function valuesOf<S extends FormSection>(section: S, shop: Shop): Values[S] {
     oeffnungszeiten: { hours: shop.openingHours ?? emptyOpeningHours(), note: shop.openingHoursNote },
     kontakt: { publicPhone: readablePhone(shop.publicPhone), showPhone: shop.showPhone, publicEmail: shop.publicEmail, showEmail: shop.showEmail },
     versand: shippingForm(shop.shipping),
+    standort: sectionBase(shop, 'standort') as Values['standort'],
+    umgebung: { surroundings: loc.surroundings },
+    ausflugsziele: { sights: loc.sights },
+    nachbarschaft: { neighbourhood: loc.neighbourhood },
+    anfahrt: { directions: loc.directions },
   }
   return structuredClone(all[section])
 }
@@ -90,7 +100,11 @@ export function useSectionForm<S extends FormSection>(section: S) {
     setJustSaved(false)
   }
 
-  async function save(input: unknown, force = false) {
+  const lastInput = React.useRef<unknown>(null)
+
+  /** Saves and says whether it worked (sections that save right away close their panel then). */
+  async function save(input: unknown, force = false): Promise<boolean> {
+    lastInput.current = input
     setBusy(true)
     setProblem(null)
     setFields({})
@@ -103,12 +117,16 @@ export function useSectionForm<S extends FormSection>(section: S) {
       setBase(sectionBase(result.shop, section))
       setConflict(null)
       setJustSaved(true)
-      return
+      return true
     }
-    if (result.code === 'conflict' && result.shop) return setConflict(result.shop)
-    if (result.code === 'invalid' && result.fields) return setFields(result.fields)
-    if (result.code !== 'gesperrt') setProblem(result.message)
+    if (result.code === 'conflict' && result.shop) setConflict(result.shop)
+    else if (result.code === 'invalid' && result.fields) setFields(result.fields)
+    else if (result.code !== 'gesperrt') setProblem(result.message)
+    return false
   }
+
+  /** "Trotzdem speichern" after a conflict: sends what was tried last again. */
+  const forceSave = () => save(lastInput.current, true)
 
   function loadNewest() {
     if (!conflict) return
@@ -120,20 +138,25 @@ export function useSectionForm<S extends FormSection>(section: S) {
     setConflict(null)
   }
 
-  return { values, change, save, busy, fields, setFields, problem, setProblem, conflict, loadNewest, justSaved, locked, shop }
+  return { values, change, save, forceSave, busy, fields, setFields, problem, setProblem, conflict, loadNewest, justSaved, locked, shop }
 }
 
 type Form<S extends FormSection> = ReturnType<typeof useSectionForm<S>>
 
-export function Shell<S extends FormSection>({
+export function Shell<S extends FormSection & SectionId>({
   section,
   form,
   input,
   validate,
+  instant,
+  actions,
   children,
 }: {
   section: S
   form: Form<S>
+  /** Saves each change right away (no "Speichern" bar) */
+  instant?: boolean
+  actions?: React.ReactNode
   /** What is sent when saving */
   input: () => unknown
   /** Check on the device before sending; returns field messages */
@@ -147,7 +170,11 @@ export function Shell<S extends FormSection>({
     void form.save(input())
   }
   return (
-    <SectionFrame section={section} footer={<SaveBar formId={FORM_ID} busy={form.busy} saved={form.justSaved} />}>
+    <SectionFrame
+      section={section}
+      actions={actions}
+      footer={instant ? <DoneBar note={form.busy ? 'Wird gespeichert …' : form.justSaved ? 'Gespeichert' : undefined} /> : <SaveBar formId={FORM_ID} busy={form.busy} saved={form.justSaved} />}
+    >
       <form id={FORM_ID} onSubmit={submit} noValidate>
         <fieldset disabled={form.locked} className="min-w-0">
           {children}
@@ -162,7 +189,7 @@ export function Shell<S extends FormSection>({
               <Button type="button" variant="outline" className="rounded-lg border-ink" onClick={form.loadNewest}>
                 Neuen Stand laden
               </Button>
-              <Button type="button" className="rounded-lg" disabled={form.busy} onClick={() => void form.save(input(), true)}>
+              <Button type="button" className="rounded-lg" disabled={form.busy} onClick={() => void form.forceSave()}>
                 Trotzdem speichern
               </Button>
             </div>
@@ -232,38 +259,6 @@ export function NameSection() {
   )
 }
 
-export function AddressSection() {
-  const form = useSectionForm('adresse')
-  const v = form.values
-  const set = (patch: Partial<typeof v>) => form.change({ ...v, ...patch })
-  return (
-    <Shell section="adresse" form={form} input={() => v}>
-      <div className="grid grid-cols-[1fr_7.5rem] gap-3">
-        <Field id="street" label="Straße" autoComplete="address-line1" value={v.street} onChange={(street) => set({ street })} error={form.fields.street} />
-        <Field id="house-number" label="Nr." value={v.houseNumber} onChange={(houseNumber) => set({ houseNumber })} error={form.fields.houseNumber} />
-        <Field
-          id="postal-code"
-          label="PLZ"
-          inputMode="numeric"
-          autoComplete="postal-code"
-          maxLength={5}
-          value={v.postalCode}
-          onChange={(postalCode) => set({ postalCode: postalCode.replace(/\D/g, '') })}
-          error={form.fields.postalCode}
-          className="col-span-2 sm:col-span-1 sm:max-w-[10rem]"
-        />
-        <Field id="city" label="Ort" autoComplete="address-level2" value={v.city} onChange={(city) => set({ city })} error={form.fields.city} className="col-span-2" />
-      </div>
-      <p className="mt-6 flex items-center gap-2 text-sm text-pebble">
-        <MapPin className="h-4 w-4" aria-hidden="true" />
-        Region: <span className="font-medium text-ink">{regionLabel(form.shop.region)}</span>
-        <span>· wird beim Speichern aus der PLZ bestimmt</span>
-      </p>
-      <p className="mt-2 text-sm text-pebble">Änderst du die Adresse, sieht das LOKALY-Team den Hinweis darauf.</p>
-    </Shell>
-  )
-}
-
 export function StorySection() {
   const form = useSectionForm('geschichte')
   return (
@@ -292,26 +287,6 @@ export function StorySection() {
         )}
         <CharCount value={form.values.story} min={STORY_MIN} max={SHOP_STORY_MAX} className="shrink-0" />
       </div>
-    </Shell>
-  )
-}
-
-export function CraftsSection() {
-  const form = useSectionForm('gewerk')
-  const v = form.values
-  const usesOther = v.mainCraft === OTHER_CRAFT || v.extraCrafts.includes(OTHER_CRAFT)
-  return (
-    <Shell section="gewerk" form={form} input={() => ({ ...v, otherCraft: usesOther ? v.otherCraft : '' })}>
-      <CraftPicker value={v} onChange={form.change} onLimit={form.setProblem} problems={form.fields} />
-    </Shell>
-  )
-}
-
-export function HighlightsSection() {
-  const form = useSectionForm('highlights')
-  return (
-    <Shell section="highlights" form={form} input={() => form.values}>
-      <HighlightPicker chosen={form.values.highlights} onChange={(highlights) => form.change({ highlights })} />
     </Shell>
   )
 }

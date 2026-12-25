@@ -304,7 +304,7 @@ test('Übersicht: „Fehlt noch“, gesperrtes Veröffentlichen, Liste führt in
   await expect(m.getByRole('link', { name: /^Geschichte Fehlt noch: mindestens 150 Zeichen/ })).toBeVisible()
   await expect(m.getByRole('link', { name: /^Logo Noch nicht ausgefüllt/ })).toBeVisible()
   await expect(m.getByRole('button', { name: 'Laden veröffentlichen' })).toBeDisabled()
-  await m.getByRole('link', { name: 'Mindestens ein Foto als Titelbild' }).click()
+  await m.getByRole('link', { name: 'Mindestens ein Foto als Titelfoto' }).click()
   await expect(page).toHaveURL(/\/konto\/laden\/fotos$/)
   await expect(page.getByRole('heading', { name: 'Fotos von Laden und Werkstatt' })).toBeVisible()
 })
@@ -387,7 +387,7 @@ test('Geschichte: 150–3000 Zeichen mit Zähler; HTML und Adressen bleiben rein
   expect(dialog).toBe(false)
 })
 
-test('Fotos: hinzufügen, Titelbild, Reihenfolge per Tastatur und Menü, Entfernen mit Nachrücken', async ({ page }) => {
+test('Fotos: hinzufügen, Titelfoto, Reihenfolge per Tastatur und Menü, Entfernen mit Nachrücken', async ({ page }) => {
   const s = await makeSeller('fotos')
   await signIn(page, s.email)
   await openSection(page, 'fotos', 'Fotos von Laden und Werkstatt')
@@ -407,24 +407,24 @@ test('Fotos: hinzufügen, Titelbild, Reihenfolge per Tastatur und Menü, Entfern
   expect(list.map((i) => i.is_cover)).toEqual([true, false, false])
   // Set the third as cover
   await page.getByRole('button', { name: 'Aktionen für Foto 3 von 3' }).click()
-  await page.getByRole('menuitem', { name: 'Als Titelbild' }).click()
-  await expect(page.getByRole('button', { name: 'Foto 3 von 3, Titelbild', exact: true })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('menuitem', { name: 'Als Titelfoto' }).click()
+  await expect(page.getByRole('button', { name: 'Foto 3 von 3, Titelfoto', exact: true })).toBeVisible({ timeout: 30_000 })
   // Menu "Nach vorn"
-  await page.getByRole('button', { name: 'Aktionen für Foto 3 von 3, Titelbild' }).click()
+  await page.getByRole('button', { name: 'Aktionen für Foto 3 von 3, Titelfoto' }).click()
   await page.getByRole('menuitem', { name: 'Nach vorn' }).click()
-  await expect(page.getByRole('button', { name: 'Foto 2 von 3, Titelbild', exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Foto 2 von 3, Titelfoto', exact: true })).toBeVisible({ timeout: 30_000 })
   // Keyboard drag: pick up, move left, drop
-  const tile = page.getByRole('button', { name: 'Foto 2 von 3, Titelbild', exact: true })
+  const tile = page.getByRole('button', { name: 'Foto 2 von 3, Titelfoto', exact: true })
   await tile.focus()
   await page.keyboard.press('Space')
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('Space')
-  await expect(page.getByRole('button', { name: 'Foto 1 von 3, Titelbild', exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Foto 1 von 3, Titelfoto', exact: true })).toBeVisible({ timeout: 30_000 })
   list = await images(s)
   expect(list[0].is_cover).toBe(true)
   const coverId = list[0].id
   // Remove the cover: the next photo becomes cover
-  await page.getByRole('button', { name: 'Aktionen für Foto 1 von 3, Titelbild' }).click()
+  await page.getByRole('button', { name: 'Aktionen für Foto 1 von 3, Titelfoto' }).click()
   await page.getByRole('menuitem', { name: 'Entfernen' }).click()
   await expect(page.getByText('2 von 10 Fotos')).toBeVisible({ timeout: 30_000 })
   list = await images(s)

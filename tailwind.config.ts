@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import animate from "tailwindcss-animate";
 import { colors as brand } from "./shared/design/tokens";
 
 const config: Config = {
@@ -123,6 +124,77 @@ const config: Config = {
   				from: { opacity: '0', transform: 'translateX(-24px)' },
   				to: { opacity: '1', transform: 'none' }
   			},
+  			// PROJ-7: cards of a newly chosen tab in "Shop bearbeiten" (founder's prototype)
+  			'tab-in': {
+  				from: { opacity: '0', transform: 'translateY(8px)' },
+  				to: { opacity: '1', transform: 'none' }
+  			},
+  			// PROJ-7 tab pill (2026-12-25): arrives without overshoot; the trailing inner side gives a little
+  			'pill-give': {
+  				'0%, 45%': { transform: 'scaleX(1)' },
+  				'70%': { transform: 'scaleX(0.94)' },
+  				'100%': { transform: 'scaleX(1)' }
+  			},
+  			// PROJ-52 "Heute": step cards come in one after another (2026-12-24)
+  			'card-in': {
+  				'0%': { opacity: '0', transform: 'translateY(28px) scale(0.94)' },
+  				'60%': { opacity: '1', transform: 'translateY(-3px) scale(1.01)' },
+  				'100%': { opacity: '1', transform: 'none' }
+  			},
+  			// PROJ-52: tiles of "Einblicke" on hover
+  			'icon-pop': {
+  				'0%': { transform: 'scale(1) rotate(0deg)' },
+  				'45%': { transform: 'scale(1.3) rotate(72deg)' },
+  				'100%': { transform: 'scale(1) rotate(144deg)' }
+  			},
+  			'icon-wiggle': {
+  				'0%, 100%': { transform: 'rotate(0deg)' },
+  				'20%': { transform: 'rotate(-14deg) translateY(-2px)' },
+  				'40%': { transform: 'rotate(11deg) translateY(-2px)' },
+  				'60%': { transform: 'rotate(-7deg)' },
+  				'80%': { transform: 'rotate(4deg)' }
+  			},
+  			'icon-twinkle': {
+  				'0%, 100%': { transform: 'scale(1) rotate(0deg)' },
+  				'50%': { transform: 'scale(1.35) rotate(20deg)' }
+  			},
+  			'icon-hop': {
+  				'0%, 100%': { transform: 'translateY(0)' },
+  				'35%': { transform: 'translateY(-5px)' },
+  				'65%': { transform: 'translateY(1px)' }
+  			},
+  			// PROJ-52: small moves inside the order filter icons
+  			'icon-letter': {
+  				'0%': { opacity: '0', transform: 'translateY(-9px)' },
+  				'25%': { opacity: '1' },
+  				'70%': { transform: 'translateY(1px)' },
+  				'100%': { opacity: '1', transform: 'none' }
+  			},
+  			'icon-rewind': {
+  				from: { transform: 'rotate(0deg)' },
+  				to: { transform: 'rotate(-360deg)' }
+  			},
+  			'icon-hatch': {
+  				'0%, 100%': { transform: 'rotate(0deg)' },
+  				'35%, 65%': { transform: 'rotate(-85deg)' }
+  			},
+  			'icon-wheel': {
+  				'0%, 100%': { transform: 'translateY(0)' },
+  				'30%': { transform: 'translateY(-0.8px)' },
+  				'60%': { transform: 'translateY(0.4px)' }
+  			},
+  			'icon-cross': {
+  				'0%': { transform: 'rotate(0deg) scale(1)' },
+  				'40%': { transform: 'rotate(90deg) scale(0.7)' },
+  				'100%': { transform: 'rotate(180deg) scale(1)' }
+  			},
+  			'icon-shake': {
+  				'0%, 100%': { transform: 'translateX(0)' },
+  				'20%': { transform: 'translateX(-1.5px)' },
+  				'40%': { transform: 'translateX(1.5px)' },
+  				'60%': { transform: 'translateX(-1px)' },
+  				'80%': { transform: 'translateX(1px)' }
+  			},
   			'collapsible-down': {
   				from: { height: '0', opacity: '0' },
   				to: { height: 'var(--radix-collapsible-content-height)', opacity: '1' }
@@ -144,11 +216,25 @@ const config: Config = {
   			'dot-pulse': 'dot-pulse 1s ease-in-out infinite both',
   			'step-forward': 'step-forward 0.35s cubic-bezier(0.2, 0, 0, 1) both',
   			'step-back': 'step-back 0.35s cubic-bezier(0.2, 0, 0, 1) both',
+  			'tab-in': 'tab-in 0.25s cubic-bezier(0.2, 0, 0, 1) both',
+  			'pill-give': 'pill-give 0.5s cubic-bezier(0.3, 0, 0.3, 1) both',
+  			'card-in': 'card-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both',
+  			'icon-pop': 'icon-pop 0.6s cubic-bezier(0.34, 1.4, 0.5, 1) both',
+  			'icon-wiggle': 'icon-wiggle 0.7s ease-in-out both',
+  			'icon-twinkle': 'icon-twinkle 0.6s cubic-bezier(0.34, 1.4, 0.5, 1) both',
+  			'icon-hop': 'icon-hop 0.5s cubic-bezier(0.34, 1.4, 0.5, 1) both',
+  			'icon-letter': 'icon-letter 0.6s cubic-bezier(0.34, 1.4, 0.5, 1) both',
+  			'icon-rewind': 'icon-rewind 0.8s cubic-bezier(0.65, 0, 0.35, 1) both',
+  			'icon-hatch': 'icon-hatch 1.3s cubic-bezier(0.45, 0, 0.25, 1) both',
+  			'icon-wheel': 'icon-wheel 0.4s ease-in-out 3',
+  			'icon-cross': 'icon-cross 0.6s cubic-bezier(0.34, 1.4, 0.5, 1) both',
+  			'icon-shake': 'icon-shake 0.45s ease-in-out both',
   			// Loading veil appears only if loading takes longer than 150ms (no flicker on fast pages)
   			'veil-in': 'fade-in 0.25s cubic-bezier(0.2, 0, 0, 1) 0.15s both'
   		}
   	}
   },
-  plugins: [],
+  // Enter/exit animations of the shadcn/ui parts (animate-in, slide-in-from-right, …)
+  plugins: [animate],
 };
 export default config;

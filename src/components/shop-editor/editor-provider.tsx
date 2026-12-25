@@ -23,6 +23,8 @@ import {
 interface EditorContextValue {
   shop: Shop
   today: string
+  /** First name of the owner (from the account), for "Über dich" */
+  ownerFirstName: string | null
   locked: boolean
   /** Takes the answer of a save: new shop state, or the lock. */
   apply: (result: EditorResult) => EditorResult
@@ -40,7 +42,17 @@ export function useEditor() {
   return value
 }
 
-export function EditorProvider({ shop: initial, today, children }: { shop: Shop; today: string; children: React.ReactNode }) {
+export function EditorProvider({
+  shop: initial,
+  today,
+  ownerFirstName = null,
+  children,
+}: {
+  shop: Shop
+  today: string
+  ownerFirstName?: string | null
+  children: React.ReactNode
+}) {
   const [shop, setShop] = React.useState(initial)
   const [locked, setLocked] = React.useState(false)
   const [dirty, setDirty] = React.useState(false)
@@ -72,7 +84,10 @@ export function EditorProvider({ shop: initial, today, children }: { shop: Shop;
     [dirty, router],
   )
 
-  const value = React.useMemo(() => ({ shop, today, locked, apply, dirty, setDirty, leave }), [shop, today, locked, apply, dirty, leave])
+  const value = React.useMemo(
+    () => ({ shop, today, ownerFirstName, locked, apply, dirty, setDirty, leave }),
+    [shop, today, ownerFirstName, locked, apply, dirty, leave],
+  )
 
   return (
     <EditorContext.Provider value={value}>

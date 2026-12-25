@@ -10,8 +10,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        // LOKALY: Tealy is reserved for the ONE main action per surface (docs/design-system.md)
-        brand: "bg-tealy text-snow hover:bg-tealy/90",
+        // LOKALY: main action = Ink #222222 (decision 2026-12-22: no buttons in the brand colour)
+        brand: "bg-ink text-snow hover:bg-black",
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:

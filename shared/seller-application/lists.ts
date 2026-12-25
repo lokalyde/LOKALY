@@ -55,7 +55,6 @@ export const HIGHLIGHT_GROUPS: HighlightGroup[] = [
   {
     title: 'Zugang',
     items: [
-      { slug: 'barrierefrei', name: 'Barrierefrei', icon: 'Accessibility' },
       { slug: 'parkplaetze', name: 'Kostenlose Parkplätze', icon: 'SquareParking' },
       { slug: 'fahrrad', name: 'Fahrradstellplätze', icon: 'Bike' },
       { slug: 'oepnv', name: 'Gut mit Bus und Bahn erreichbar', icon: 'BusFront' },

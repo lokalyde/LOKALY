@@ -15,7 +15,7 @@ import { createClient } from '@/lib/supabase/server'
 async function api() {
   return editorApi(await createClient(), {
     newId: () => crypto.randomUUID(),
-    onChanged: () => revalidatePath('/konto/laden', 'layout'),
+    onChanged: () => revalidatePath('/mein-laden', 'layout'),
   })
 }
 

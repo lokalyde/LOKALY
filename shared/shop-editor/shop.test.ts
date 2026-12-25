@@ -219,3 +219,17 @@ describe('Versand und Abholung (PROJ-8)', () => {
     expect(shippingSchema.safeParse({ ...pickup, pickupReadyDays: 0, pickupNote: 'x'.repeat(201) }).success).toBe(false)
   })
 })
+
+describe('cover', () => {
+  const image = (id: string, position: number, isCover = false) => ({ id, kind: 'galerie' as const, url: `/${id}.jpg`, position, isCover })
+
+  it('is always the first photo of the gallery, whatever the old flag says', async () => {
+    const { cover } = await import('./shop')
+    expect(cover({ images: [image('b', 1, true), image('a', 0)] })?.id).toBe('a')
+  })
+
+  it('is empty without photos', async () => {
+    const { cover } = await import('./shop')
+    expect(cover({ images: [] })).toBeNull()
+  })
+})

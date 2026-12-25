@@ -1,3 +1,4 @@
+import { ALL_HIGHLIGHTS } from '../seller-application/lists'
 import type { OpeningHours, TimeRange } from '../seller-application/schemas'
 import {
   CONFLICT_MESSAGE,
@@ -15,6 +16,8 @@ import {
   type SpecialDraft,
 } from './shop'
 import { payoutsFromRow, type PayoutRow } from './payouts'
+import { EMPTY_LOCATION, type ShopLocation } from './location'
+import type { FormSection } from './schemas'
 import { EMPTY_RATES, EMPTY_SHIPPING, NEEDS_OPTION_MESSAGE, type ShippingRates, type ShippingSettings } from './shipping'
 
 /**
@@ -50,6 +53,8 @@ export interface EditorStateRow {
     visibility: 'entwurf' | 'veroeffentlicht'
     published_since: string | null
     slug: string | null
+    /** PROJ-7 redesign: when the shop was created (approval), for "Auf LOKALY seit" (missing in older answers) */
+    created_at?: string | null
     // PROJ-8: shipping and pickup (missing in older answers: all off)
     ship_enabled?: boolean
     ship_warensendung?: boolean
@@ -61,6 +66,15 @@ export interface EditorStateRow {
     pickup_ready_days?: number | null
     pickup_hold_days?: number
     pickup_note?: string
+    // PROJ-7 "Ort" (2026-12-25), missing in older answers: empty
+    latitude?: number | null
+    longitude?: number | null
+    anchor_latitude?: number | null
+    anchor_longitude?: number | null
+    surroundings?: string[]
+    nearby_sights?: string[]
+    neighbourhood?: string
+    directions?: string
   }
   images: { id: string; kind: ImageKind; storage_path: string; position: number; is_cover: boolean }[]
   special_days: { id: string; kind: 'tag' | 'urlaub'; from: string; to: string; closed: boolean; ranges: TimeRange[]; note: string }[]
@@ -135,7 +149,8 @@ export function shopFromState(state: EditorStateRow, urlFor: (path: string) => s
     mainCraft: s.main_craft,
     extraCrafts: s.extra_crafts,
     otherCraft: s.other_craft,
-    highlights: s.highlights,
+    // Retired highlights (e.g. "Barrierefrei", now its own section) are dropped quietly.
+    highlights: s.highlights.filter((slug) => ALL_HIGHLIGHTS.some((h) => h.slug === slug)),
     openingHours: s.opening_hours,
     openingHoursNote: s.opening_hours_note,
     publicPhone: s.public_phone,
@@ -150,6 +165,20 @@ export function shopFromState(state: EditorStateRow, urlFor: (path: string) => s
     shipping: shippingFromRow(s),
     rates: ratesFromRow(state.shipping_rates),
     payouts: payoutsFromRow(s),
+    memberSince: s.created_at ?? null,
+    location: locationFromRow(s),
+  }
+}
+
+function locationFromRow(s: EditorStateRow['shop']): ShopLocation {
+  const point = (lat?: number | null, lon?: number | null) => (typeof lat === 'number' && typeof lon === 'number' ? { latitude: lat, longitude: lon } : null)
+  return {
+    point: point(s.latitude, s.longitude),
+    anchor: point(s.anchor_latitude, s.anchor_longitude),
+    surroundings: s.surroundings ?? EMPTY_LOCATION.surroundings,
+    sights: s.nearby_sights ?? EMPTY_LOCATION.sights,
+    neighbourhood: s.neighbourhood ?? '',
+    directions: s.directions ?? '',
   }
 }
 
@@ -157,8 +186,24 @@ export function shopFromState(state: EditorStateRow, urlFor: (path: string) => s
  * Values of a form section in the shape the database compares (shop_section_values):
  * sent as "state when opened", so a change on another device in between is noticed.
  */
-export function sectionBase(shop: Shop, section: SectionId): Record<string, unknown> | null {
+export function sectionBase(shop: Shop, section: SectionId | FormSection): Record<string, unknown> | null {
+  const loc = shop.location ?? EMPTY_LOCATION
   switch (section) {
+    case 'standort':
+      return {
+        latitude: loc.point?.latitude ?? null,
+        longitude: loc.point?.longitude ?? null,
+        anchorLatitude: loc.anchor?.latitude ?? null,
+        anchorLongitude: loc.anchor?.longitude ?? null,
+      }
+    case 'umgebung':
+      return { surroundings: loc.surroundings }
+    case 'ausflugsziele':
+      return { sights: loc.sights }
+    case 'nachbarschaft':
+      return { neighbourhood: loc.neighbourhood }
+    case 'anfahrt':
+      return { directions: loc.directions }
     case 'name':
       return { name: shop.name }
     case 'adresse':

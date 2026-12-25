@@ -1,12 +1,6 @@
-import type { Metadata } from 'next'
-import { LockedView, ShopEditor } from '@/components/shop-editor/editor-page'
-import { loadOwnShop } from '@/lib/shop-editor/data'
+import { permanentRedirect } from 'next/navigation'
 
-export const metadata: Metadata = { title: 'Meine Ladenseite · LOKALY' }
-
-/** PROJ-7: Overview of the shop editor. */
-export default async function ShopEditorPage() {
-  const own = await loadOwnShop()
-  if (own.kind === 'gesperrt') return <LockedView />
-  return <ShopEditor shop={own.shop} today={own.today} />
+/** PROJ-7 redesign: "Meine Ladenseite" moved to "Shop bearbeiten" in the seller area. */
+export default function OldEditorPage() {
+  permanentRedirect('/mein-laden/shop')
 }

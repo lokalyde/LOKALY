@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DIRECTIONS_MAX, NEIGHBOURHOOD_MAX, pinInside, SIGHT_SLUGS, SURROUNDING_SLUGS } from './location'
 import {
   addressSchema,
   fileProblem,
@@ -107,6 +108,13 @@ export const shippingSchema = z
     }
   })
 
+/** A list of known slugs, each once, sorted (as the database keeps it). */
+function slugList(known: string[]) {
+  return z
+    .array(z.string().refine((s) => known.includes(s), 'Unbekannter Eintrag.'))
+    .transform((list) => [...new Set(list)].sort())
+}
+
 /** Values each section sends when saving. */
 export const sectionSchemas = {
   name: z.object({ name: businessNameSchema }),
@@ -120,6 +128,22 @@ export const sectionSchemas = {
   })),
   kontakt: contactSchema,
   versand: shippingSchema,
+  // PROJ-7 "Ort" (2026-12-25)
+  standort: z
+    .object({
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+      anchorLatitude: z.number().min(-90).max(90),
+      anchorLongitude: z.number().min(-180).max(180),
+    })
+    .refine(
+      (v) => pinInside({ latitude: v.latitude, longitude: v.longitude }, { latitude: v.anchorLatitude, longitude: v.anchorLongitude }),
+      { message: 'Die Stecknadel muss innerhalb des Kreises bleiben.', path: ['latitude'] },
+    ),
+  umgebung: z.object({ surroundings: slugList(SURROUNDING_SLUGS) }),
+  ausflugsziele: z.object({ sights: slugList(SIGHT_SLUGS) }),
+  nachbarschaft: z.object({ neighbourhood: z.string().trim().max(NEIGHBOURHOOD_MAX, `Höchstens ${NEIGHBOURHOOD_MAX} Zeichen.`) }),
+  anfahrt: z.object({ directions: z.string().trim().max(DIRECTIONS_MAX, `Höchstens ${DIRECTIONS_MAX} Zeichen.`) }),
 } as const
 
 export type FormSection = keyof typeof sectionSchemas

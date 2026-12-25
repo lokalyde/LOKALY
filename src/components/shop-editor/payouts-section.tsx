@@ -51,7 +51,8 @@ const NEED_ICONS = [IdCard, Building2, Landmark]
 
 type Mode = 'overview' | 'onboarding'
 
-export function PayoutsSection() {
+/** `framed={false}`: only the content, for the tab "Auszahlungen" in the account settings (PROJ-53). */
+export function PayoutsSection({ framed = true }: { framed?: boolean } = {}) {
   const { shop, apply, locked } = useEditor()
   const payouts = shop.payouts
   const status = payoutStatus(payouts)
@@ -90,8 +91,7 @@ export function PayoutsSection() {
   const showMoney = payouts.detailsSubmitted && (status === 'eingerichtet' || status === 'braucht_etwas' || status === 'auszahlungen_pausiert')
   const needsMore = status === 'braucht_etwas' || status === 'gestoppt' || status === 'auszahlungen_pausiert'
 
-  return (
-    <SectionFrame section="auszahlungen" footer={<DoneBar note="Deine Angaben gehen direkt an Stripe." />}>
+  const content = (
       <div className="space-y-8">
         {!publishableKey && (
           <Alert role="alert" className="border-linen">
@@ -219,6 +219,11 @@ export function PayoutsSection() {
           </>
         )}
       </div>
+  )
+  if (!framed) return content
+  return (
+    <SectionFrame section="auszahlungen" footer={<DoneBar note="Deine Angaben gehen direkt an Stripe." />}>
+      {content}
     </SectionFrame>
   )
 }
@@ -315,7 +320,10 @@ function StripeForms({ publishableKey, onError, children }: { publishableKey: st
   React.useEffect(() => {
     reportError = onError
   }, [onError])
-  const [instance] = React.useState<StripeConnectInstance>(() => connectInstance(publishableKey))
+  // Stripe's forms only exist in the browser: on the server (first render) nothing is drawn.
+  const [instance, setInstance] = React.useState<StripeConnectInstance | null>(null)
+  React.useEffect(() => setInstance(connectInstance(publishableKey)), [publishableKey])
+  if (!instance) return null
   return <ConnectComponentsProvider connectInstance={instance}>{children}</ConnectComponentsProvider>
 }
 

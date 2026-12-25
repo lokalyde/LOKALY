@@ -88,3 +88,284 @@
     @apply bg-background text-foreground text-sm;
   }
 }
+
+/*
+ * PROJ-52 (2026-12-22): Below 1024 px every window (dialogs, questions, the photo upload,
+ * the menu) looks and moves exactly like the side panel of "Shop bearbeiten": a sheet two
+ * thirds of the screen high that rises from the bottom and can be pulled down to close. Mark the window with data-sheet.
+ * Curve: quick start, long soft landing (like iOS sheets) – smooth without feeling slow.
+ */
+@keyframes lokaly-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes lokaly-sheet-out {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
+@media (max-width: 1023.98px) {
+  [data-sheet] {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    /* Two thirds of the screen; a pull-down bar on top closes it (SheetGrabber) */
+    height: calc(200dvh / 3) !important;
+    max-height: none !important;
+    margin: 0 !important;
+    --tw-translate-x: 0 !important;
+    --tw-translate-y: 0 !important;
+    border: 0 !important;
+    border-radius: 28px 28px 0 0 !important;
+    box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.12) !important;
+    overflow-y: auto;
+  }
+  [data-sheet][data-state='open'] {
+    animation: lokaly-sheet-in 500ms cubic-bezier(0.32, 0.72, 0, 1) both !important;
+  }
+  [data-sheet][data-state='closed'] {
+    animation: lokaly-sheet-out 400ms cubic-bezier(0.32, 0.72, 0, 1) both !important;
+  }
+  /* Questions ("Änderungen verwerfen?"): text on top, buttons at the bottom like the panel's footer */
+  [data-sheet][role='alertdialog'] {
+    grid-template-rows: auto 1fr;
+    padding-top: 40px;
+    padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  }
+  [data-sheet][role='alertdialog'] > :last-child {
+    align-self: end;
+  }
+}
+@media (max-width: 1023.98px) and (prefers-reduced-motion: reduce) {
+  [data-sheet][data-state] {
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+ * Motion icons (PROJ-7, founder's request 2026-12-24) – see src/components/motion-icon.tsx.
+ * Every icon acts out what it stands for while the row, chip or tile holding it (its direct
+ * parent) is under the pointer or has the keyboard focus. Hidden extra parts ([data-part])
+ * only show while moving. Nothing moves with "Bewegung reduzieren".
+ * ---------------------------------------------------------------------------------------- */
+[data-motion] { overflow: visible; }
+[data-motion] [data-part] { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* --- Tools: hammer hammers, axe chops, wrench turns ----------------------------------- */
+  :is(:hover, :focus-visible) > [data-motion="Hammer"] { transform-origin: 12% 88%; animation: mi-hammer 0.9s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Axe"] { transform-origin: 12% 88%; animation: mi-chop 0.8s cubic-bezier(0.5, 0, 0.2, 1); }
+  :is(:hover, :focus-visible) > [data-motion="Wrench"] { transform-origin: 20% 80%; animation: mi-twist 0.8s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Scissors"] { animation: mi-snip 0.5s ease-in-out 2; }
+  :is(:hover, :focus-visible) > [data-motion="PenTool"] { transform-origin: 90% 10%; animation: mi-draw 0.9s ease-in-out; }
+
+  /* --- Crafts with their own little scene ------------------------------------------------ */
+  /* The paint drops appear on the palette one after another, never bigger than drawn (no colour) */
+  :is(:hover, :focus-visible) > [data-motion="Palette"] > circle { transform-box: fill-box; transform-origin: center; animation: mi-paint 0.45s ease-out both; }
+  :is(:hover, :focus-visible) > [data-motion="Palette"] > circle:nth-of-type(1) { animation-delay: 0ms; }
+  :is(:hover, :focus-visible) > [data-motion="Palette"] > circle:nth-of-type(2) { animation-delay: 90ms; }
+  :is(:hover, :focus-visible) > [data-motion="Palette"] > circle:nth-of-type(3) { animation-delay: 180ms; }
+  :is(:hover, :focus-visible) > [data-motion="Palette"] > circle:nth-of-type(4) { animation-delay: 270ms; }
+  /* A page turns in the book */
+  [data-motion="BookOpen"] [data-part="page"] { fill: none; transform-box: view-box; transform-origin: 12px 12px; }
+  :is(:hover, :focus-visible) > [data-motion="BookOpen"] [data-part="page"] { animation: mi-page 0.9s cubic-bezier(0.45, 0, 0.25, 1); }
+  /* The vase turns on the potter's wheel */
+  /* Keramik und Töpferei: the vase builds up slowly – base, body from below, handles, rim */
+  :is(:hover, :focus-visible) > [data-motion="Amphora"] > path { stroke-dasharray: 32; animation: mi-build 0.9s ease-out both; }
+  :is(:hover, :focus-visible) > [data-motion="Amphora"] > path:nth-of-type(5) { animation-duration: 0.4s; }
+  :is(:hover, :focus-visible) > [data-motion="Amphora"] > :is(path:nth-of-type(1), path:nth-of-type(3)) { animation-name: mi-build-up; animation-duration: 1.1s; animation-delay: 0.3s; }
+  :is(:hover, :focus-visible) > [data-motion="Amphora"] > :is(path:nth-of-type(2), path:nth-of-type(4)) { animation-delay: 1.2s; animation-duration: 0.5s; }
+  :is(:hover, :focus-visible) > [data-motion="Amphora"] > path:nth-of-type(6) { animation-delay: 1.4s; animation-duration: 0.35s; }
+  /* The flame flickers */
+  :is(:hover, :focus-visible) > [data-motion="Flame"] { transform-origin: 50% 100%; animation: mi-flicker 0.9s ease-in-out; }
+  /* The gem sparkles */
+  :is(:hover, :focus-visible) > [data-motion="Gem"] { animation: mi-tilt-small 0.7s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Gem"] [data-part="sparkle"] { transform-box: fill-box; transform-origin: center; animation: mi-sparkle 0.7s ease-out; }
+  /* Glasses clink */
+  :is(:hover, :focus-visible) > [data-motion="Wine"] { transform-origin: 50% 100%; animation: mi-cheers 0.8s ease-in-out; }
+  /* Getränke: the water in the glass makes a small wave */
+  :is(:hover, :focus-visible) > [data-motion="GlassWater"] > path:nth-of-type(2) { animation: mi-hide-while-wave 1.4s linear; }
+  :is(:hover, :focus-visible) > [data-motion="GlassWater"] [data-part="wave"] { animation: mi-wave-run 1.4s ease-in-out; }
+  /* Light switches on: it pulses and sends out rays */
+  :is(:hover, :focus-visible) > [data-motion="Lightbulb"] { animation: mi-light 1s ease-out; }
+  :is(:hover, :focus-visible) > [data-motion="Lightbulb"] [data-part="rays"] { animation: mi-rays 1s ease-out; }
+  /* Wohnen und Deko: the pull chain is pulled, then the lamp shines */
+  :is(:hover, :focus-visible) > [data-motion="Lamp"] [data-bit="chain"] { animation: mi-pull 0.5s cubic-bezier(0.34, 1.5, 0.5, 1); }
+  :is(:hover, :focus-visible) > [data-motion="Lamp"] [data-part="rays"] { animation: mi-rays 1s ease-out 0.25s both; }
+  /* The puzzle piece snaps in */
+  :is(:hover, :focus-visible) > [data-motion="Puzzle"] { animation: mi-snap 0.6s cubic-bezier(0.34, 1.5, 0.5, 1); }
+  /* Grain sways in the wind, the shirt on its hanger */
+  :is(:hover, :focus-visible) > [data-motion="Wheat"] { transform-origin: 0% 100%; animation: mi-sway 1.1s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Shirt"] { transform-origin: 50% 0%; animation: mi-sway 1s ease-in-out; }
+  /* The bag is lifted, the parcel is shaken */
+  :is(:hover, :focus-visible) > [data-motion="Briefcase"] { animation: mi-lift 0.7s cubic-bezier(0.34, 1.4, 0.5, 1); }
+  /* Plastikfrei verpackt: the two top flaps fold open over their edges (affine fold, see motion-icon.tsx) and close again */
+  [data-motion="Package"] [data-part="flap-front"] { transform-box: view-box; transform-origin: 3.29px 7px; }
+  [data-motion="Package"] [data-part="flap-back"] { transform-box: view-box; transform-origin: 12px 2px; }
+  :is(:hover, :focus-visible) > [data-motion="Package"] [data-part="flap-front"] { animation: mi-flap-front 1.5s linear; }
+  :is(:hover, :focus-visible) > [data-motion="Package"] [data-part="flap-back"] { animation: mi-flap-back 1.5s linear; }
+  :is(:hover, :focus-visible) > [data-motion="Package"] > path:nth-of-type(3) { animation: mi-hide-while-open 1.5s linear; }
+
+  /* --- Places and people ----------------------------------------------------------------- */
+  /* The door swings shut and open again */
+  :is(:hover, :focus-visible) > [data-motion="DoorOpen"] > :is(path:nth-of-type(2), path:nth-of-type(4)) { transform-box: view-box; transform-origin: 11px 12px; animation: mi-door 1.1s ease-in-out; }
+  /* The globe turns */
+  :is(:hover, :focus-visible) > [data-motion="Globe"] > path:nth-of-type(1) { transform-box: view-box; transform-origin: 12px 12px; animation: mi-turn 1s linear; }
+  :is(:hover, :focus-visible) > [data-motion="Users"] { animation: mi-hop 0.6s cubic-bezier(0.34, 1.4, 0.5, 1); }
+  :is(:hover, :focus-visible) > [data-motion="Venus"] { animation: mi-beat 0.9s ease-in-out; }
+  /* Inklusiver Betrieb: two open hands reach for each other, the fingers close around, a short shake */
+  [data-motion="HeartHandshake"] [data-part="hand-left"] { transform-box: view-box; transform-origin: 2px 12px; }
+  [data-motion="HeartHandshake"] [data-part="hand-right"] { transform-box: view-box; transform-origin: 22px 10px; }
+  :is(:hover, :focus-visible) > [data-motion="HeartHandshake"] > path { animation: mi-hide-while-hands 1.5s linear; }
+  :is(:hover, :focus-visible) > [data-motion="HeartHandshake"] [data-part="hand-left"] { animation: mi-hand-left 1.5s linear; }
+  :is(:hover, :focus-visible) > [data-motion="HeartHandshake"] [data-part="hand-right"] { animation: mi-hand-right 1.5s linear; }
+  :is(:hover, :focus-visible) > [data-motion="HeartHandshake"] [data-piece="fingers"] { stroke-dasharray: 21; animation: mi-grip 1.5s linear both; }
+  :is(:hover, :focus-visible) > [data-motion="GraduationCap"] { animation: mi-toss 0.8s cubic-bezier(0.34, 1.3, 0.5, 1); }
+  :is(:hover, :focus-visible) > [data-motion="MapPin"] { transform-origin: 50% 100%; animation: mi-drop 0.7s cubic-bezier(0.34, 1.5, 0.5, 1); }
+  /* Werkstatt zum Zuschauen: the eye looks to the side and winks */
+  :is(:hover, :focus-visible) > [data-motion="Eye"] { animation: mi-wink 1s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Eye"] > circle { animation: mi-look 1s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="CreditCard"] { animation: mi-swipe 0.7s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Presentation"] { transform-origin: 50% 0%; animation: mi-sway 0.8s ease-in-out; }
+  /* Parken: a spinning coin is thrown in from above and drops into the sign, which clicks */
+  [data-motion="SquareParking"] [data-part="coin"] { transform-box: fill-box; transform-origin: center; }
+  :is(:hover, :focus-visible) > [data-motion="SquareParking"] [data-part="coin"] { animation: mi-coin 0.75s cubic-bezier(0.45, 0, 0.8, 0.6); }
+  :is(:hover, :focus-visible) > [data-motion="SquareParking"] { animation: mi-park 0.4s cubic-bezier(0.34, 1.4, 0.5, 1) 0.6s; }
+  :is(:hover, :focus-visible) > [data-motion="Leaf"] { animation: mi-leaf 1.2s ease-in-out; }
+  /* Vegan: the plant grows – stem and leaf from the ground up, then the second leaf unfolds */
+  :is(:hover, :focus-visible) > [data-motion="Sprout"] > path:nth-of-type(1) { stroke-dasharray: 36; animation: mi-build-up-36 0.9s ease-out both; }
+  :is(:hover, :focus-visible) > [data-motion="Sprout"] > path:nth-of-type(2) { transform-box: view-box; transform-origin: 12px 13px; animation: mi-unfold 0.5s cubic-bezier(0.34, 1.5, 0.5, 1) 0.55s both; }
+
+  /* --- On the move ----------------------------------------------------------------------- */
+  :is(:hover, :focus-visible) > :is([data-motion="Bike"], [data-motion="Car"]) { animation: mi-ride 0.9s ease-in-out; }
+  /* Bus: the windscreen wipers sweep twice */
+  [data-motion="BusFront"] [data-piece="wiper-left"] { transform-box: view-box; transform-origin: 8px 10.5px; }
+  [data-motion="BusFront"] [data-piece="wiper-right"] { transform-box: view-box; transform-origin: 15px 10.5px; }
+  :is(:hover, :focus-visible) > [data-motion="BusFront"] [data-part="wipers"] { animation: mi-show-ears 1.4s linear; }
+  :is(:hover, :focus-visible) > [data-motion="BusFront"] [data-part="wipers"] > path { animation: mi-wipe 1.4s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Plane"] { animation: mi-fly 1.1s cubic-bezier(0.5, 0, 0.3, 1); }
+  :is(:hover, :focus-visible) > [data-motion="Sailboat"] { transform-origin: 50% 100%; animation: mi-rock 1.2s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Waves"] { animation: mi-waves 1s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Anchor"] { transform-origin: 50% 0%; animation: mi-anchor 1.1s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Footprints"] > :is(path:nth-of-type(1), path:nth-of-type(4)) { animation: mi-step 0.8s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Footprints"] > :is(path:nth-of-type(2), path:nth-of-type(3)) { animation: mi-step 0.8s ease-in-out 0.4s; }
+  :is(:hover, :focus-visible) > [data-motion="Mountain"] { transform-origin: 50% 100%; animation: mi-rise 0.7s cubic-bezier(0.34, 1.3, 0.5, 1); }
+  :is(:hover, :focus-visible) > [data-motion="Tent"] { transform-origin: 50% 100%; animation: mi-wind 1s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Trees"] { transform-origin: 50% 100%; animation: mi-wind 1.1s ease-in-out; }
+
+  /* --- Animals --------------------------------------------------------------------------- */
+  /* The dog pricks up its ears and lets them flop down again */
+  [data-motion="Dog"] [data-piece="ear-left"] { transform-box: view-box; transform-origin: 10.15px 5.24px; }
+  [data-motion="Dog"] [data-piece="ear-right"] { transform-box: view-box; transform-origin: 14px 5.28px; }
+  :is(:hover, :focus-visible) > [data-motion="Dog"] > path:nth-of-type(5) { animation: mi-hide-while-ears 1.2s linear; }
+  :is(:hover, :focus-visible) > [data-motion="Dog"] [data-part="ears"] { animation: mi-show-ears 1.2s linear; }
+  :is(:hover, :focus-visible) > [data-motion="Dog"] [data-piece="ear-left"] { animation: mi-ear-left 1.2s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Dog"] [data-piece="ear-right"] { animation: mi-ear-right 1.2s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Cat"] { transform-origin: 50% 90%; animation: mi-tilt 1s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Fish"] { animation: mi-swim 0.9s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Bird"] { animation: mi-flutter 0.8s ease-in-out; }
+
+  /* --- Hobbies --------------------------------------------------------------------------- */
+  :is(:hover, :focus-visible) > [data-motion="Coffee"] > :is(path:nth-of-type(1), path:nth-of-type(2), path:nth-of-type(4)) { animation: mi-steam 1.1s ease-out; }
+  :is(:hover, :focus-visible) > [data-motion="Coffee"] > path:nth-of-type(2) { animation-delay: 0.15s; }
+  :is(:hover, :focus-visible) > [data-motion="Coffee"] > path:nth-of-type(4) { animation-delay: 0.3s; }
+  :is(:hover, :focus-visible) > [data-motion="Clapperboard"] > :is(path:nth-of-type(1), path:nth-of-type(2), path:nth-of-type(3)) { transform-box: view-box; transform-origin: 3px 11px; animation: mi-clap 0.7s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Camera"] { animation: mi-flash 0.6s ease-out; }
+  :is(:hover, :focus-visible) > [data-motion="Dice5"] { animation: mi-roll 0.8s cubic-bezier(0.34, 1.2, 0.5, 1); }
+  :is(:hover, :focus-visible) > [data-motion="Recycle"] { animation: mi-spin 1s cubic-bezier(0.45, 0, 0.25, 1); }
+  :is(:hover, :focus-visible) > [data-motion="Snowflake"] { animation: mi-spin-half 1.2s cubic-bezier(0.45, 0, 0.25, 1); }
+  :is(:hover, :focus-visible) > [data-motion="Flower2"] { transform-origin: 50% 100%; animation: mi-bloom 0.8s cubic-bezier(0.34, 1.4, 0.5, 1); }
+  :is(:hover, :focus-visible) > :is([data-motion="Headphones"], [data-motion="Mic"]) { animation: mi-beat 0.9s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Guitar"] { animation: mi-strum 0.6s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Dumbbell"] { animation: mi-lift 0.8s cubic-bezier(0.34, 1.4, 0.5, 1) 2; }
+  :is(:hover, :focus-visible) > [data-motion="Telescope"] { transform-origin: 50% 100%; animation: mi-scan 1.2s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Gamepad2"] { animation: mi-shake 0.5s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Drama"] { animation: mi-tilt 0.9s ease-in-out; }
+  :is(:hover, :focus-visible) > :is([data-motion="Building2"], [data-motion="Landmark"]) { transform-origin: 50% 100%; animation: mi-rise 0.7s cubic-bezier(0.34, 1.3, 0.5, 1); }
+  :is(:hover, :focus-visible) > [data-motion="ScrollText"] { transform-origin: 50% 0%; animation: mi-unroll 0.7s cubic-bezier(0.34, 1.3, 0.5, 1); }
+  :is(:hover, :focus-visible) > :is([data-motion="ChefHat"], [data-motion="CakeSlice"], [data-motion="ShoppingBasket"], [data-motion="Trophy"]) { animation: mi-hop 0.6s cubic-bezier(0.34, 1.4, 0.5, 1); }
+
+  /* --- Accessibility --------------------------------------------------------------------- */
+  :is(:hover, :focus-visible) > [data-motion="Accessibility"] { animation: mi-wave 0.8s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Toilet"] { animation: mi-hop 0.6s cubic-bezier(0.34, 1.4, 0.5, 1); }
+  :is(:hover, :focus-visible) > [data-motion="Table"] { transform-origin: 50% 100%; animation: mi-wobble 0.7s ease-in-out; }
+  :is(:hover, :focus-visible) > [data-motion="Armchair"] { transform-origin: 30% 100%; animation: mi-rock 1.1s ease-in-out; }
+}
+
+@keyframes mi-hammer { 0%, 100% { transform: rotate(0) } 18% { transform: rotate(-30deg) } 32% { transform: rotate(8deg) } 40% { transform: rotate(0) } 58% { transform: rotate(-24deg) } 72% { transform: rotate(7deg) } 80% { transform: rotate(0) } }
+@keyframes mi-chop { 0%, 100% { transform: rotate(0) } 35% { transform: rotate(-38deg) } 55% { transform: rotate(12deg) } 70% { transform: rotate(-3deg) } }
+@keyframes mi-twist { 0%, 100% { transform: rotate(0) } 35% { transform: rotate(-40deg) } 70% { transform: rotate(12deg) } }
+@keyframes mi-snip { 0%, 100% { transform: rotate(0) scaleY(1) } 50% { transform: rotate(-8deg) scaleY(0.82) } }
+@keyframes mi-draw { 0%, 100% { transform: translate(0, 0) rotate(0) } 25% { transform: translate(-2px, 1.5px) rotate(-8deg) } 50% { transform: translate(1px, 2.5px) rotate(4deg) } 75% { transform: translate(2px, 0.5px) rotate(-4deg) } }
+@keyframes mi-paint { 0%, 15% { transform: scale(0) } 100% { transform: scale(1) } }
+@keyframes mi-page { 0% { opacity: 1; transform: scaleX(1) } 50% { opacity: 1; transform: scaleX(0.05) } 99% { opacity: 1; transform: scaleX(-1) } 100% { opacity: 0; transform: scaleX(-1) } }
+@keyframes mi-potter { 0%, 100% { transform: scaleX(1) } 25% { transform: scaleX(0.78) translateY(-1px) } 50% { transform: scaleX(1) } 75% { transform: scaleX(0.86) translateY(-1px) } }
+@keyframes mi-flicker { 0%, 100% { transform: scale(1) skewX(0) } 20% { transform: scale(0.94, 1.12) skewX(-5deg) } 45% { transform: scale(1.04, 0.92) skewX(4deg) } 70% { transform: scale(0.97, 1.08) skewX(-3deg) } }
+@keyframes mi-tilt-small { 0%, 100% { transform: rotate(0) } 40% { transform: rotate(-10deg) scale(1.06) } 70% { transform: rotate(5deg) } }
+@keyframes mi-sparkle { 0% { opacity: 0; transform: scale(0) rotate(0) } 40% { opacity: 1; transform: scale(1.3) rotate(45deg) } 100% { opacity: 0; transform: scale(0.6) rotate(90deg) } }
+@keyframes mi-cheers { 0%, 100% { transform: rotate(0) } 30% { transform: rotate(-18deg) } 50% { transform: rotate(-14deg) translateX(1px) } 75% { transform: rotate(6deg) } }
+@keyframes mi-light { 0%, 100% { transform: scale(1) } 20% { transform: scale(1.1) } 45% { transform: scale(1) } }
+@keyframes mi-rays { 0% { opacity: 0 } 25%, 65% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes mi-snap { 0% { transform: translate(0, 0) rotate(0) } 35% { transform: translate(3px, -3px) rotate(12deg) } 100% { transform: translate(0, 0) rotate(0) } }
+@keyframes mi-sway { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-9deg) } 60% { transform: rotate(6deg) } 85% { transform: rotate(-2deg) } }
+@keyframes mi-lift { 0%, 100% { transform: translateY(0) } 45% { transform: translateY(-4px) rotate(-4deg) } }
+@keyframes mi-shake { 0%, 100% { transform: translateX(0) rotate(0) } 20% { transform: translateX(-1.5px) rotate(-5deg) } 40% { transform: translateX(1.5px) rotate(5deg) } 60% { transform: translateX(-1px) rotate(-3deg) } 80% { transform: translateX(1px) rotate(2deg) } }
+@keyframes mi-door { 0%, 100% { transform: scaleX(1) } 40%, 55% { transform: scaleX(0.3) } }
+@keyframes mi-turn { 0% { transform: scaleX(1) } 50% { transform: scaleX(-1) } 100% { transform: scaleX(1) } }
+@keyframes mi-hop { 0%, 100% { transform: translateY(0) } 40% { transform: translateY(-4px) } 70% { transform: translateY(1px) } }
+@keyframes mi-beat { 0%, 100% { transform: scale(1) } 15% { transform: scale(1.18) } 30% { transform: scale(1) } 45% { transform: scale(1.12) } 60% { transform: scale(1) } }
+@keyframes mi-toss { 0%, 100% { transform: translateY(0) rotate(0) } 45% { transform: translateY(-7px) rotate(-18deg) } 75% { transform: translateY(1px) rotate(4deg) } }
+@keyframes mi-drop { 0% { transform: translateY(-7px); opacity: 0.4 } 60% { transform: translateY(1px) scaleY(0.9); opacity: 1 } 100% { transform: translateY(0) } }
+@keyframes mi-blink { 0%, 100% { transform: scaleY(1) } 30% { transform: scaleY(0.08) } 45% { transform: scaleY(1) } }
+@keyframes mi-swipe { 0%, 100% { transform: translateX(0) rotate(0) } 40% { transform: translateX(4px) rotate(-6deg) } 70% { transform: translateX(-2px) rotate(2deg) } }
+@keyframes mi-park { 0% { transform: scale(1) } 40% { transform: scale(0.85) } 70% { transform: scale(1.08) } 100% { transform: scale(1) } }
+@keyframes mi-leaf { 0%, 100% { transform: translate(0, 0) rotate(0) } 30% { transform: translate(2px, 2px) rotate(14deg) } 65% { transform: translate(-2px, 3px) rotate(-10deg) } }
+@keyframes mi-grow { 0% { transform: scale(1) } 30% { transform: scale(1, 0.6) } 100% { transform: scale(1) } }
+@keyframes mi-ride { 0%, 100% { transform: translateX(0) } 40% { transform: translateX(5px) translateY(-1px) } 41% { opacity: 0 } 42% { transform: translateX(-6px); opacity: 0 } 50% { opacity: 1 } }
+@keyframes mi-bounce { 0%, 100% { transform: translateY(0) } 25% { transform: translateY(-1.5px) } 50% { transform: translateY(0.5px) } 75% { transform: translateY(-1px) } }
+@keyframes mi-fly { 0% { transform: translate(0, 0); opacity: 1 } 45% { transform: translate(9px, -9px); opacity: 0 } 46% { transform: translate(-9px, 9px); opacity: 0 } 100% { transform: translate(0, 0); opacity: 1 } }
+@keyframes mi-rock { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-9deg) } 60% { transform: rotate(7deg) } 85% { transform: rotate(-2deg) } }
+@keyframes mi-waves { 0%, 100% { transform: translateX(0) } 33% { transform: translateX(-2.5px) } 66% { transform: translateX(2.5px) } }
+@keyframes mi-anchor { 0% { transform: translateY(-5px) rotate(0) } 35% { transform: translateY(0) rotate(12deg) } 65% { transform: rotate(-8deg) } 100% { transform: rotate(0) } }
+@keyframes mi-step { 0%, 100% { transform: translateY(0) } 40% { transform: translateY(-2.5px) } }
+@keyframes mi-rise { 0% { transform: scaleY(1) } 30% { transform: scaleY(0.55) } 100% { transform: scaleY(1) } }
+@keyframes mi-wind { 0%, 100% { transform: skewX(0) } 30% { transform: skewX(-10deg) } 65% { transform: skewX(6deg) } }
+@keyframes mi-wag { 0%, 100% { transform: rotate(0) } 15% { transform: rotate(-10deg) } 30% { transform: rotate(10deg) } 45% { transform: rotate(-8deg) } 60% { transform: rotate(8deg) } 75% { transform: rotate(-3deg) } }
+@keyframes mi-tilt { 0%, 100% { transform: rotate(0) } 35%, 60% { transform: rotate(-14deg) } }
+@keyframes mi-swim { 0%, 100% { transform: translateX(0) rotate(0) } 25% { transform: translateX(-2px) rotate(-7deg) } 50% { transform: translateX(2px) rotate(5deg) } 75% { transform: translateX(-1px) rotate(-4deg) } }
+@keyframes mi-flutter { 0%, 100% { transform: translateY(0) rotate(0) } 25% { transform: translateY(-4px) rotate(-8deg) } 50% { transform: translateY(-1px) rotate(4deg) } 75% { transform: translateY(-3px) rotate(-4deg) } }
+@keyframes mi-steam { 0% { transform: translateY(0); opacity: 1 } 50% { transform: translateY(-3.5px); opacity: 0 } 51% { transform: translateY(1.5px); opacity: 0 } 100% { transform: translateY(0); opacity: 1 } }
+@keyframes mi-clap { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-16deg) } 45% { transform: rotate(0) } 65% { transform: rotate(-10deg) } 80% { transform: rotate(0) } }
+@keyframes mi-flash { 0% { transform: scale(1) } 25% { transform: scale(0.88) } 100% { transform: scale(1) } }
+@keyframes mi-roll { 0% { transform: rotate(0) translateY(0) } 50% { transform: rotate(200deg) translateY(-3px) } 100% { transform: rotate(360deg) translateY(0) } }
+@keyframes mi-spin { to { transform: rotate(360deg) } }
+@keyframes mi-spin-half { to { transform: rotate(180deg) } }
+@keyframes mi-bloom { 0% { transform: scale(1) rotate(0) } 50% { transform: scale(1.2) rotate(25deg) } 100% { transform: scale(1) rotate(0) } }
+@keyframes mi-strum { 0%, 100% { transform: rotate(0) } 20% { transform: rotate(-6deg) } 40% { transform: rotate(5deg) } 60% { transform: rotate(-4deg) } 80% { transform: rotate(2deg) } }
+@keyframes mi-scan { 0%, 100% { transform: rotate(0) } 30% { transform: rotate(-12deg) } 70% { transform: rotate(10deg) } }
+@keyframes mi-unroll { 0% { transform: scaleY(1) } 30% { transform: scaleY(0.35) } 100% { transform: scaleY(1) } }
+@keyframes mi-wave { 0%, 100% { transform: rotate(0) translateY(0) } 30% { transform: rotate(-10deg) translateY(-2px) } 60% { transform: rotate(8deg) translateY(-1px) } }
+@keyframes mi-wobble { 0%, 100% { transform: rotate(0) } 25% { transform: rotate(-5deg) } 50% { transform: rotate(4deg) } 75% { transform: rotate(-2deg) } }
+@keyframes mi-pull { 0%, 100% { transform: translateY(0) } 35% { transform: translateY(2.5px) } }
+@keyframes mi-hide-while-wave { 0%, 100% { opacity: 1 } 1%, 99% { opacity: 0 } }
+@keyframes mi-wave-run { 0%, 100% { opacity: 1; transform: translateX(0) } 50% { opacity: 1; transform: translateX(12px) } }
+@keyframes mi-build { from { stroke-dashoffset: 32 } to { stroke-dashoffset: 0 } }
+@keyframes mi-build-up { from { stroke-dashoffset: -32 } to { stroke-dashoffset: 0 } }
+@keyframes mi-build-up-36 { from { stroke-dashoffset: -36 } to { stroke-dashoffset: 0 } }
+@keyframes mi-unfold { from { transform: scale(0) rotate(-30deg) } to { transform: scale(1) rotate(0) } }
+@keyframes mi-hide-while-hands { 0%, 99% { opacity: 0 } 100% { opacity: 1 } }
+@keyframes mi-hand-left { 0% { opacity: 1; transform: translateX(-6px); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1) } 38% { opacity: 1; transform: translateX(0) } 66% { opacity: 1; transform: translateY(0); animation-timing-function: ease-in-out } 75% { opacity: 1; transform: translateY(-1.3px) } 84% { opacity: 1; transform: translateY(1.1px) } 92% { opacity: 1; transform: translateY(-0.4px) } 100% { opacity: 1; transform: none } }
+@keyframes mi-hand-right { 0% { opacity: 1; transform: translateX(6px); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1) } 38% { opacity: 1; transform: translateX(0) } 66% { opacity: 1; transform: translateY(0); animation-timing-function: ease-in-out } 75% { opacity: 1; transform: translateY(-1.3px) } 84% { opacity: 1; transform: translateY(1.1px) } 92% { opacity: 1; transform: translateY(-0.4px) } 100% { opacity: 1; transform: none } }
+@keyframes mi-hide-while-open { 0%, 100% { opacity: 1 } 3%, 97% { opacity: 0 } }
+@keyframes mi-wink { 0%, 45%, 100% { transform: scaleY(1) rotate(0) } 60% { transform: scaleY(0.1) rotate(-8deg) } 75% { transform: scaleY(1) rotate(-3deg) } }
+@keyframes mi-look { 0%, 100% { transform: translateX(0) } 15%, 40% { transform: translateX(-2.5px) } }
+@keyframes mi-flap-front { 0%, 100% { opacity: 1 } 0% { transform: matrix(1.000, 0.000, 0.000, 1.000, 0, 0) } 4% { transform: matrix(0.999, -0.027, 0.001, 1.046, 0, 0) } 8% { transform: matrix(0.992, -0.100, 0.015, 1.174, 0, 0) } 12% { transform: matrix(0.961, -0.199, 0.067, 1.347, 0, 0) } 16% { transform: matrix(0.894, -0.292, 0.185, 1.509, 0, 0) } 20% { transform: matrix(0.787, -0.348, 0.372, 1.606, 0, 0) } 24% { transform: matrix(0.654, -0.347, 0.602, 1.605, 0, 0) } 28% { transform: matrix(0.523, -0.300, 0.831, 1.522, 0, 0) } 32% { transform: matrix(0.417, -0.232, 1.015, 1.404, 0, 0) } 36% { transform: matrix(0.351, -0.176, 1.131, 1.306, 0, 0) } 40% { transform: matrix(0.329, -0.154, 1.170, 1.269, 0, 0) } 60% { transform: matrix(0.329, -0.154, 1.170, 1.269, 0, 0) } 64% { transform: matrix(0.351, -0.176, 1.131, 1.306, 0, 0) } 68% { transform: matrix(0.417, -0.232, 1.015, 1.404, 0, 0) } 72% { transform: matrix(0.523, -0.300, 0.831, 1.522, 0, 0) } 76% { transform: matrix(0.654, -0.347, 0.602, 1.605, 0, 0) } 80% { transform: matrix(0.787, -0.348, 0.372, 1.606, 0, 0) } 84% { transform: matrix(0.894, -0.292, 0.185, 1.509, 0, 0) } 88% { transform: matrix(0.961, -0.199, 0.067, 1.347, 0, 0) } 92% { transform: matrix(0.992, -0.100, 0.015, 1.174, 0, 0) } 96% { transform: matrix(0.999, -0.027, 0.001, 1.046, 0, 0) } 100% { transform: matrix(1.000, 0.000, 0.000, 1.000, 0, 0) } }
+@keyframes mi-flap-back { 0%, 100% { opacity: 1 } 0% { transform: matrix(1.000, 0.000, 0.000, 1.000, 0, 0) } 4% { transform: matrix(0.999, 0.027, 0.001, 0.952, 0, 0) } 8% { transform: matrix(0.992, 0.110, 0.015, 0.809, 0, 0) } 12% { transform: matrix(0.961, 0.244, 0.067, 0.576, 0, 0) } 16% { transform: matrix(0.894, 0.415, 0.185, 0.278, 0, 0) } 20% { transform: matrix(0.787, 0.593, 0.371, -0.033, 0, 0) } 24% { transform: matrix(0.655, 0.745, 0.601, -0.297, 0, 0) } 28% { transform: matrix(0.524, 0.848, 0.830, -0.476, 0, 0) } 32% { transform: matrix(0.418, 0.901, 1.014, -0.570, 0, 0) } 36% { transform: matrix(0.352, 0.921, 1.129, -0.604, 0, 0) } 40% { transform: matrix(0.329, 0.925, 1.168, -0.612, 0, 0) } 60% { transform: matrix(0.329, 0.925, 1.168, -0.612, 0, 0) } 64% { transform: matrix(0.352, 0.921, 1.129, -0.604, 0, 0) } 68% { transform: matrix(0.418, 0.901, 1.014, -0.570, 0, 0) } 72% { transform: matrix(0.524, 0.848, 0.830, -0.476, 0, 0) } 76% { transform: matrix(0.655, 0.745, 0.601, -0.297, 0, 0) } 80% { transform: matrix(0.787, 0.593, 0.371, -0.033, 0, 0) } 84% { transform: matrix(0.894, 0.415, 0.185, 0.278, 0, 0) } 88% { transform: matrix(0.961, 0.244, 0.067, 0.576, 0, 0) } 92% { transform: matrix(0.992, 0.110, 0.015, 0.809, 0, 0) } 96% { transform: matrix(0.999, 0.027, 0.001, 0.952, 0, 0) } 100% { transform: matrix(1.000, 0.000, 0.000, 1.000, 0, 0) } }
+@keyframes mi-grip { 0%, 36% { stroke-dashoffset: 21 } 64%, 100% { stroke-dashoffset: 0; animation-timing-function: ease-out } }
+@keyframes mi-hide-while-ears { 0%, 100% { opacity: 1 } 1%, 99% { opacity: 0 } }
+@keyframes mi-show-ears { 0%, 100% { opacity: 1 } }
+@keyframes mi-ear-left { 0% { transform: rotate(0) } 28%, 48% { transform: rotate(32deg) } 62% { transform: rotate(-7deg) } 73% { transform: rotate(6deg) } 84% { transform: rotate(-2deg) } 100% { transform: rotate(0) } }
+@keyframes mi-ear-right { 0% { transform: rotate(0) } 28%, 48% { transform: rotate(-32deg) } 62% { transform: rotate(7deg) } 73% { transform: rotate(-6deg) } 84% { transform: rotate(2deg) } 100% { transform: rotate(0) } }
+@keyframes mi-coin { 0% { opacity: 1; transform: translateY(-5px) scaleX(1) } 25% { opacity: 1; transform: translateY(-3.5px) scaleX(0.2) } 50% { opacity: 1; transform: translateY(-1px) scaleX(1) } 75% { opacity: 1; transform: translateY(2.5px) scaleX(0.2) } 100% { opacity: 1; transform: translateY(6.5px) scaleX(0.6) } }
+@keyframes mi-wipe { 0%, 100% { transform: rotate(-75deg) } 25%, 75% { transform: rotate(60deg) } 50% { transform: rotate(-75deg) } }
+

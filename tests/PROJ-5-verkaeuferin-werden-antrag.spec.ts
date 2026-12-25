@@ -344,7 +344,7 @@ test('Highlights: nur feste Liste, beliebig viele', async ({ page }) => {
   const a = await makeAccount()
   await a.client.rpc('start_seller_application')
   await signIn(page, a.email, `${BASE}/highlights`)
-  for (const h of ['Inklusiver Betrieb', 'Barrierefrei', 'Kostenlose Parkplätze', 'Multikulturell']) {
+  for (const h of ['Inklusiver Betrieb', 'Fahrradstellplätze', 'Kostenlose Parkplätze', 'Multikulturell']) {
     await page.getByRole('button', { name: new RegExp(h) }).click({ timeout: 20_000 })
   }
   await expect(page.getByRole('textbox')).toHaveCount(0)
@@ -617,7 +617,7 @@ for (const width of [375, 768, 1440]) {
   test(`Antrag passt ohne seitliches Scrollen auf ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 })
     const a = await makeAccount()
-    await completeDraft(a, { highlights: ['bio', 'barrierefrei'] })
+    await completeDraft(a, { highlights: ['bio', 'fahrrad'] })
     await signIn(page, a.email, `${BASE}/name`)
     await expect(page).toHaveURL(/\/antrag\/name/, { timeout: 20_000 })
     for (const step of ['name', 'oeffnungszeiten', 'gewerk', 'fotos', 'ueberblick']) {

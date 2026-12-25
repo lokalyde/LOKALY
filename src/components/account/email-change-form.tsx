@@ -15,10 +15,23 @@ import { createClient } from '@/lib/supabase/client'
 type Values = { email: string }
 
 /** PROJ-2: New address only becomes active after confirming the link sent to it. */
-export function EmailChangeForm({ currentEmail }: { currentEmail: string }) {
+export function EmailChangeForm({
+  currentEmail,
+  onDone,
+  onDirtyChange,
+}: {
+  currentEmail: string
+  /** PROJ-53: called with the new address once the confirmation mail is sent */
+  onDone?: (sentTo: string) => void
+  onDirtyChange?: (dirty: boolean) => void
+}) {
   const [error, setError] = React.useState<string | null>(null)
   const [sentTo, setSentTo] = React.useState<string | null>(null)
   const form = useForm<Values>({ resolver: zodResolver(emailOnlySchema), defaultValues: { email: '' } })
+
+  // PROJ-53: the settings row asks before unsaved changes are lost
+  const isDirty = form.formState.isDirty
+  React.useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange])
 
   async function onSubmit({ email }: Values) {
     setError(null)
@@ -27,14 +40,15 @@ export function EmailChangeForm({ currentEmail }: { currentEmail: string }) {
       return
     }
     const callback = new URL('/auth/callback', window.location.origin)
-    callback.searchParams.set('weiter', '/konto/einstellungen?email=bestaetigt')
+    callback.searchParams.set('weiter', '/konto/einstellungen/persoenliche-daten?email=bestaetigt')
     const { error } = await createClient().auth.updateUser({ email }, { emailRedirectTo: callback.toString() })
     if (error) {
       setError(authErrorMessage(error))
       return
     }
-    setSentTo(email)
     form.reset({ email: '' })
+    if (onDone) return onDone(email)
+    setSentTo(email)
   }
 
   return (

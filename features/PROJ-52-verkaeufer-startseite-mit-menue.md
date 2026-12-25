@@ -1,6 +1,6 @@
 # PROJ-52: Verkäufer-Startseite mit Menü
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-21
 **Last Updated:** 2026-12-21
 
@@ -79,9 +79,10 @@ Vorbild ist der Gastgeber-Bereich von Airbnb (Videos des Gründers vom 2026-12-2
 - [ ] Angenommen der Nutzer wechselt zwischen „Heute“ und „Bevorstehend“, dann blendet der Inhalt sanft über
 
 ### Menü
-- [ ] Angenommen eine Person klickt oben rechts auf den Menü-Knopf (Computer, Tablet), dann gleitet das Menü als Seitenleiste von rechts herein, mit Überschrift „Menü“, Schließen-Knopf und abgedunkeltem Hintergrund
+- [ ] Angenommen eine Person klickt oben rechts auf den Menü-Knopf (Computer, Tablet), dann gleitet das Menü als Seitenleiste von rechts herein, mit großer Überschrift „Menü“, Glocke, Schließen-Knopf und leicht abgedunkeltem Hintergrund (überarbeitet 2026-12-22)
 - [ ] Angenommen das Menü ist offen, wenn auf das X, neben die Leiste oder die Esc-Taste gedrückt wird, dann gleitet es wieder hinaus und der Fokus kehrt zum Menü-Knopf zurück
-- [ ] Angenommen eine Verkäuferin ist im Verkaufs-Bereich, dann zeigt das Menü: Kontoeinstellungen, Zum Einkaufen wechseln, Abmelden
+- [ ] Angenommen eine Verkäuferin ist im Verkaufs-Bereich, dann zeigt das Menü oben die Karte „Neu auf LOKALY?“ (→ Shop bearbeiten) und darunter: Kontoeinstellungen, Abmelden. „Zum Einkaufen wechseln“ steht auf dem Computer in der oberen Leiste, auf dem Handy als schwebender Knopf über der unteren Leiste (geändert 2026-12-22)
+- [ ] Angenommen das Menü ist offen, wenn die Glocke angeklickt wird, dann erscheinen kurz die drei Punkte und danach weich „Benachrichtigungen“ (mit Zurück-Pfeil); solange es keine gibt, steht dort „Noch keine Benachrichtigungen“ (neu 2026-12-22)
 - [ ] Angenommen eine angemeldete Person ist im Einkaufs-Modus, dann zeigt das Menü: Kontoeinstellungen, „Zu Mein Laden wechseln“ (mit freigegebenem Laden) bzw. „Verkäufer:in werden“ (ohne), Abmelden
 - [ ] Angenommen niemand ist angemeldet, dann zeigt das Menü: Anmelden, Registrieren, Verkäufer:in werden
 - [ ] Angenommen Hilfe-Center, Team-Center, Erlebnisse oder Einblicke sind gebaut, dann erscheinen sie im Menü (Verkaufs-Bereich: Team-Center, Erlebnisse, Einblicke, Hilfe-Center; Einkaufs-Modus: Hilfe-Center), vorher fehlen sie ganz
@@ -89,8 +90,8 @@ Vorbild ist der Gastgeber-Bereich von Airbnb (Videos des Gründers vom 2026-12-2
 - [ ] Angenommen das Menü ist offen, dann hat jeder Menüpunkt links ein Icon und rechts daneben den Text, wie im Vorbild
 
 ### Handy-Browser
-- [ ] Angenommen der Verkaufs-Bereich wird im Handy-Browser geöffnet, dann stehen Heute, Bestellungen, Produkte und Laden in einer Leiste unten (wie in der App), oben bleiben Logo und Menü-Knopf
-- [ ] Angenommen im Handy-Browser wird das Menü geöffnet, dann erscheint es als ganze Seite mit Schließen-Knopf
+- [ ] Angenommen der Verkaufs-Bereich wird im Handy-Browser geöffnet, dann stehen Heute, Bestellungen, Produkte, Laden und ganz rechts Menü in einer Leiste unten (wie in der App), oben bleibt das Logo (geändert 2026-12-22)
+- [ ] Angenommen im Handy-Browser wird der Reiter „Menü“ angetippt, dann erscheint das Menü als eigene Seite ohne Hereingleiten, oben Glocke und Konto-Kreis; beim Scrollen wandert die Überschrift klein in die obere Leiste (geändert 2026-12-22)
 - [ ] Angenommen im Handy-Browser wird eine Aufgaben-Karte angeklickt, dann gleitet die Liste „Erforderlich zum Veröffentlichen“ als Blatt von unten hoch
 
 ### App
@@ -136,6 +137,7 @@ Vorbild ist der Gastgeber-Bereich von Airbnb (Videos des Gründers vom 2026-12-2
 | Zwei Specs: PROJ-52 (Startseite mit Menü) und PROJ-53 (Kontoeinstellungen) | Eigenständige Bildschirme, einzeln baubar und testbar | 2026-12-21 |
 | Website bekommt wie die App zwei Modi mit „Zu Mein Laden wechseln“ / „Zum Einkaufen wechseln“ | Gleiches Prinzip und gleiche Wörter auf allen Geräten; Vorbild Airbnb („In den Reise-Modus“) | 2026-12-21 |
 | Obere Leiste: Heute · Bestellungen · Produkte · Laden; ungebaute Bereiche mit leerem Zustand; keine Nachrichten | Stabiler Aufbau ohne späteren Umbau; gleiche Bereiche wie in der App; Nachrichten bei LOKALY nicht geplant | 2026-12-21 |
+| Nachtrag 2026-12-23: obere Leiste um **Erlebnisse** und **Nachrichten** erweitert (beide vorerst leere Bereiche), Reiter 14 px, Strich näher am Wort; die obere Leiste erscheint erst ab 1024 px, darunter (auch iPad hochkant) die untere Leiste mit Heute · Bestellungen · Produkte · Laden · Menü; „Zum Einkaufen wechseln“ heißt unter 1280 px kurz „Einkaufen“ | Wunsch der Gründerin/des Gründers; sechs Reiter passen unter 1024 px nicht neben Logo und Knöpfe. Nachrichten hat noch keine Spec (→ `/write-spec`) | 2026-12-23 |
 | Aufgaben-Karten: Laden fertigstellen/veröffentlichen, Stripe braucht etwas, gestoppt/pausiert (rot), gesperrt; keine Karten, wenn alles in Ordnung | Die Startseite zeigt nur, was wirklich zu tun ist; weitere Karten kommen mit den Bestell-Features | 2026-12-21 |
 | Umschalter „Heute | Bevorstehend“ mit leeren Zuständen je nach Lage des Ladens | Vorbild Airbnb; Inhalte kommen mit PROJ-16 | 2026-12-21 |
 | Menü als Seitenleiste von rechts in beiden Modi, Inhalte je Modus | Einheitliches Gefühl auf ganz LOKALY | 2026-12-21 |
@@ -146,6 +148,7 @@ Vorbild ist der Gastgeber-Bereich von Airbnb (Videos des Gründers vom 2026-12-2
 | Zugang nur mit freigegebenem Laden; bei entzogener Freigabe erreichbar mit roter Karte | Laufende Bestellungen und Auszahlungen bleiben erreichbar | 2026-12-21 |
 | Zuletzt genutzter Modus wird pro Gerät gemerkt; Willkommens-Mail führt in den Verkaufs-Bereich | Wer verkauft, landet dort, wo er arbeitet | 2026-12-21 |
 | Handy-Browser: Leiste unten, Menü als ganze Seite, Blätter von unten | Wie Airbnb im Handy-Browser und wie die App | 2026-12-21 |
+| Menü wie Airbnb aufgebaut: große Überschrift, Start-Karte, Glocke mit Benachrichtigungen; heller Schleier; Handy: Reiter „Menü“ ganz rechts statt Menü-Knopf oben | Wunsch des Gründers nach Airbnb-Vorlage; abgewandelt (Karte mit Symbolen statt Fotos, LOKALY-Farben) | 2026-12-22 |
 
 ### Technical Decisions
 | Decision | Rationale | Date |
@@ -300,6 +303,60 @@ App
 - **Weiterleitung nach der Anmeldung** je nach gemerktem Modus (Änderung am Anmelde-Ablauf)
 - **Vorname öffentlich** über die öffentliche Laden-Schnittstelle (Änderung an öffentlich lesbaren Daten)
 - **Lösch-Funktion** mit Stripe-Prüfung (Änderung am Konto-Löschen)
+
+## Implementation Notes (Frontend, Web) – 2026-12-21
+Gemeinsam gebaut für PROJ-52, PROJ-53 und den Umbau von PROJ-7 (nur Website; die App folgt als eigener Schritt).
+
+**Gemeinsame Regeln (`shared/`, mit Unit-Tests)**
+- `shared/seller/tasks.ts`: Aufgaben-Karten (gesperrt → gestoppt/abgelehnt/pausiert → Stripe braucht etwas → Laden fertigstellen/veröffentlichen), Schritte „Erforderlich zum Veröffentlichen“, leere Zustände von „Heute“
+- `shared/seller/menu.ts`: Menüpunkte je Anmeldung und Modus, Abzeichen „Neu“ (Feld `newUntil`), Reiter des Verkaufs-Bereichs, leere Zustände Bestellungen/Produkte
+- `shared/seller/editor-cards.ts`: Karten von „Shop bearbeiten“ in der vereinbarten Reihenfolge, Zahnrad-Liste, Kartentexte und Hinweisleiste „was fehlt“
+- `shared/account/settings-areas.ts`: Bereiche der Kontoeinstellungen, Sichtbarkeit, E-Mail kürzen
+- `Shop.memberSince` (für „Auf LOKALY seit“) wird gelesen, sobald der Server `created_at` mitliefert (Backend); bis dahin steht „Neu auf LOKALY“
+
+**Website**
+- Verkaufs-Bereich `/mein-laden` (eigene Route-Gruppe `(verkaufen)`): obere Leiste mit Heute · Bestellungen · Produkte · Laden, „Zum Einkaufen wechseln“, Anfangsbuchstabe, Menü; auf dem Handy Leiste unten (in einem geöffneten Bereich von „Shop bearbeiten“ ausgeblendet). Zugang nur mit Rolle „merchant“, sonst Startseite; abgemeldet → Anmeldung.
+- **Nachtrag 2026-12-23:** Reiter Erlebnisse (`/mein-laden/erlebnisse`) und Nachrichten (`/mein-laden/nachrichten`) mit leerem Zustand; Reiter 14 px, Unterstrich 8 px über dem unteren Rand (vorher 6 px bei 16 px Schrift); Umschaltpunkt obere/untere Leiste von 768 auf 1024 px verlegt (`seller-nav.tsx`, `mein-laden/layout.tsx`, `menu-body.tsx`).
+- **Nachtrag 2026-12-23 (Startseite nach Airbnb-Vorbild):** Begrüßung nach deutscher Uhrzeit (5–10 „Guten Morgen“, 11–17 „Guten Tag“, 18–22 „Guten Abend“, sonst „Hallo“; `greeting`/`berlinHour` in `shared/seller/tasks.ts`, auf dem Server berechnet); Untertitel solange unveröffentlicht; kleine Aufgaben-Karten (Titel, rote Zeile, „Loslegen“, Symbol rechts); Band **„Deine nächsten Schritte“** im Tealy-Verlauf (Platzhalter für ein Bild) mit einer Karte je Veröffentlichungs-Schritt, **erledigte Schritte vorne** (`nextSteps`), Klick führt zum Schritt; sichtbar bis zur Veröffentlichung. Umschalter Heute/Bevorstehend mit gleitender weißer Pille wie in „Shop bearbeiten“ (Feder 450 ms) und leicht dreidimensionalen Kanten aus kombinierten Innenschatten.
+- **Nachtrag 2026-12-23 (2):** Band zeigt höchstens **6 Karten** (offene Schritte haben Vorrang, erledigte füllen auf), am Computer als 6er-Raster ohne seitliches Scrollen, Karten im Hochformat **3:4**. Karte „Laden veröffentlichen“ ist selbst klickbar (kein Extra-Knopf, kein Teilen-Symbol), flacher, mit rotem Ausrufezeichen im Kreis oben links.
+- **Nachtrag 2026-12-23 (3):** Umschalter Heute/Bevorstehend nach Referenzbild als zwei getrennte 3D-Knöpfe (gewählt = eingedrückt, anderer = erhaben), Wechsel 350 ms weich mit leichter Feder; die gleitende Pille entfällt hier.
+- „Heute“: Aufgaben-Karten (auf dem Handy waagerecht wischbar), Liste „Erforderlich zum Veröffentlichen“ (Computer: Seitenleiste rechts, Handy: Blatt von unten), „Laden veröffentlichen“ direkt auf der Karte, Umschalter „Heute | Bevorstehend“, leere Zustände, „Gerade nicht erreichbar“, „Dein Laden wird gerade vorbereitet“
+- Menü: neue Seitenleiste von rechts (Handy: ganze Breite) ersetzt das alte Aufklapp-Menü (`main-menu.tsx` entfernt); gleiche Einträge in beiden Modi
+- Obere Leiste im Einkaufs-Modus: „Zu Mein Laden wechseln“ für Verkäufer:innen, sonst „Verkäufer:in werden“
+- Modus-Wechsel über eine Server-Aktion, die das Cookie `lokaly-modus` (1 Jahr, httpOnly) setzt
+- Neue Bausteine: `ResponsivePanel` (Seitenleiste / Blatt von unten / Fenster), shadcn `drawer` (Paket `vaul`) installiert; `sheet` um „ohne eigenes X“ und „Bewegung reduzieren“ ergänzt
+
+**Menü nach Airbnb-Vorlage (2026-12-22)**
+- `MenuBody` (`src/components/seller/menu-body.tsx`): gemeinsamer Inhalt für die Seitenleiste (`MenuPanel`) und die Handy-Seite `/mein-laden/menue`. Große Überschrift, Karte „Neu auf LOKALY?“ (drei schräge Kacheln mit Symbolen, „Loslegen“ → Shop bearbeiten), Zeilen mit großem Symbol, auf dem Handy mit Pfeil.
+- Glocke → „Benachrichtigungen“ im selben Fenster, dazwischen mindestens ~0,45 s die drei Punkte, dann weiches Einblenden; Zurück-Pfeil führt zum Menü. Inhalt bis PROJ-16/28 nur der leere Zustand.
+- Seitenleiste: Schleier 25 % statt 80 % (gilt für alle Seitenleisten), weiches Hereingleiten (450 ms), 480 px breit, linke Ecken 32 px.
+- **Behoben 2026-12-22:** Die Gleit- und Einblend-Animationen der shadcn-Bausteine (Seitenleisten, Fenster, Menüs) liefen nie, weil das Paket `tailwindcss-animate` fehlte. Jetzt installiert und eingebunden; die Seitenleiste gleitet als Ganzes herein (450 ms) und hinaus (300 ms), der Inhalt bewegt sich nur beim Wechsel zu „Benachrichtigungen“.
+- **Schwebende Elemente (2026-12-22):** erscheinen nur sofort (Aufklapp-Menüs, Auswahllisten, Popover, Tooltips) oder gleiten von unten herein (Fenster aus dem unteren Bildrand, Hinweise). Ein-/Ausblenden und Zoomen entfernt (`src/components/ui/*`).
+- Handy: untere Leiste mit 5 Reitern (Menü ganz rechts), Menü-Knopf oben nur noch ab Tablet; auf der Menü-Seite entfällt die obere Logo-Leiste, stattdessen Glocke und Konto-Kreis; die Überschrift wandert beim Scrollen klein nach oben. „Zum Einkaufen wechseln“ schwebt als schwarzer Knopf über der Leiste.
+- **„Heute“ neu aufgebaut (2026-12-24, nach Bubble-Vorlagen des Gründers):** Solange der Laden nicht veröffentlicht ist, beginnt die Seite mit dem Tealy-Band der Schritte-Karten und der Überschrift „Guten Morgen, Kim! Richte jetzt deinen Shop ein.“ (danach nur Begrüßung und kurzer Text). Darunter wie bisher die Aufgaben-Karten, dann: **Bestellungen** mit vier 3D-Knöpfen „Neu · Vergangen · In Zustellung · Storniert (0)“ (ersetzt „Heute | Bevorstehend“) und grauem Kasten mit Hinweistext; **Einblicke** mit 6 Kacheln (Chancen, Rezensionen, Verdienste, Aufrufe, Top-Verkäufe, Team; Zahlen ab PROJ-55, Team zählt schon und führt zu „Shop bearbeiten · Team“); **Dein Team** (nur wenn es Mitarbeiter:innen gibt: Foto, Vorname, Aufgabe, „Bearbeiten“); **Wir sind für dich da** (Verkäufer:innen-Club, Support) und **Starthilfe und Tipps** (4 Artikel-Karten mit Tealy-Bildern als Platzhalter) – beide mit „Bald“, bis Forum/Hilfe-Center (PROJ-42/24) da sind. Texte in `shared/seller/tasks.ts` (`ORDER_TABS`, `orderEmptyText`, `SETUP_LINE`, `DASHBOARD_TEXT`).
+- **Nachgeschärft 2026-12-24:** Die Aufgaben-Karte „Laden fertigstellen“ (rotes Ausrufezeichen) und ihr Fenster entfallen auf „Heute“, das Schritte-Band sagt dasselbe; die übrigen Aufgaben-Karten (Sperre, Zahlungen, Veröffentlichen) bleiben. Schriften ruhiger im Airbnb-Maß: Begrüßung 32 px (Handy 26), Abschnitts-Überschriften 22 px halbfett, Kartentitel 15–16 px, Texte 14–15 px, kleinere Abstände und Ecken (16 px).
+- **Profilbild und Einblicke mit Diagrammen (2026-12-24, nach Airbnb „Performance“):** Oben rechts (Computer) und im Menü (Handy) erscheint das eigene Porträt aus „Über dich“, sonst wie bisher der Anfangsbuchstabe (`readOwnPortraitUrl` in `shared/shop-editor/client.ts`, liest nur den eigenen Laden). „Einblicke“ neu: Karte „Werde öfter gefunden“ mit Titelfoto, Monats-Säulendiagramm im LOKALY-Teal-Verlauf (Verdienste/Bestellungen/Aufrufe, Monatspille gleitet, Pfeile verschieben die Monate, laufender Monat mit hellem „erwartet“-Teil, Monatsdetails zählen weich hoch), Linie „Aufrufe · letzte 30 Tage“ (zeichnet sich ein, Punkt folgt Maus/Finger), kleine Karten Rezensionen, Top-Verkäufe, Team. Alle Bewegungen mit Feder-Physik (eigener Baustein ohne neues Paket, ruhig bei „Bewegung reduzieren“). Bis PROJ-55 **Beispielzahlen**, deutlich markiert (`shared/seller/insights.ts`, mit Tests). Karten im Airbnb-Stil ohne Rand mit weichem Schatten; leere Bestellungen mit großer zentrierter Zeile („Du hast noch keine Bestellungen“).
+- **Einblicke entschlackt (2026-12-24):** Auf „Heute“ stehen wieder sechs ruhige Kacheln (Chancen, Rezensionen, Verdienste, Aufrufe, Top-Verkäufe, Team) im Stil der Airbnb-Menükarten: weicher Schatten, Titel, kleine Zeile, unten eine Mini-Vorschau (Titelfoto mit Glitzer, Stern, sechs Mini-Säulen, sich zeichnende Mini-Linie, Pokal, Team-Bilder). Jede Kachel öffnet ihr Diagramm in einem **eigenen schwebenden Fenster** (Handy: Blatt von unten): Verdienste → Monats-Säulendiagramm, Aufrufe → Linie, Chancen → „Werde öfter gefunden“ mit drei Tipps (Fotos, Geschichte, Porträt), Rezensionen/Top-Verkäufe → leerer Zustand. Team führt zu „Shop bearbeiten · Team“.
+- **Profilbild-Knopf wie bei Airbnb (2026-12-24):** Gleiche Größe (48 px), außen ein 1 px dünner hellgrauer Ring (#e6e6e6), dann 4 px Weiß, innen das Foto; gilt oben rechts am Computer und im Menü auf dem Handy. Ohne Foto bleibt der Anfangsbuchstabe.
+- **Feinschliff 2026-12-24:** Bestell-Filter mit Symbolen (Neu: Posteingang, Vergangen: Verlauf, In Zustellung: Lieferwagen, Storniert: durchgestrichener Kreis), Schrift Regular. Schritte-Karten im Band flach weiß mit weichem Schatten, ohne 3D-Kanten.
+- **Bewegung 2026-12-24:** Die Schritte-Karten kommen bei jedem Laden nacheinander herein (je 100 ms versetzt, von unten mit leichtem Federn). Die Symbole der Bestell-Filter bewegen sich in sich (`order-icons.tsx`, nach Lucide nachgezeichnet): Neu – ein Brief fällt in die Ablage; Vergangen – der Pfeil läuft einmal rückwärts um die Uhr; In Zustellung – die hintere Klappe klappt herunter und wieder hoch, die Räder federn; Storniert – das Kreuz dreht sich, das Zeichen schüttelt den Kopf. Abspielen beim Darüberfahren und einmal beim Auswählen; nichts bewegt sich bei „Bewegung reduzieren“.
+- **Einblicke beim Darüberfahren (2026-12-24):** Verdienste – die Mini-Säulen sinken kurz ab und wachsen federnd wieder hoch; Aufrufe – die Linie wird weggewischt und zeichnet sich neu; Chancen – Titelfoto zoomt leicht, Glitzer funkelt; Rezensionen – Stern dreht und springt; Top-Verkäufe – Pokal wackelt; Team – Bilder rücken auseinander bzw. das Symbol hüpft. Nur mit Maus (nicht beim Antippen), nichts bei „Bewegung reduzieren“.
+
+**Noch offen**
+- [ ] „Inspiration fürs Shopping“ (grauer Abschnitt am Ende der Vorlage): Inhalt noch unklar
+- [ ] Echte Fotos für „Starthilfe und Tipps“
+- [ ] Weiterleitung der Startseite bzw. nach der Anmeldung je nach gemerktem Modus (wartet auf Zustimmung, Änderung am Anmelde-Ablauf)
+- [ ] App (Expo): Reiter, Heute, Menü, Shop bearbeiten, Kontoeinstellungen, Auszahlungen umziehen
+- [ ] Bestehende E2E-Tests (PROJ-2, -7, -8, -9) auf die neuen Adressen umstellen, neue Tests für 52/53
+- [ ] Kontaktmöglichkeit bei Sperre (keine LOKALY-Kontaktadresse im Code; bis PROJ-24 nur Text)
+- [ ] Hinweis für QA: Beim Anmelden lädt eine Datei mit Fehler 404 (welche, noch unklar)
+- [x] „1 Issue“ in der Entwicklungsansicht → Hydration-Warnung am Menü-Knopf (automatische Kennung im Browser anders als vom Server), nur im Entwicklungsmodus und nur in etwa jedem vierten Ladevorgang von „Shop bearbeiten“; die gebaute Seite war nicht betroffen (12 von 12 ohne Abweichung). Behoben mit fester Kennung `lokaly-menue` für das Menü (2026-12-22)
+- [ ] Hinweis für QA: Im Bereich „Fotos“ meldet React im Entwicklungsmodus eine Abweichung bei den Kennungen der Foto-Menüs (vermutlich durch die Sortier-Bibliothek, schon vor dem Umbau); für Nutzer:innen unsichtbar
+
+- **Reiter „Bestellungen“ entfernt (2026-12-25, Wunsch der Gründerin/des Gründers):** Die Bestellungen stehen auf „Heute“, deshalb hat der Verkaufs-Bereich oben nur noch Heute · Produkte · Laden · Erlebnisse · Nachrichten und unten am Handy Heute · Produkte · Laden · Menü (vier statt fünf Plätze). Alte Links auf `/mein-laden/bestellungen` führen zu „Heute“, direkt zum Abschnitt Bestellungen (`/mein-laden#bestellungen`). In der App (Expo) ebenso: Der erste Reiter in „Mein Laden“ heißt jetzt „Heute“ (`mobile/src/app/(laden)/heute.tsx`, statt `bestellungen.tsx`) und zeigt vorerst den leeren Bestellungen-Zustand; der Moduswechsel führt dorthin. Reiter in der App: Heute · Produkte · Laden · Konto. Der übrige Inhalt von „Heute“ folgt mit dem App-Teil von PROJ-52. App-Tests (PROJ-3) angepasst.
+
+- **Obere Leiste wie bei Airbnb (2026-12-25):** Am Computer kleinere Elemente und mehr Luft bei gleicher Höhe (80 px): Logo 110 statt 120 px breit, Profilbild und Menü-Knopf 36 statt 48 px (neue Option `compact` an `AccountButton`), Reiter enger zusammen (ca. 28 px Abstand zwischen den Wörtern statt 40 px), „Zum Einkaufen wechseln“ mit weniger Innenabstand. Schriftgrößen bleiben (14 px). Nur der Verkaufs-Bereich; die Leiste beim Einkaufen ist unverändert.
+  - Nachgeschärft (2026-12-25): Alle Texte der Leiste in Lokaly Sans Medium (500), auch „Zum Einkaufen wechseln“. Profilbild füllt den 36-px-Kreis ganz aus (kein Ring, kein weißer Rand). Menü-Knopf mit eigenem, ausgeglichenem Symbol: drei 14 px lange, 1,5 px dünne Striche mit 4 px Abstand (Option `compactIcon` an `MenuPanel`).
 
 ## QA Test Results
 _To be added by /qa_

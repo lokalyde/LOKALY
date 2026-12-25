@@ -86,6 +86,22 @@ export async function readOwnShop(supabase: EditorClient, newId: () => string): 
   return { kind: 'ok', shop: shopFromState(state, (path) => urls.get(path) ?? ''), today: state.today }
 }
 
+/**
+ * PROJ-52: Address of the seller's own portrait ("Über dich"), for the round account button.
+ * Null without a shop, without a portrait or when anything fails – the initial shows then.
+ */
+export async function readOwnPortraitUrl(supabase: EditorClient): Promise<string | null> {
+  try {
+    const state = await editorState(supabase)
+    if (!state || state === 'gesperrt') return null
+    const image = state.images.find((i) => i.kind === 'portraet')
+    if (!image) return null
+    return (await signedUrls(supabase, [image.storage_path])).get(image.storage_path) ?? null
+  } catch {
+    return null
+  }
+}
+
 async function editorState(supabase: EditorClient): Promise<EditorStateRow | null | 'gesperrt'> {
   const { data, error } = await supabase.rpc('shop_editor_state')
   if (error) {
@@ -270,7 +286,7 @@ export function editorApi(supabase: EditorClient, { newId, onChanged }: EditorOp
       if (!id.safeParse(imageId).success) return { ok: false, code: 'invalid', message: GONE_IMAGE }
       return change(async () => {
         await rpc('shop_set_cover', { p_id: imageId }, { goneMessage: GONE_IMAGE })
-      }, 'Titelbild festgelegt.')
+      }, 'Titelfoto festgelegt.')
     },
 
     async saveSpecialDay(entry: SpecialDraft): Promise<EditorResult> {

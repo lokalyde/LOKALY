@@ -8,6 +8,7 @@ import {
 } from '../seller-application/schemas'
 import { PAYOUT_STATUS_LABELS, payoutStatus, payoutsMissing, type PayoutAccount } from './payouts'
 import { deliverySummary, hasDeliveryOption, type ShippingRates, type ShippingSettings } from './shipping'
+import type { ShopLocation } from './location'
 
 /**
  * PROJ-7: The shop editor ("Meine Ladenseite"), shared by web, app and tests.
@@ -87,6 +88,10 @@ export interface Shop {
   rates: ShippingRates
   /** PROJ-9: payout status reported by Stripe (no bank or ID data) */
   payouts: PayoutAccount
+  /** PROJ-7 redesign: when the shop was approved (ISO time), for "Auf LOKALY seit"; null if unknown */
+  memberSince?: string | null
+  /** PROJ-7 "Ort" (2026-12-25): map point and what is around the shop; missing = empty */
+  location?: ShopLocation
 }
 
 // --- Sections ------------------------------------------------------------------------
@@ -100,6 +105,8 @@ export type SectionId =
   | 'logo'
   | 'gewerk'
   | 'highlights'
+  | 'barrierefreiheit'
+  | 'team'
   | 'oeffnungszeiten'
   | 'sonderzeiten'
   | 'versand'
@@ -117,13 +124,15 @@ export interface SectionInfo {
 
 export const SECTIONS: SectionInfo[] = [
   { id: 'name', title: 'Ladenname', required: true, group: 'laden' },
-  { id: 'adresse', title: 'Adresse', required: true, group: 'laden' },
+  { id: 'adresse', title: 'Ort', required: true, group: 'laden' },
   { id: 'geschichte', title: 'Geschichte', required: true, group: 'laden' },
   { id: 'fotos', title: 'Fotos', required: true, group: 'bilder' },
   { id: 'portraet', title: 'Porträt', required: false, group: 'bilder' },
   { id: 'logo', title: 'Logo', required: false, group: 'bilder' },
+  { id: 'team', title: 'Team', required: false, group: 'bilder' },
   { id: 'gewerk', title: 'Gewerk', required: true, group: 'angebot' },
   { id: 'highlights', title: 'Highlights', required: false, group: 'angebot' },
+  { id: 'barrierefreiheit', title: 'Angaben zur Barrierefreiheit', required: false, group: 'angebot' },
   { id: 'oeffnungszeiten', title: 'Öffnungszeiten', required: false, group: 'zeiten' },
   { id: 'sonderzeiten', title: 'Sonderzeiten', required: false, group: 'zeiten' },
   { id: 'versand', title: 'Versand und Abholung', required: true, group: 'verkauf' },
@@ -148,7 +157,8 @@ export const gallery = (shop: Pick<Shop, 'images'>) =>
   shop.images.filter((i) => i.kind === 'galerie').sort((a, b) => a.position - b.position)
 export const portrait = (shop: Pick<Shop, 'images'>) => shop.images.find((i) => i.kind === 'portraet') ?? null
 export const logo = (shop: Pick<Shop, 'images'>) => shop.images.find((i) => i.kind === 'logo') ?? null
-export const cover = (shop: Pick<Shop, 'images'>) => gallery(shop).find((i) => i.isCover) ?? gallery(shop)[0] ?? null
+/** The title photo is always the first photo of the gallery (decision 2026-12-22). */
+export const cover = (shop: Pick<Shop, 'images'>) => gallery(shop)[0] ?? null
 
 // --- Publishing ------------------------------------------------------------------------
 
@@ -171,7 +181,7 @@ export function missingForPublish(shop: Shop): Missing[] {
       text: storyLength ? `Geschichte mit mindestens ${STORY_MIN} Zeichen (noch ${STORY_MIN - storyLength})` : 'Geschichte',
     })
   }
-  if (gallery(shop).length === 0) missing.push({ section: 'fotos', text: 'Mindestens ein Foto als Titelbild' })
+  if (gallery(shop).length === 0) missing.push({ section: 'fotos', text: 'Mindestens ein Foto als Titelfoto' })
   if (!shop.mainCraft) missing.push({ section: 'gewerk', text: 'Haupt-Gewerk' })
   if (!hasDeliveryOption(shop.shipping)) missing.push({ section: 'versand', text: 'Versand oder Abholung' })
   if (payoutsMissing(shop.payouts)) missing.push({ section: 'auszahlungen', text: 'Auszahlungen' })
@@ -269,6 +279,10 @@ export function sectionSummary(shop: Shop, section: SectionId, today: string): S
       if (shop.publicPhone || shop.publicEmail) return ok('Eingetragen, aber nicht sichtbar')
       return leer
     }
+    case 'barrierefreiheit':
+    case 'team':
+      // Kept per browser tab until /backend; the card reads it there (editor-shell)
+      return leer
     case 'sichtbarkeit':
       return shop.visibility === 'veroeffentlicht' ? ok('Veröffentlicht') : { state: 'leer', text: 'Nicht veröffentlicht' }
   }

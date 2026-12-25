@@ -20,6 +20,9 @@ interface FirstNameFormProps {
   next?: string | null
   defaultValue?: string
   submitLabel?: string
+  /** PROJ-53: called after saving (the settings row closes) */
+  onDone?: () => void
+  onDirtyChange?: (dirty: boolean) => void
 }
 
 /**
@@ -27,10 +30,14 @@ interface FirstNameFormProps {
  * was supplied) and in the account settings.
  * Stored in the own profile (public.profiles) through a server action.
  */
-export function FirstNameForm({ next, defaultValue = '', submitLabel = 'Speichern' }: FirstNameFormProps) {
+export function FirstNameForm({ next, defaultValue = '', submitLabel = 'Speichern', onDone, onDirtyChange }: FirstNameFormProps) {
   const [error, setError] = React.useState<string | null>(null)
   const [saved, setSaved] = React.useState(false)
   const form = useForm<Values>({ resolver: zodResolver(firstNameOnlySchema), defaultValues: { firstName: defaultValue } })
+
+  // PROJ-53: the settings row asks before unsaved changes are lost
+  const isDirty = form.formState.isDirty
+  React.useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange])
 
   async function onSubmit({ firstName }: Values) {
     setError(null)
@@ -44,8 +51,9 @@ export function FirstNameForm({ next, defaultValue = '', submitLabel = 'Speicher
       window.location.assign(safeNext(next))
       return
     }
-    setSaved(true)
     form.reset({ firstName })
+    if (onDone) return onDone()
+    setSaved(true)
   }
 
   return (

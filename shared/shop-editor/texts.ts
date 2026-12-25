@@ -4,8 +4,8 @@ import type { SectionId } from './shop'
 export const SECTION_TEXTS: Record<SectionId, { heading: string; intro: string }> = {
   name: { heading: 'Wie heißt dein Laden?', intro: 'So steht er auf deiner Ladenseite und in der Suche.' },
   adresse: {
-    heading: 'Wo ist dein Laden?',
-    intro: 'Kund:innen sehen die Adresse auf deiner Ladenseite. Aus der Postleitzahl ergibt sich deine Region.',
+    heading: 'Ort',
+    intro: 'Wo dein Laden ist und was es drumherum gibt. Kund:innen sehen deinen Laden genau auf der Karte.',
   },
   geschichte: {
     heading: 'Erzähl deine Geschichte',
@@ -13,12 +13,20 @@ export const SECTION_TEXTS: Record<SectionId, { heading: string; intro: string }
   },
   fotos: {
     heading: 'Fotos von Laden und Werkstatt',
-    intro: 'Bis zu 10 Fotos. Das Titelbild steht ganz oben auf deiner Ladenseite. Zum Sortieren ziehst du ein Foto an eine andere Stelle.',
+    intro: 'Bis zu 10 Fotos. Das erste Foto ist dein Titelfoto und steht ganz oben auf deiner Ladenseite. Zum Sortieren ziehst du ein Foto an eine andere Stelle.',
   },
-  portraet: { heading: 'Porträt', intro: 'Zeig dich gern bei der Arbeit, so lernen Kund:innen dich kennen.' },
+  portraet: { heading: 'Über dich', intro: 'Zeig dich gern bei der Arbeit, so lernen Kund:innen dich kennen.' },
   logo: { heading: 'Logo', intro: 'Dein Logo erscheint klein neben dem Ladennamen, rund oder quadratisch.' },
   gewerk: { heading: 'Was stellst du her?', intro: 'Wähle dein Haupt-Gewerk zuerst, dann bis zu 2 weitere.' },
   highlights: { heading: 'Was macht deinen Laden besonders?', intro: 'Wähle alles, was zutrifft.' },
+  barrierefreiheit: {
+    heading: 'Angaben zur Barrierefreiheit',
+    intro: 'LOKALY möchte, dass alle bei dir einkaufen und an Workshops teilnehmen können. Gib an, was dein Laden bietet, gern mit Fotos.',
+  },
+  team: {
+    heading: 'Team',
+    intro: 'Lade Mitarbeiter:innen in deinen Laden ein. Du legst fest, was sie dürfen, und kannst jeder Person ein kleines Profil auf deiner Ladenseite geben.',
+  },
   oeffnungszeiten: { heading: 'Öffnungszeiten', intro: 'Deine regulären Zeiten je Wochentag.' },
   sonderzeiten: {
     heading: 'Sonderzeiten',

@@ -150,7 +150,7 @@ describe('editor errors', () => {
 
   it('names what is missing for publishing', () => {
     const shop = shopFromState({ ...state, images: [] }, () => '')
-    expect(editorErrorResult('missing', { shop }).message).toBe('Zum Veröffentlichen fehlt noch: Mindestens ein Foto als Titelbild.')
+    expect(editorErrorResult('missing', { shop }).message).toBe('Zum Veröffentlichen fehlt noch: Mindestens ein Foto als Titelfoto.')
   })
 
   it('names the overlapping special day', () => {

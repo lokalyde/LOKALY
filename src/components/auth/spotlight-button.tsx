@@ -22,13 +22,13 @@ export const SpotlightButton = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <Button
         ref={ref}
         variant="brand"
-        className={cn('group/spot relative isolate overflow-hidden hover:bg-tealy', className)}
+        className={cn('group/spot relative isolate overflow-hidden hover:bg-ink', className)}
         onPointerMove={follow}
         {...props}
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-300 [background:radial-gradient(180px_circle_at_var(--spot-x,50%)_var(--spot-y,50%),rgba(42,158,171,0.9),transparent_70%)] motion-reduce:hidden group-hover/spot:opacity-100 group-disabled/spot:hidden"
+          className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-300 [background:radial-gradient(180px_circle_at_var(--spot-x,50%)_var(--spot-y,50%),rgba(255,255,255,0.16),transparent_70%)] motion-reduce:hidden group-hover/spot:opacity-100 group-disabled/spot:hidden"
         />
         {children}
       </Button>

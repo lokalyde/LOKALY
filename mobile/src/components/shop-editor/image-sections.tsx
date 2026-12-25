@@ -229,13 +229,13 @@ export function PhotosSection() {
       </View>
 
       <ActionSheet
-        title={open ? `Foto ${openIndex + 1} von ${photos.length}${open.isCover ? ', Titelbild' : ''}` : ''}
+        title={open ? `Foto ${openIndex + 1} von ${photos.length}${open.isCover ? ', Titelfoto' : ''}` : ''}
         visible={open !== null}
         onClose={() => setMenu(null)}
         actions={
           open
             ? [
-                ...(!open.isCover ? [{ icon: Star, label: 'Als Titelbild', onPress: () => step(open.id, () => editor.setCover(open.id)) }] : []),
+                ...(!open.isCover ? [{ icon: Star, label: 'Als Titelfoto', onPress: () => step(open.id, () => editor.setCover(open.id)) }] : []),
                 { icon: ArrowLeft, label: 'Nach vorn', disabled: openIndex === 0, onPress: () => move(open.id, -1) },
                 { icon: ArrowRight, label: 'Nach hinten', disabled: openIndex === photos.length - 1, onPress: () => move(open.id, 1) },
                 { icon: Trash2, label: 'Entfernen', danger: true, onPress: () => step(open.id, () => editor.removeImage(open.id)) },
@@ -248,14 +248,14 @@ export function PhotosSection() {
 }
 
 function PhotoTile({ photo, index, count, busy, onMenu }: { photo: ShopImage; index: number; count: number; busy: boolean; onMenu: () => void }) {
-  const label = `Foto ${index + 1} von ${count}${photo.isCover ? ', Titelbild' : ''}`
+  const label = `Foto ${index + 1} von ${count}${photo.isCover ? ', Titelfoto' : ''}`
   return (
     <View className="aspect-square overflow-hidden rounded-xl bg-paper" accessibilityLabel={label}>
       <Image source={{ uri: photo.url, cacheKey: photo.id }} style={{ width: '100%', height: '100%' }} contentFit="cover" accessible={false} />
       {photo.isCover && (
         <View className="absolute left-2 top-2 flex-row items-center gap-1 rounded-full bg-snow px-3 py-1">
           <Icon as={Star} size={12} className="text-ink" fill="#222222" />
-          <Text className="text-xs font-semibold text-ink">Titelbild</Text>
+          <Text className="text-xs font-semibold text-ink">Titelfoto</Text>
         </View>
       )}
       <Sortable.Touchable onTap={onMenu} style={{ position: 'absolute', right: 8, top: 8 }}>

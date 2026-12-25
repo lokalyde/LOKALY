@@ -1,19 +1,12 @@
-import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
-import { isSectionId, sectionInfo } from '@shared/shop-editor/shop'
-import { LockedView, ShopEditor } from '@/components/shop-editor/editor-page'
-import { loadOwnShop } from '@/lib/shop-editor/data'
+import { permanentRedirect } from 'next/navigation'
+import { isSectionId } from '@shared/shop-editor/shop'
+import { sectionHref } from '@/components/shop-editor/texts'
 
-export async function generateMetadata({ params }: { params: Promise<{ bereich: string }> }): Promise<Metadata> {
+/**
+ * PROJ-7 redesign: old addresses of the shop editor (e.g. from e-mails and bookmarks) lead
+ * to the new places; the payouts moved into the account settings (PROJ-53).
+ */
+export default async function OldSectionPage({ params }: { params: Promise<{ bereich: string }> }) {
   const { bereich } = await params
-  return { title: `${isSectionId(bereich) ? sectionInfo(bereich).title : 'Ladenseite'} · Meine Ladenseite · LOKALY` }
-}
-
-/** PROJ-7: One section of the shop editor, e.g. /konto/laden/fotos. */
-export default async function ShopSectionPage({ params }: { params: Promise<{ bereich: string }> }) {
-  const { bereich } = await params
-  if (!isSectionId(bereich)) notFound()
-  const own = await loadOwnShop()
-  if (own.kind === 'gesperrt') return <LockedView />
-  return <ShopEditor shop={own.shop} today={own.today} section={bereich} />
+  permanentRedirect(isSectionId(bereich) ? sectionHref(bereich) : '/mein-laden/shop')
 }

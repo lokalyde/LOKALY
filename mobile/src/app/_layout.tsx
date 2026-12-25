@@ -77,7 +77,7 @@ function AppFrame() {
   // Show the tabs of the current mode (remembered per account, merchants only).
   React.useEffect(() => {
     if (!ready || area === 'anmelden' || area === 'auth' || area === 'konto') return
-    if (mode === 'laden' && fullAccess && area !== '(laden)') router.replace('/bestellungen')
+    if (mode === 'laden' && fullAccess && area !== '(laden)') router.replace('/heute')
     if ((mode === 'einkaufen' || !fullAccess) && area === '(laden)') router.replace('/')
   }, [ready, mode, area, fullAccess])
 

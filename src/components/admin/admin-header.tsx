@@ -108,7 +108,7 @@ function Tabs({ counts, className }: { counts: Record<string, number>; className
             aria-hidden="true"
             className={cn(
               'pointer-events-none absolute bottom-1.5 left-0 h-0.5 rounded-full bg-ink',
-              bar.animate && 'transition-[transform,width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none'
+              bar.animate && 'transition-[transform,width] duration-300 [transition-timing-function:cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none'
             )}
             style={{ width: bar.width, transform: `translateX(${bar.left}px)` }}
           />

@@ -302,7 +302,7 @@ test('Kunde ohne Händler-Rolle sieht keinen Umschalter und kommt nicht in „Me
   await signIn(page, user.email!)
   await expect(page.getByRole('heading', { name: 'Hallo Testa' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Zu Mein Laden wechseln' })).toHaveCount(0)
-  await open(page, '/bestellungen')
+  await open(page, '/heute')
   await expect(tabs(page)).toHaveText(['Entdecken', 'Suche', 'Merkliste', 'Konto'])
 })
 
@@ -311,10 +311,10 @@ test('Händler: Wechsel zu „Mein Laden“ und zurück; Modus bleibt nach Neust
   const customer = await makeUser('danach')
   await signIn(page, merchant.email!)
   await page.getByRole('button', { name: 'Zu Mein Laden wechseln' }).click()
-  await expect(tabs(page)).toHaveText(['Bestellungen', 'Produkte', 'Laden', 'Konto'])
+  await expect(tabs(page)).toHaveText(['Heute', 'Produkte', 'Laden', 'Konto'])
   await expect(page.getByRole('heading', { name: 'Noch keine Bestellungen' })).toBeVisible()
   await page.reload()
-  await expect(tabs(page)).toHaveText(['Bestellungen', 'Produkte', 'Laden', 'Konto'], { timeout: 60_000 })
+  await expect(tabs(page)).toHaveText(['Heute', 'Produkte', 'Laden', 'Konto'], { timeout: 60_000 })
   await page.getByRole('tab', { name: 'Konto' }).click()
   await expect(page.getByRole('button', { name: 'Zum Einkaufen wechseln' })).toBeVisible()
   // Sign out in shop mode → visitor in shopping mode
@@ -327,7 +327,7 @@ test('Händler: Wechsel zu „Mein Laden“ und zurück; Modus bleibt nach Neust
   await signOut(page)
   // The merchant comes back in "Mein Laden"
   await signIn(page, merchant.email!)
-  await expect(tabs(page)).toHaveText(['Bestellungen', 'Produkte', 'Laden', 'Konto'])
+  await expect(tabs(page)).toHaveText(['Heute', 'Produkte', 'Laden', 'Konto'])
   // Role removed → next sign-in is shopping mode without switch
   await page.getByRole('tab', { name: 'Konto' }).click()
   await page.getByRole('button', { name: 'Abmelden' }).click()
@@ -442,7 +442,7 @@ test('BUG-1: /anmelden als Startadresse schließt sich nach dem Anmelden', async
 // ---------------------------------------------------------------------------
 
 test('Geschützte Bereiche: Besucher kommen weder in Einstellungen noch in „Mein Laden“', async ({ page }) => {
-  for (const path of ['/konto/einstellungen', '/bestellungen', '/laden-konto']) {
+  for (const path of ['/konto/einstellungen', '/heute', '/laden-konto']) {
     await open(page, path)
     await expect(tabs(page)).toHaveText(['Entdecken', 'Suche', 'Merkliste', 'Konto'])
     await expect(page.getByRole('heading', { name: 'Kontoeinstellungen' })).toHaveCount(0)
