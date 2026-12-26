@@ -1,8 +1,8 @@
 # PROJ-52: Verkäufer-Startseite mit Menü
 
-## Status: In Progress
+## Status: In Review
 **Created:** 2026-12-21
-**Last Updated:** 2026-12-21
+**Last Updated:** 2026-12-26
 
 ## Dependencies
 - Requires: PROJ-2 (Anmeldung und Rollen): Verkäufer:in-Rolle, Anmeldung
@@ -359,7 +359,127 @@ Gemeinsam gebaut für PROJ-52, PROJ-53 und den Umbau von PROJ-7 (nur Website; di
   - Nachgeschärft (2026-12-25): Alle Texte der Leiste in Lokaly Sans Medium (500), auch „Zum Einkaufen wechseln“. Profilbild füllt den 36-px-Kreis ganz aus (kein Ring, kein weißer Rand). Menü-Knopf mit eigenem, ausgeglichenem Symbol: drei 14 px lange, 1,5 px dünne Striche mit 4 px Abstand (Option `compactIcon` an `MenuPanel`).
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-12-26
+**App URL:** http://localhost:3000 (Entwicklungsserver, Supabase-Testprojekt)
+**Tester:** QA Engineer (AI)
+**Browser:** Chrome (Desktop) und Safari (iPhone 13, WebKit) – je 16/16 PROJ-52-Tests bestanden; Firefox nicht geprüft
+**Bildschirmbreiten:** 375, 768 und 1440 px – kein seitliches Scrollen auf Heute, Produkte, Menü, Shop bearbeiten
+
+### Automatische Tests
+- **Unit-Tests (Vitest):** 38 Dateien, 314 bestanden, 31 übersprungen (u. a. `shared/seller/tasks.test.ts`: Karten, Reihenfolge, Filter, leere Zustände)
+- **Neue E2E-Tests:** `tests/PROJ-52-verkaeufer-startseite-mit-menue.spec.ts` – 16 bestanden, 1 als `fixme` markiert (BUG-1)
+- **Gesamte E2E-Suite (Chrome):** 61 bestanden, 37 fehlgeschlagen, 36 nicht gelaufen (abhängige Tests nach Fehlschlag). Auswertung siehe BUG-4: Die Fehlschläge stammen aus veralteten Tests früherer Features (alte Adressen und Oberflächen), nicht aus Fehlern in PROJ-52. Einzelne Zeitüberschreitungen (PROJ-2-Anmeldeseiten, PROJ-4-Admin-Menü) bestanden bei Wiederholung allein – langsames erstes Kompilieren im Entwicklungsmodus.
+
+### Acceptance Criteria Status
+
+#### Verkaufs-Bereich und Wechsel (6/6)
+- [x] „Zu Mein Laden wechseln“ öffnet „Heute“; „Zum Einkaufen wechseln“ öffnet die Startseite, Modus-Cookie ist httpOnly
+- [x] Obere Leiste: Logo, Reiter mit Markierung, „Zum Einkaufen wechseln“, Profilbild, Menü-Knopf (Reiter laut Entscheidung 2026-12-25 ohne „Bestellungen“, dafür Erlebnisse und Nachrichten)
+- [x] „Laden“ öffnet „Shop bearbeiten“
+- [x] „Bestellungen“: alter Link führt zu „Heute“ → Abschnitt Bestellungen mit leerem Zustand (Entscheidung 2026-12-25)
+- [x] „Produkte“ zeigt „Noch keine Produkte“
+
+#### Zugang (3/4)
+- [x] Kund:innen sehen „Verkäufer:in werden“ statt des Wechsels
+- [x] Ohne freigegebenen Laden führt `/mein-laden` zur Startseite; ein gefälschtes Modus-Cookie öffnet nichts
+- [x] Abgemeldet: Anmeldung, danach zurück in den Verkaufs-Bereich
+- [ ] BUG-1: Nach entzogener Freigabe ist der Verkaufs-Bereich nicht erreichbar, die rote Karte „Dein Laden ist gesperrt“ erscheint nie
+
+#### Modus merken (0/3)
+- [ ] Nicht gebaut: Weiterleitung nach dem gemerkten Modus beim Öffnen und nach der Anmeldung (ändert den Anmelde-Ablauf, wartet auf ausdrückliche Freigabe)
+- [ ] Nicht gebaut: wie oben (Einkaufs-Modus)
+- [ ] BUG-2: Der Knopf in der Willkommens-Mail führt nicht zu „Heute“
+
+#### Aufgaben-Karten auf „Heute“ (8/8, teils nach Entscheidung geändert)
+- [x] Nicht veröffentlicht: Schritte „Richte jetzt deinen Shop ein.“ führen direkt in den passenden Bereich (statt Karte „Laden fertigstellen“ mit Seitenleiste, Entscheidung der Gründerin/des Gründers)
+- [x] Alles erledigt: Karte „Laden veröffentlichen“, Klick veröffentlicht (in der Datenbank geprüft)
+- [x] „Stripe braucht etwas von dir“ mit Frist und „Bankkonto (IBAN)“, Klick führt zu den Auszahlungen
+- [x] „Zahlungen gestoppt“ sagt, was gestoppt ist
+- [x] Veröffentlicht und nichts offen: keine Karten
+- [x] Reihenfolge der Karten (Unit-Tests)
+
+#### Bestellungen statt „Heute | Bevorstehend“ (nach Entscheidung geändert)
+- [x] Vier Filter Neu · Vergangen · In Zustellung · Storniert mit sanftem Überblenden; leere Zustände je nach Stand („Du hast keine neuen Bestellungen“ bzw. „Du hast noch keine Bestellungen“)
+
+#### Menü (9/9)
+- [x] Seitenleiste von rechts mit „Menü“, Glocke, X, abgedunkeltem Hintergrund
+- [x] Schließen mit Esc, Fokus kehrt zum Menü-Knopf zurück
+- [x] Verkaufs-Bereich: „Neu auf LOKALY?“, Kontoeinstellungen, Abmelden
+- [x] Glocke → „Noch keine Benachrichtigungen“
+- [x] Einkaufs-Modus und abgemeldet: richtige Einträge
+- [x] Ungebaute Bereiche fehlen; Abzeichen „Neu“ vorhanden; Icons links
+
+#### Handy-Browser (2/2, Karten-Blatt entfällt nach Entscheidung)
+- [x] Untere Leiste Heute · Produkte · Laden · Menü (unter 1024 px, auch Tablet hochkant – Entscheidung 2026-12-23/25)
+- [x] „Menü“ ist eine eigene Seite
+
+#### App (0/5)
+- [ ] Nicht gebaut: App-Teil von PROJ-52 (Inhalt von „Heute“, Menü-Reiter usw.). Bisher nur der Reiter „Heute“ mit leerem Bestellungen-Zustand.
+
+#### Bewegung und Barrierefreiheit (3/3)
+- [x] „Bewegung reduzieren“: Menü öffnet ohne Bewegungs-Animation (nur eine 150-ms-Farbänderung beim Darüberfahren, keine Bewegung)
+- [x] Fokus bleibt im Menü (Radix-Dialog), Überschrift wird vorgelesen
+- [x] Tastatur: Menü, Filter, Karten erreichbar
+
+### Edge Cases Status
+- [x] Verkäufer:in ohne Laden-Datensatz: „Dein Laden wird gerade vorbereitet“ (E2E)
+- [x] Stand nicht ladbar: Hinweis „Gerade nicht erreichbar“ vorhanden (Code geprüft, nicht im Browser provoziert)
+- [x] Laden in anderem Tab veröffentlicht: Karten stimmen nach Neuladen (Stand kommt bei jedem Aufruf frisch vom Server)
+- [ ] BUG-1: Freigabe entzogen → keine rote Karte
+- [ ] Gemerkter Modus ohne Laden: entfällt, solange „Modus merken“ nicht gebaut ist
+- [x] Lange Namen werden gekürzt (`truncate`)
+
+### Security Audit Results
+- [x] Authentifizierung: `/mein-laden` ohne Anmeldung → Anmeldung
+- [x] Autorisierung: Kund:innen kommen nicht in den Verkaufs-Bereich, auch nicht mit gefälschtem Modus-Cookie; Daten kommen nur über RPC-Funktionen mit Besitzer-Prüfung
+- [x] Modus-Cookie ist httpOnly und enthält keine Rechte
+- [x] Keine Geheimnisse im Browser oder im Code (Geheimnis-Suche vor dem Commit ohne Fund)
+- [ ] BUG-3: `/api/geocode` (Karte „Ort“, PROJ-7) hat kein Mengen-Limit
+- Hinweis (Low): Die Zugangsprüfung steckt nur im Layout von `/mein-laden`; die Daten sind trotzdem durch RPC/RLS geschützt.
+
+### Bugs Found
+
+#### BUG-1: Gesperrte Verkäufer:innen sehen die rote Karte nie
+- **Severity:** Medium
+- **Steps to Reproduce:**
+  1. Admin entzieht einer Verkäuferin die Freigabe (`admin_revoke_seller`)
+  2. Verkäuferin meldet sich an und öffnet `/mein-laden`
+  3. Expected: Verkaufs-Bereich mit roter Karte „Dein Laden ist gesperrt“ und Kontaktmöglichkeit
+  4. Actual: Weiterleitung zur Startseite – die Freigabe-Entziehung nimmt auch die Händler-Rolle weg, und das Layout lässt nur Personen mit Händler-Rolle hinein
+- **Test:** `test.fixme` in der PROJ-52-Spec (schlägt ohne `fixme` fehl, geprüft 2026-12-26)
+- **Priority:** Fix before deployment
+
+#### BUG-2: Willkommens-Mail führt nicht zu „Heute“
+- **Severity:** Medium
+- **Steps to Reproduce:**
+  1. Admin gibt einen Antrag frei → Mail „Willkommen bei LOKALY – du bist freigegeben“
+  2. Knopf „Ladenseite einrichten“ anklicken
+  3. Expected: Verkaufs-Bereich „Heute“
+  4. Actual: `/konto/einstellungen#verkaeufer` – diesen Abschnitt gibt es seit der neuen Kontoeinstellungen (PROJ-53) nicht mehr. Ebenso leitet `verkaeufer-werden/antrag/layout.tsx` Verkäufer:innen dorthin, und `wizard.tsx` nutzt die Adresse für „Speichern und beenden“. Der Knopftext sollte „Shop bearbeiten“ bzw. „Zu Mein Laden“ heißen.
+- **Priority:** Fix before deployment
+
+#### BUG-3: Adress-Suche ohne Mengen-Limit
+- **Severity:** Medium (Security)
+- **Steps to Reproduce:**
+  1. Angemeldet `/api/geocode` sehr oft hintereinander aufrufen
+  2. Expected: Nach einigen Anfragen pro Minute wird gebremst
+  3. Actual: Jede Anfrage geht an Nominatim weiter (Nutzungsregel: höchstens 1 Anfrage/Sekunde) – LOKALY könnte dort gesperrt werden
+- **Priority:** Fix before deployment (betrifft PROJ-7)
+
+#### BUG-4: Ältere E2E-Tests passen nicht mehr zur neuen Oberfläche
+- **Severity:** High (Sicherheitsnetz für bereits ausgelieferte Features PROJ-7 und PROJ-8 fehlt)
+- **Betroffen:** 37 Tests in PROJ-2 (Anmelde-Knopf jetzt Ink statt Tealy – Entscheidung 2026-12-22; „Vorname“ jetzt in einem Unterbereich der Kontoeinstellungen), PROJ-5 (altes Aufklapp-Menü, Karte „Verkäufer:in werden“ in der alten Kontoseite), PROJ-6/PROJ-4 (Zeitüberschreitung bei der Zwei-Faktor-Einrichtung, allein bestanden), PROJ-7 (alte Übersicht `/konto/laden`, „Das fehlt noch zum Veröffentlichen“, alte Formulare) und PROJ-8 (Bereich „Verkauf“ der alten Übersicht)
+- **Expected:** Die Tests prüfen die heutige Oberfläche
+- **Actual:** Sie suchen alte Adressen und Texte; die Funktionen selbst wurden stichprobenartig im Browser geprüft und arbeiten
+- **Priority:** Fix before deployment (Tests anpassen, keine App-Änderung)
+
+### Summary
+- **Acceptance Criteria:** 36/45 bestanden, 2 fehlgeschlagen (BUG-1, BUG-2), 7 nicht gebaut (Modus merken ×2, App ×5)
+- **Bugs Found:** 4 (0 critical, 1 high, 3 medium, 0 low)
+- **Security:** Ein Befund (BUG-3, Mengen-Limit), sonst bestanden
+- **Production Ready:** NO
+- **Recommendation:** Erst BUG-1 bis BUG-4 beheben; danach App-Teil und – nach Freigabe – „Modus merken“
 
 ## Deployment
 _To be added by /deploy_
