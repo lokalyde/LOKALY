@@ -85,16 +85,24 @@ export function SidePanelSlot() {
   return <div ref={host?.setSlot} className="hidden shrink-0 lg:flex" />
 }
 
+const WIDE_QUERY = '(min-width: 1024px)'
+
+function subscribeWide(onChange: () => void) {
+  const query = window.matchMedia(WIDE_QUERY)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+
+/**
+ * Read straight from the window (not after a first render), so a panel never shows for a
+ * moment as the bottom sheet before it moves to the right on computers (fixed 2026-12-26).
+ */
 function useWide() {
-  const [wide, setWide] = React.useState(false)
-  React.useEffect(() => {
-    const query = window.matchMedia('(min-width: 1024px)')
-    const update = () => setWide(query.matches)
-    update()
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [])
-  return wide
+  return React.useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE_QUERY).matches,
+    () => false,
+  )
 }
 
 /**
