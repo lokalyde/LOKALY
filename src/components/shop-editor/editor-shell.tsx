@@ -3,7 +3,27 @@
 import * as React from 'react'
 import Image from 'next/image'
 import { usePathname, useSelectedLayoutSegments } from 'next/navigation'
-import { ArrowLeft, ChevronRight, Settings } from 'lucide-react'
+import {
+  Accessibility,
+  ArrowLeft,
+  CalendarDays,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Contact,
+  Hammer,
+  Image as ImageIcon,
+  MapPin,
+  ScrollText,
+  Settings,
+  Sparkles,
+  Store,
+  Truck,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import {
   cardsOfTab,
   DEFAULT_SECTION,
@@ -26,6 +46,7 @@ import { listIcon } from '@/components/seller-application/icons'
 import { PaneLoading } from '@/components/seller/pane-loading'
 import { RequiredSteps } from '@/components/seller/required-steps'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { accessibilitySummary, type AccessibilityAnswers } from '@shared/shop-editor/accessibility'
 import { accessibilityKey } from './accessibility-section'
@@ -69,32 +90,92 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const listOnly = !section
   const panelOpen = useSidePanelHost()?.open ?? false
   const { switching, onClickCapture } = useSwitching()
+  // Computer only: the card column can be folded to a narrow strip of pictures and icons (2026-12-26).
+  // The settings list always stays wide.
+  const [folded, setFolded] = useFolded()
+  const mini = folded && !settings
 
   return (
     <div onClickCapture={onClickCapture} className="mx-auto flex min-h-[calc(100dvh-64px)] w-full max-w-[1440px] flex-1 md:min-h-[calc(100dvh-80px)]">
-      <aside
-        aria-label={settings ? 'Einstellungen' : 'Bereiche deines Ladens'}
-        aria-hidden={panelOpen || undefined}
-        inert={panelOpen || undefined}
+      {/* The wrapper carries the sticky position, so the fold button can sit on the column's edge without being cut off. */}
+      <div
         className={cn(
-          'w-full shrink-0 border-linen px-6 pb-44 lg:sticky lg:top-[80px] lg:block lg:h-[calc(100dvh-80px)] lg:[body:has([data-env-banner])_&]:top-[108px] lg:[body:has([data-env-banner])_&]:h-[calc(100dvh-108px)] lg:overflow-y-auto lg:overflow-x-hidden lg:border-r lg:pb-5 lg:pt-0',
-          'lg:transition-[width,padding,opacity,border-color] lg:[transition-duration:500ms] lg:[transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none',
-          panelOpen ? 'lg:w-0 lg:border-transparent lg:px-0 lg:opacity-0' : 'lg:w-[440px] lg:px-14 lg:opacity-100 xl:w-[500px] xl:pl-[72px] xl:pr-12',
+          'relative w-full shrink-0 lg:sticky lg:top-[80px] lg:z-20 lg:block lg:h-[calc(100dvh-80px)] lg:w-auto lg:[body:has([data-env-banner])_&]:top-[108px] lg:[body:has([data-env-banner])_&]:h-[calc(100dvh-108px)]',
           listOnly ? 'block' : 'hidden',
-          // Phone: the card list's sticky head brings 16 px of its own top space
-          settings ? 'pt-8' : 'pt-4',
         )}
       >
-        {/* The card list's top space sits inside its sticky head, so the head docks flush at the column's top edge. */}
-        <div className={cn('lg:w-[328px] xl:w-[380px]', settings ? 'lg:pt-12' : 'lg:flex lg:min-h-full lg:flex-col')}>
-          {settings ? <SettingsList active={section ?? 'sichtbarkeit'} /> : <CardList active={(section as CardSection | undefined) ?? DEFAULT_SECTION} />}
-        </div>
-      </aside>
+        <aside
+          aria-label={settings ? 'Einstellungen' : 'Bereiche deines Ladens'}
+          aria-hidden={panelOpen || undefined}
+          inert={panelOpen || undefined}
+          className={cn(
+            'w-full border-linen px-6 pb-44 lg:block lg:h-full lg:overflow-y-auto lg:overflow-x-hidden lg:border-r lg:pb-5 lg:pt-0',
+            'lg:transition-[width,padding,opacity,border-color] lg:[transition-duration:500ms] lg:[transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none',
+            panelOpen
+              ? 'lg:w-0 lg:border-transparent lg:px-0 lg:opacity-0'
+              : mini
+                ? 'lg:w-[104px] lg:px-0 lg:opacity-100 lg:[scrollbar-width:none]'
+                : 'lg:w-[440px] lg:px-14 lg:opacity-100 xl:w-[500px] xl:pl-[72px] xl:pr-12',
+            // Phone: the card list's sticky head brings 16 px of its own top space
+            settings ? 'pt-8' : 'pt-4',
+          )}
+        >
+          {mini ? (
+            <MiniList active={(section as CardSection | undefined) ?? DEFAULT_SECTION} />
+          ) : (
+            /* The card list's top space sits inside its sticky head, so the head docks flush at the column's top edge. */
+            <div className={cn('lg:w-[328px] xl:w-[380px]', settings ? 'lg:pt-12' : 'lg:flex lg:min-h-full lg:flex-col')}>
+              {settings ? <SettingsList active={section ?? 'sichtbarkeit'} /> : <CardList active={(section as CardSection | undefined) ?? DEFAULT_SECTION} />}
+            </div>
+          )}
+        </aside>
+        {!settings && !panelOpen && (
+          <button
+            type="button"
+            onClick={() => setFolded(!folded)}
+            aria-label={folded ? 'Bereiche ausklappen' : 'Bereiche einklappen'}
+            aria-expanded={!folded}
+            title={folded ? 'Ausklappen' : 'Einklappen'}
+            className="absolute -right-4 top-[54px] z-40 hidden h-8 w-8 items-center justify-center rounded-full bg-snow text-ink shadow-[0_0_0_1px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.12)] transition-[transform,box-shadow] [transition-duration:200ms] hover:shadow-[0_0_0_1px_rgba(0,0,0,0.1),0_4px_12px_rgba(0,0,0,0.16)] active:scale-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:active:scale-100 lg:flex"
+          >
+            <ChevronLeft
+              className={cn('h-4 w-4 transition-transform [transition-duration:500ms] [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none', folded && 'rotate-180')}
+              aria-hidden="true"
+            />
+          </button>
+        )}
+      </div>
       <div className={cn('relative min-w-0 flex-1', listOnly ? 'hidden lg:flex' : 'flex')}>
         {switching ? <PaneLoading immediate /> : children}
       </div>
     </div>
   )
+}
+
+// --- Folding the card column (computer) ------------------------------------------------------
+
+const FOLD_KEY = 'lokaly:editor-eingeklappt'
+const foldListeners = new Set<() => void>()
+
+/** Folded or not, kept in this browser so the editor opens the way it was left. */
+function useFolded(): [boolean, (next: boolean) => void] {
+  const folded = React.useSyncExternalStore(
+    (listener) => {
+      foldListeners.add(listener)
+      return () => foldListeners.delete(listener)
+    },
+    () => window.localStorage.getItem(FOLD_KEY) === '1',
+    () => false,
+  )
+  const set = React.useCallback((next: boolean) => {
+    try {
+      window.localStorage.setItem(FOLD_KEY, next ? '1' : '0')
+    } catch {
+      // Private mode without storage: folding still works until the page is reloaded
+    }
+    foldListeners.forEach((listener) => listener())
+  }, [])
+  return [folded, set]
 }
 
 /** Shortest time the three dots stay, so switching always feels the same (like Airbnb). */
@@ -249,6 +330,147 @@ function CardList({ active }: { active?: CardSection }) {
         <PreviewButton />
       </div>
     </>
+  )
+}
+
+
+// --- Folded column: pictures and icons --------------------------------------------------------
+
+const MINI_ICON: Record<CardSection, LucideIcon> = {
+  fotos: Camera,
+  name: Store,
+  geschichte: ScrollText,
+  adresse: MapPin,
+  portraet: UserRound,
+  team: Users,
+  logo: ImageIcon,
+  gewerk: Hammer,
+  highlights: Sparkles,
+  barrierefreiheit: Accessibility,
+  oeffnungszeiten: Clock,
+  sonderzeiten: CalendarDays,
+  versand: Truck,
+  kontakt: Contact,
+}
+
+const miniTile = (active: boolean) =>
+  cn(
+    'relative flex h-14 w-14 items-center justify-center rounded-2xl bg-snow text-ink shadow-[0_1px_2px_rgba(0,0,0,0.04),0_4px_14px_rgba(0,0,0,0.07)] transition-[box-shadow,transform] duration-200 hover:shadow-[0_2px_4px_rgba(0,0,0,0.05),0_8px_22px_rgba(0,0,0,0.1)] active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:active:scale-100',
+    active && 'ring-2 ring-ink ring-offset-2',
+  )
+
+/**
+ * Folded column (2026-12-26): one tile per area, grouped by tab. A tile shows what is already
+ * there – the title photo, a tiny map of the shop, the portrait, the logo, the main craft – or
+ * else the area's icon. A red dot marks what is still missing; the name appears on hover.
+ */
+function MiniList({ active }: { active: CardSection }) {
+  const { shop, today } = useEditor()
+  return (
+    <TooltipProvider delayDuration={150}>
+      <nav aria-label="Bereiche von Shop bearbeiten" className="flex min-h-full flex-col items-center pb-2 pt-12 motion-safe:animate-fade-in">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <EditorLink href={SETTINGS_PATH} aria-label="Einstellungen" className={circle}>
+              <Settings className="h-[18px] w-[18px]" aria-hidden="true" />
+            </EditorLink>
+          </TooltipTrigger>
+          <TooltipContent side="right">Einstellungen</TooltipContent>
+        </Tooltip>
+        <MiniPublish shop={shop} />
+        {EDITOR_TABS.map((t) => (
+          <ul key={t.id} aria-label={t.label} className="mt-5 flex flex-col items-center gap-3 border-t border-linen pt-5 first-of-type:mt-6">
+            {cardsOfTab(t.id).map((c) => {
+              const missing = cardSummary(shop, c.id, today).state === 'fehlt'
+              return (
+                <li key={c.id}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <EditorLink
+                        href={sectionHref(c.id)}
+                        aria-label={missing ? `${c.title}, fehlt noch` : c.title}
+                        aria-current={c.id === active ? 'page' : undefined}
+                        className={miniTile(c.id === active)}
+                      >
+                        <MiniPicture shop={shop} id={c.id} />
+                        {missing && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-snow bg-destructive" />}
+                      </EditorLink>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">{c.title}</TooltipContent>
+                  </Tooltip>
+                </li>
+              )
+            })}
+          </ul>
+        ))}
+        <div className="sticky bottom-5 mt-auto pt-8">
+          <PreviewButton compact />
+        </div>
+      </nav>
+    </TooltipProvider>
+  )
+}
+
+/** What a folded tile shows: a picture once there is one, otherwise the area's icon. */
+function MiniPicture({ shop, id }: { shop: Shop; id: CardSection }) {
+  const Icon = MINI_ICON[id]
+  const icon = <Icon className="h-[22px] w-[22px]" strokeWidth={1.5} aria-hidden="true" />
+  const picture = (url: string, round = false) => (
+    <span className={cn('absolute inset-0 overflow-hidden', round ? 'm-1.5 rounded-full' : 'rounded-2xl')}>
+      <FadeImage src={url} alt="" width={112} height={112} unoptimized className="h-full w-full object-cover" />
+    </span>
+  )
+  if (id === 'fotos') {
+    const first = gallery(shop)[0]
+    return first ? picture(first.url) : icon
+  }
+  if (id === 'portraet') {
+    const photo = portrait(shop)
+    return photo ? picture(photo.url, true) : icon
+  }
+  if (id === 'logo') {
+    const image = logo(shop)
+    return image ? picture(image.url, true) : icon
+  }
+  if (id === 'adresse') return <CardMap tiny className="absolute inset-0 rounded-2xl" fallback={icon} />
+  if (id === 'gewerk' || id === 'highlights') {
+    const item = id === 'gewerk' ? CRAFTS.find((c) => c.slug === shop.mainCraft) : ALL_HIGHLIGHTS.find((h) => h.slug === shop.highlights[0])
+    if (!item) return icon
+    return React.createElement(listIcon(item.icon), { className: 'h-[22px] w-[22px]', strokeWidth: 1.5, 'aria-hidden': true })
+  }
+  return icon
+}
+
+/** Folded "Laden fertigstellen / veröffentlichen": the number of open steps, or a tick. */
+function MiniPublish({ shop }: { shop: Shop }) {
+  const [open, setOpen] = React.useState(false)
+  if (shop.visibility === 'veroeffentlicht') return null
+  const steps = openSteps(shop)
+  const ready = steps.length === 0
+  const label = ready ? 'Laden veröffentlichen' : `Laden fertigstellen, ${openStepsLabel(steps.length)}`
+  const face = <span className={cn('text-base font-semibold', ready ? 'text-ink' : 'text-destructive')}>{ready ? '✓' : steps.length}</span>
+  return (
+    <div className="mt-6">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {ready ? (
+            <EditorLink href={sectionHref('sichtbarkeit')} aria-label={label} className={miniTile(false)}>
+              {face}
+            </EditorLink>
+          ) : (
+            <button type="button" onClick={() => setOpen(true)} aria-label={label} className={miniTile(false)}>
+              {face}
+            </button>
+          )}
+        </TooltipTrigger>
+        <TooltipContent side="right">{ready ? 'Laden veröffentlichen' : 'Laden fertigstellen'}</TooltipContent>
+      </Tooltip>
+      {!ready && (
+        <SidePanel open={open} onClose={() => setOpen(false)} title={REQUIRED_TITLE} description="Wenn alles erledigt ist, kannst du deinen Laden veröffentlichen.">
+          <RequiredSteps steps={publishSteps(shop)} onNavigate={() => setOpen(false)} />
+        </SidePanel>
+      )}
+    </div>
   )
 }
 

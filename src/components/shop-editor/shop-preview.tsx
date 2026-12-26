@@ -34,7 +34,8 @@ function useWide() {
 }
 
 /** The floating black "Vorschau" button (bottom of the card list) and the preview it opens. */
-export function PreviewButton() {
+/** `compact`: round eye button for the collapsed left column of "Shop bearbeiten" (2026-12-26). */
+export function PreviewButton({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = React.useState(false)
   const [device, setDevice] = React.useState<Device>('desktop')
   const wide = useWide()
@@ -43,11 +44,16 @@ export function PreviewButton() {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger
-        className="pointer-events-auto flex h-12 items-center gap-2.5 rounded-full bg-ink pl-5 pr-6 text-base font-medium text-snow shadow-[0_6px_20px_rgba(0,0,0,0.25)] transition-[transform,background-color] [transition-duration:200ms] hover:bg-black active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:active:scale-100"
+        aria-label={compact ? 'Vorschau' : undefined}
+        title={compact ? 'Vorschau' : undefined}
+        className={cn(
+          'pointer-events-auto flex h-12 items-center rounded-full bg-ink text-base font-medium text-snow shadow-[0_6px_20px_rgba(0,0,0,0.25)] transition-[transform,background-color] [transition-duration:200ms] hover:bg-black active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:active:scale-100',
+          compact ? 'w-12 justify-center' : 'gap-2.5 pl-5 pr-6',
+        )}
         onClick={() => setDevice('desktop')}
       >
         <Eye className="h-5 w-5" aria-hidden="true" />
-        Vorschau
+        {!compact && 'Vorschau'}
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content

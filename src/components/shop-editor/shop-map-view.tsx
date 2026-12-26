@@ -43,6 +43,9 @@ function circle(center: GeoPoint, radius: number) {
   return { type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: [coords] } }
 }
 
+/** Shop dot for the 56-px tile: ink with a white edge, like the pin but small */
+const TINY_PIN_CLASS = 'block h-3 w-3 rounded-full border-2 border-white bg-ink shadow-[0_1px_3px_rgba(0,0,0,0.35)]'
+
 export interface ShopMapViewProps {
   point: GeoPoint
   anchor?: GeoPoint | null
@@ -50,10 +53,12 @@ export interface ShopMapViewProps {
   onMove?: (center: GeoPoint) => void
   /** Small preview (card): no moving, no buttons */
   preview?: boolean
+  /** Very small preview (folded column, 56 px): a dot instead of the shop pin, a little further out */
+  tiny?: boolean
   className?: string
 }
 
-export default function ShopMapView({ point, anchor = null, adjusting = false, onMove, preview = false, className }: ShopMapViewProps) {
+export default function ShopMapView({ point, anchor = null, adjusting = false, onMove, preview = false, tiny = false, className }: ShopMapViewProps) {
   const container = React.useRef<HTMLDivElement>(null)
   const map = React.useRef<MapLibre | null>(null)
   const marker = React.useRef<Marker | null>(null)
@@ -71,7 +76,7 @@ export default function ShopMapView({ point, anchor = null, adjusting = false, o
       container: container.current,
       style: STYLE,
       center: [point.longitude, point.latitude],
-      zoom: preview ? 14 : 16,
+      zoom: tiny ? 13 : preview ? 14 : 16,
       interactive: !preview,
       attributionControl: preview ? false : { compact: true },
       dragRotate: false,
@@ -81,7 +86,7 @@ export default function ShopMapView({ point, anchor = null, adjusting = false, o
       cooperativeGestures: false,
     })
     const el = document.createElement('div')
-    el.innerHTML = `<span class="${PIN_CLASS}">${PIN_SVG}</span>`
+    el.innerHTML = tiny ? `<span class="${TINY_PIN_CLASS}"></span>` : `<span class="${PIN_CLASS}">${PIN_SVG}</span>`
     marker.current = new Marker({ element: el }).setLngLat([point.longitude, point.latitude]).addTo(m)
     m.on('load', () => {
       m.addSource(RADIUS_SOURCE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
@@ -105,7 +110,7 @@ export default function ShopMapView({ point, anchor = null, adjusting = false, o
       marker.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- created once; point changes are handled below
-  }, [preview])
+  }, [preview, tiny])
 
   // Follow a new saved point (e.g. after "Speichern" or a new address)
   React.useEffect(() => {

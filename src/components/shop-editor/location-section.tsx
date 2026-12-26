@@ -191,10 +191,11 @@ function useFoundPoint() {
 }
 
 /** The small map on the "Ort" card on the left (also finds the address if nobody did yet). */
-export function CardMap() {
+/** Small map in the "Ort" card; `fallback` shows instead while there is no point (collapsed column: map marker). */
+export function CardMap({ className = 'mt-3 h-36 rounded-xl', fallback = null, tiny = false }: { className?: string; fallback?: React.ReactNode; tiny?: boolean }) {
   const { point } = useFoundPoint()
-  if (!point) return null
-  return <ShopMap preview point={point} className="pointer-events-none mt-3 h-36 overflow-hidden rounded-xl" />
+  if (!point) return <>{fallback}</>
+  return <ShopMap preview tiny={tiny} point={point} className={cn('pointer-events-none overflow-hidden', className)} />
 }
 
 function LocationMap() {

@@ -25,6 +25,44 @@ interface Host {
   /** Whether a panel is open (the shell folds the card column away) */
   open: boolean
   setOpen: (open: boolean) => void
+  /**
+   * Hand-over between panels (founder's request 2026-12-26): which panel is open right now and
+   * when the last one let go. A panel that opens the moment another closes (e.g. "Adresse" →
+   * "Rund um den Laden") stays in place and only swaps its content instead of sliding in again.
+   */
+  handoff: Handoff
+}
+
+/** Window in which a panel that opens counts as taking over from the one that just closed. */
+const HANDOFF_MS = 80
+
+interface Handoff {
+  /** A panel opens; true when it takes over from another one. */
+  claim: (id: string) => boolean
+  release: (id: string) => void
+  /** Whether some panel is open right now. */
+  busy: () => boolean
+}
+
+function createHandoff(): Handoff {
+  let active: string | null = null
+  let released: string | null = null
+  let releasedAt = 0
+  return {
+    claim(id) {
+      // The same panel claiming again (React's double start in development) is no takeover.
+      const takeover = (active !== null && active !== id) || (released !== id && performance.now() - releasedAt < HANDOFF_MS)
+      active = id
+      return takeover
+    },
+    release(id) {
+      if (active !== id) return
+      active = null
+      released = id
+      releasedAt = performance.now()
+    },
+    busy: () => active !== null,
+  }
 }
 
 const HostContext = React.createContext<Host | null>(null)
@@ -32,7 +70,8 @@ const HostContext = React.createContext<Host | null>(null)
 export function SidePanelHost({ children }: { children: React.ReactNode }) {
   const [slot, setSlot] = React.useState<HTMLElement | null>(null)
   const [open, setOpen] = React.useState(false)
-  const value = React.useMemo(() => ({ slot, setSlot, open, setOpen }), [slot, open])
+  const [handoff] = React.useState(createHandoff)
+  const value = React.useMemo(() => ({ slot, setSlot, open, setOpen, handoff }), [slot, open, handoff])
   return <HostContext.Provider value={value}>{children}</HostContext.Provider>
 }
 
@@ -58,10 +97,36 @@ function useWide() {
   return wide
 }
 
-/** Keeps the panel in the page while it slides out, then removes it. */
-function usePresence(open: boolean) {
+/**
+ * Keeps the panel in the page while it slides out, then removes it. When it takes over from
+ * another panel it appears at once (no slide) and the panel it replaces leaves at once.
+ */
+function usePresence(open: boolean, id: string) {
+  const host = useSidePanelHost()
   const [mounted, setMounted] = React.useState(open)
   const [shown, setShown] = React.useState(false)
+  const [instant, setInstant] = React.useState(false)
+  const handoff = host?.handoff
+
+  // Layout effects: the closing panel lets go before the opening one claims (same commit),
+  // and the change happens before the browser paints – so nothing slides.
+  React.useLayoutEffect(() => {
+    if (!open || !handoff) return
+    if (handoff.claim(id)) {
+      setMounted(true)
+      setShown(true)
+      setInstant(true)
+    }
+    return () => handoff.release(id)
+  }, [open, id, handoff])
+
+  React.useEffect(() => {
+    if (!instant) return
+    // Once the panel stands, closing it later slides again.
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => setInstant(false)))
+    return () => cancelAnimationFrame(frame)
+  }, [instant])
+
   React.useEffect(() => {
     if (open) {
       setMounted(true)
@@ -70,10 +135,15 @@ function usePresence(open: boolean) {
       return () => cancelAnimationFrame(frame)
     }
     setShown(false)
+    // Another panel took over: leave at once instead of sliding out next to it.
+    if (handoff?.busy()) {
+      setMounted(false)
+      return
+    }
     const timer = setTimeout(() => setMounted(false), DURATION)
     return () => clearTimeout(timer)
-  }, [open])
-  return { mounted, shown }
+  }, [open, handoff])
+  return { mounted, shown, instant }
 }
 
 export function SidePanel({
@@ -110,10 +180,11 @@ export function SidePanel({
     if (open) setScrolled(false)
   }, [open])
   const wide = useWide()
-  const { mounted, shown } = usePresence(open)
+  const titleId = React.useId()
+  const { mounted, shown, instant } = usePresence(open, titleId)
   const heading = React.useRef<HTMLHeadingElement>(null)
   const opener = React.useRef<HTMLElement | null>(null)
-  const titleId = React.useId()
+  const handoff = host?.handoff
   const setHostOpen = host?.setOpen
 
   // Tell the shell (folds the card column away), move focus in and back out.
@@ -125,9 +196,10 @@ export function SidePanel({
     return () => {
       clearTimeout(timer)
       setHostOpen?.(false)
-      opener.current?.focus({ preventScroll: true })
+      // Handed over to another panel: focus moves into that one, not back to our row.
+      if (!handoff?.busy()) opener.current?.focus({ preventScroll: true })
     }
-  }, [open, setHostOpen])
+  }, [open, setHostOpen, handoff])
 
   if (!mounted) return null
 
@@ -175,13 +247,14 @@ export function SidePanel({
     return createPortal(
       <div
         className={cn(
-          'sticky top-[80px] h-[calc(100dvh-80px)] overflow-hidden [body:has([data-env-banner])_&]:top-[108px] [body:has([data-env-banner])_&]:h-[calc(100dvh-108px)] border-l transition-[width,border-color] [transition-duration:500ms] [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none',
+          'sticky top-[80px] h-[calc(100dvh-80px)] overflow-hidden [body:has([data-env-banner])_&]:top-[108px] [body:has([data-env-banner])_&]:h-[calc(100dvh-108px)] border-l',
+          instant ? 'transition-none' : 'transition-[width,border-color] [transition-duration:500ms] [transition-timing-function:cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none',
           shown ? 'w-[440px] border-linen' : 'w-0 border-transparent',
         )}
       >
         {/* The panel sticks to the growing edge, so the whole panel with its content slides in
             together with the page moving left – no delay (founder's request 2026-12-22). */}
-        <div className="h-full w-[440px]">
+        <div className={cn('h-full w-[440px]', instant && 'motion-safe:animate-fade-in')}>
           {panel}
         </div>
       </div>,
