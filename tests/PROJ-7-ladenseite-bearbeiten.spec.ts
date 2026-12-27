@@ -159,7 +159,11 @@ const publicShop = async (slug: string) => (await anon().rpc('public_shop', { p_
 const imageStatus = async (page: Page, id: string) => (await page.request.get(`${SHOP}/laden-bilder/${id}`)).status()
 
 /** Signs in on the website (retries: typing before the page is interactive can be lost in WebKit). */
-async function signIn(page: Page, email: string, next = '/konto/laden') {
+/** PROJ-7 redesign: "Shop bearbeiten" lives in the seller area (PROJ-52). */
+const EDITOR = '/mein-laden/shop'
+const sectionPath = (section: string) => (section === 'sichtbarkeit' ? `${EDITOR}/einstellungen/sichtbarkeit` : `${EDITOR}/${section}`)
+
+async function signIn(page: Page, email: string, next = EDITOR) {
   await page.goto(`${SHOP}/anmelden?weiter=${encodeURIComponent(next)}`)
   await expect(async () => {
     await page.getByLabel('E-Mail-Adresse').fill(email)
@@ -173,9 +177,11 @@ async function signIn(page: Page, email: string, next = '/konto/laden') {
 
 /** Opens a section and waits until the form can be used (hydrated). */
 async function openSection(page: Page, section: string, heading: string) {
-  await page.goto(`${SHOP}/konto/laden/${section}`)
+  await page.goto(`${SHOP}${sectionPath(section)}`)
   await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible({ timeout: 60_000 })
-  await page.waitForLoadState('networkidle')
+  // The map keeps loading tiles, so "networkidle" never comes; wait until the page is interactive.
+  await page.waitForLoadState('load')
+  await page.waitForTimeout(500)
 }
 
 async function save(page: Page) {
@@ -206,25 +212,21 @@ test.afterAll(async () => {
 // Zugang und Einstieg
 // ---------------------------------------------------------------------------
 
-test('Einstieg: „Ladenseite einrichten“ öffnet die Übersicht mit allen Angaben aus dem Antrag', async ({ page }) => {
+test('Einstieg: „Laden“ in der oberen Leiste öffnet „Shop bearbeiten“ mit allen Angaben aus dem Antrag', async ({ page }) => {
   const s = await makeSeller('einstieg', { firstOpen: true })
-  await signIn(page, s.email, '/konto/einstellungen')
-  await page.getByRole('link', { name: 'Ladenseite einrichten' }).click()
-  await expect(page.getByRole('heading', { name: 'Meine Ladenseite', level: 1 })).toBeVisible({ timeout: 60_000 })
-  const m = main(page)
-  await expect(m.getByText('Nicht veröffentlicht').first()).toBeVisible()
-  for (const group of ['Dein Laden', 'Bilder', 'Was du machst', 'Zeiten', 'Kontakt und Sichtbarkeit']) {
-    await expect(m.getByRole('heading', { name: group })).toBeVisible()
-  }
-  await expect(m.getByRole('link', { name: new RegExp(`^Ladenname ${s.name}`) })).toBeVisible()
-  await expect(m.getByRole('link', { name: /^Adresse Hauptstraße 5, 23552 Lübeck/ })).toBeVisible()
-  await expect(m.getByRole('link', { name: /^Geschichte Wir drehen jede Tasse/ })).toBeVisible()
-  await expect(m.getByRole('link', { name: /^Fotos 1 Foto/ })).toBeVisible()
-  await expect(m.getByRole('link', { name: /^Gewerk Keramik/ })).toBeVisible()
-  await expect(m.getByRole('link', { name: /^Highlights / })).not.toContainText('Noch nicht ausgefüllt')
-  await expect(m.getByRole('link', { name: /^Öffnungszeiten Mo–Fr 10–18 Uhr/ })).toBeVisible()
-  await expect(m.getByRole('link', { name: /^Kontakt für Kund:innen Eingetragen, aber nicht sichtbar/ })).toBeVisible()
-  await expect(m.getByRole('link', { name: /^Porträt Noch nicht ausgefüllt/ })).toBeVisible()
+  await signIn(page, s.email, '/mein-laden')
+  await page.getByRole('navigation', { name: 'Verkaufs-Bereich' }).first().getByRole('link', { name: 'Laden', exact: true }).click()
+  await expect(page).toHaveURL(/\/mein-laden\/shop/, { timeout: 60_000 })
+  await expect(page.getByRole('heading', { name: 'Shop bearbeiten' })).toBeVisible({ timeout: 60_000 })
+  for (const tab of ['Dein Shop', 'Services', 'Rechtliches']) await expect(page.getByRole('tab', { name: tab })).toBeVisible()
+  // Cards of "Dein Shop" with the details from the application
+  await expect(page.getByRole('link', { name: new RegExp(`^Ladenname ${s.name}`) })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Ort (Map )?Hauptstraße 5, 23552 Lübeck/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Geschichte Wir drehen jede Tasse/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Öffnungszeiten Mo–Fr 10–18 Uhr/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Über dich .*Porträt hinzufügen$/ })).toBeVisible()
+  await page.getByRole('tab', { name: 'Rechtliches' }).click()
+  await expect(page.getByRole('link', { name: /^Kontakt Eingetragen, aber nicht sichtbar/ })).toBeVisible()
   // Application phone as suggestion for the public number; photo copied into the shop's own storage
   expect((await shopRow(s)).public_phone).toBe('+49451123456')
   expect((await images(s)).map((i) => i.kind)).toEqual(['galerie'])
@@ -233,14 +235,14 @@ test('Einstieg: „Ladenseite einrichten“ öffnet die Übersicht mit allen Ang
   await expect(page.getByText('toepferei_qa')).toHaveCount(0)
 })
 
-test('Abweisung: ohne Anmeldung zur Anmeldung, ohne Händler-Rolle zur Kontoseite', async ({ page }) => {
-  await page.goto(`${SHOP}/konto/laden`)
-  await expect(page).toHaveURL(/\/anmelden\?weiter=%2Fkonto%2Fladen/, { timeout: 60_000 })
+test('Abweisung: ohne Anmeldung zur Anmeldung, ohne Händler-Rolle zur Startseite', async ({ page }) => {
+  await page.goto(`${SHOP}${EDITOR}`)
+  await expect(page).toHaveURL(/\/anmelden\?weiter=(%2F|\/)mein-laden/, { timeout: 60_000 })
   const { data } = await svc.auth.admin.createUser({ email: `qa-p7-kunde-${run}@example.com`, password, email_confirm: true, user_metadata: { first_name: 'Kim' } })
   created.push(data.user!.id)
-  await signIn(page, `qa-p7-kunde-${run}@example.com`, '/konto/laden/name')
-  await expect(page).toHaveURL(/\/konto\/einstellungen/, { timeout: 60_000 })
-  await expect(page.getByRole('link', { name: 'Ladenseite einrichten' })).toHaveCount(0)
+  await signIn(page, `qa-p7-kunde-${run}@example.com`, `${EDITOR}/name`)
+  // PROJ-52: without the role (and without a withdrawn shop) the seller area leads to the start page
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: 60_000 }).toBe('/')
 })
 
 test('Gesperrter Zugang: Hinweis statt Editor, Speichern wird abgelehnt, sofort', async ({ browser }) => {
@@ -256,9 +258,9 @@ test('Gesperrter Zugang: Hinweis statt Editor, Speichern wird abgelehnt, sofort'
   await expect(page.getByLabel('Ladenname')).toHaveValue('Neuer Name trotz Sperre')
   expect((await shopRow(s)).name).toBe(s.name)
   // Opening again shows the locked view
-  await page.goto(`${SHOP}/konto/laden`)
+  await page.goto(`${SHOP}${EDITOR}`)
   await expect(page.getByText('Dein Zugang ist gesperrt. Bei Fragen schreib uns.')).toBeVisible({ timeout: 60_000 })
-  await expect(page.getByRole('link', { name: 'Zu den Kontoeinstellungen' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Zu Heute', exact: true })).toBeVisible()
   // Also past the interface
   const { error } = await s.client.rpc('shop_save_section', { p_section: 'name', p_values: { name: 'API' }, p_before: { name: s.name } })
   expect(error?.message).toBe('gesperrt')
@@ -295,18 +297,23 @@ test('Fremder Laden: andere Verkäufer:in oder Kund:in kann nichts ändern, auch
 // Übersicht
 // ---------------------------------------------------------------------------
 
-test('Übersicht: „Fehlt noch“, gesperrtes Veröffentlichen, Liste führt in den Bereich', async ({ page }) => {
+test('Übersicht: „Fehlt noch“ an den Karten, Liste „Erforderlich zum Veröffentlichen“ führt in den Bereich', async ({ page }) => {
   const s = await makeSeller('fehlt', { story: 'Zu kurz.', photos: 0 })
   await signIn(page, s.email)
-  const m = main(page)
-  await expect(m.getByRole('heading', { name: 'Das fehlt noch zum Veröffentlichen' })).toBeVisible({ timeout: 60_000 })
-  await expect(m.getByRole('link', { name: /^Fotos Fehlt noch/ })).toBeVisible()
-  await expect(m.getByRole('link', { name: /^Geschichte Fehlt noch: mindestens 150 Zeichen/ })).toBeVisible()
-  await expect(m.getByRole('link', { name: /^Logo Noch nicht ausgefüllt/ })).toBeVisible()
-  await expect(m.getByRole('button', { name: 'Laden veröffentlichen' })).toBeDisabled()
-  await m.getByRole('link', { name: 'Mindestens ein Foto als Titelfoto' }).click()
-  await expect(page).toHaveURL(/\/konto\/laden\/fotos$/)
-  await expect(page.getByRole('heading', { name: 'Fotos von Laden und Werkstatt' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Shop bearbeiten' })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole('link', { name: /^Fotos Mindestens 1 Foto fehlt/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Geschichte Noch \d+ Zeichen/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Logo Hinzufügen/ })).toBeVisible()
+  // Not ready: the top card opens the list of open steps instead of publishing
+  await page.getByRole('button', { name: /^Laden fertigstellen, \d+ Schritte offen/ }).click()
+  const panel = page.getByRole('dialog', { name: 'Erforderlich zum Veröffentlichen' })
+  await expect(panel).toBeVisible()
+  await panel.getByRole('link', { name: /^Fotos/ }).click()
+  await expect(page).toHaveURL(/\/mein-laden\/shop\/fotos$/, { timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Fotos von Laden und Werkstatt', level: 1 })).toBeVisible()
+  // The publish button on "Sichtbarkeit" stays off
+  await openSection(page, 'sichtbarkeit', 'Sichtbarkeit')
+  await expect(page.getByRole('main').getByRole('button', { name: 'Laden veröffentlichen' })).toBeDisabled()
 })
 
 // ---------------------------------------------------------------------------
@@ -322,14 +329,14 @@ test('Ladenname: 2–80 Zeichen, Rückfrage beim Verlassen, Protokoll und Admin-
   await expect(page.getByText('Der Name braucht mindestens 2 Zeichen.')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByLabel('Ladenname')).toHaveAttribute('maxlength', '80')
   await page.getByLabel('Ladenname').fill(`Neue Töpferei ${run}`)
-  // Unsaved: leaving asks first
-  await page.getByRole('link', { name: 'Abbrechen' }).click()
+  // Unsaved: leaving for another card asks first
+  await page.getByRole('link', { name: /^Geschichte / }).click()
   await expect(page.getByRole('alertdialog', { name: 'Änderungen verwerfen?' })).toBeVisible()
   await page.getByRole('button', { name: 'Weiter bearbeiten' }).click()
   await save(page)
   await expect(page.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 30_000 })
-  await page.getByRole('link', { name: 'Zur Übersicht' }).last().click()
-  await expect(main(page).getByRole('link', { name: new RegExp(`^Ladenname Neue Töpferei ${run}`) })).toBeVisible({ timeout: 30_000 })
+  // The card on the left shows the new name
+  await expect(page.getByRole('link', { name: new RegExp(`^Ladenname Neue Töpferei ${run}`) })).toBeVisible({ timeout: 30_000 })
   const row = await shopRow(s)
   expect(row.name).toBe(`Neue Töpferei ${run}`)
   expect(row.name_address_changed_at).not.toBeNull()
@@ -338,26 +345,36 @@ test('Ladenname: 2–80 Zeichen, Rückfrage beim Verlassen, Protokoll und Admin-
   expect(log?.text).toContain(`Neue Töpferei ${run}`)
 })
 
-test('Adresse: Pflichtfelder, PLZ mit 5 Ziffern, Region aus der PLZ, außerhalb trotzdem speicherbar', async ({ page }) => {
+test('Adresse (Bereich „Ort“): Pflichtfelder, PLZ mit 5 Ziffern, Region aus der PLZ, außerhalb trotzdem speicherbar', async ({ page }) => {
   const s = await makeSeller('adresse')
   await signIn(page, s.email)
-  await openSection(page, 'adresse', 'Wo ist dein Laden?')
-  await page.getByLabel('Straße').fill('')
-  await page.getByLabel('PLZ').fill('123')
-  await save(page)
-  await expect(page.getByText('Bitte gib die Straße ein.')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('Bitte gib eine 5-stellige Postleitzahl ein.')).toBeVisible()
-  await page.getByLabel('Straße').fill('Markt')
-  await page.getByLabel('PLZ').fill('23701')
-  await page.getByLabel('Ort').fill('Eutin')
-  await save(page)
-  await expect(page.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('Ostholstein', { exact: true })).toBeVisible()
-  await page.getByLabel('PLZ').fill('80331')
-  await page.getByLabel('Ort').fill('München')
-  await save(page)
-  await expect(page.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('Außerhalb der Startregion', { exact: true })).toBeVisible()
+  await openSection(page, 'adresse', 'Ort')
+  const openAddress = async () => {
+    await page.getByRole('main').getByRole('button', { name: /^Adresse/ }).click()
+    const panel = page.getByRole('dialog', { name: 'Adresse' })
+    await expect(panel).toBeVisible()
+    return panel
+  }
+  let panel = await openAddress()
+  await panel.getByLabel('Straße', { exact: true }).fill('')
+  await panel.getByLabel('PLZ', { exact: true }).fill('123')
+  await panel.getByRole('button', { name: 'Speichern' }).click()
+  await expect(panel.getByText('Bitte gib die Straße ein.')).toBeVisible({ timeout: 30_000 })
+  await expect(panel.getByText('Bitte gib eine 5-stellige Postleitzahl ein.')).toBeVisible()
+  await panel.getByLabel('Straße', { exact: true }).fill('Markt')
+  await panel.getByLabel('PLZ', { exact: true }).fill('23701')
+  await panel.getByLabel('Ort', { exact: true }).fill('Eutin')
+  await panel.getByRole('button', { name: 'Speichern' }).click()
+  // "Speichern" closes the panel; the row shows the new address once saved
+  await expect(page.getByRole('main').getByRole('button', { name: /^Adresse Markt 5, 23701 Eutin/ })).toBeVisible({ timeout: 30_000 })
+  panel = await openAddress()
+  await expect(panel.getByText('Region: Ostholstein', { exact: false })).toBeVisible()
+  await panel.getByLabel('PLZ', { exact: true }).fill('80331')
+  await panel.getByLabel('Ort', { exact: true }).fill('München')
+  await panel.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByRole('main').getByRole('button', { name: /^Adresse Markt 5, 80331 München/ })).toBeVisible({ timeout: 30_000 })
+  panel = await openAddress()
+  await expect(panel.getByText('Außerhalb der Startregion', { exact: true })).toBeVisible()
   expect((await events(s)).filter((e) => e.kind === 'laden_adresse_geaendert').length).toBe(2)
 })
 
@@ -381,86 +398,105 @@ test('Geschichte: 150–3000 Zeichen mit Zähler; HTML und Adressen bleiben rein
   await save(page)
   await expect(page.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 30_000 })
   expect((await shopRow(s)).story).toBe(text.trim())
-  await page.goto(`${SHOP}/konto/laden`)
-  await expect(main(page).getByRole('link', { name: /^Geschichte <script>alert\(1\)<\/script>/ })).toBeVisible({ timeout: 60_000 })
-  await expect(main(page).locator('a[href^="http"]')).toHaveCount(0)
+  await page.reload()
+  const cards = page.getByRole('complementary', { name: 'Bereiche deines Ladens' })
+  await expect(cards.getByRole('link', { name: /^Geschichte <script>alert\(1\)<\/script>/ })).toBeVisible({ timeout: 60_000 })
+  await expect(cards.locator('a[href^="http"]')).toHaveCount(0)
   expect(dialog).toBe(false)
 })
 
-test('Fotos: hinzufügen, Titelfoto, Reihenfolge per Tastatur und Menü, Entfernen mit Nachrücken', async ({ page }) => {
+/** "+" next to the heading (or the empty state) opens the upload window; files go up with "Hochladen". */
+async function addPhotos(page: Page, files: { name: string; mimeType: string; buffer: Buffer }[]) {
+  await page.getByRole('main').getByRole('button', { name: 'Fotos hinzufügen' }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Fotos hinzufügen' })
+  await dialog.locator('input[type=file][multiple]').setInputFiles(files)
+  await dialog.getByRole('button', { name: 'Hochladen' }).click()
+  await expect(dialog).toHaveCount(0)
+}
+
+test('Fotos: hinzufügen, Titelfoto, Reihenfolge per Menü und Tastatur, Entfernen mit Nachrücken', async ({ page }) => {
   const s = await makeSeller('fotos')
   await signIn(page, s.email)
   await openSection(page, 'fotos', 'Fotos von Laden und Werkstatt')
   await expect(page.getByText('1 von 10 Fotos')).toBeVisible()
-  // Gallery input (not the camera one); two at once
-  await page.locator('input[type=file][multiple]').setInputFiles([
+  await addPhotos(page, [
     { name: 'a.png', mimeType: 'image/png', buffer: await png('#e0a040') },
     { name: 'b.png', mimeType: 'image/png', buffer: await png('#6a6a6a') },
   ])
   await expect(page.getByText('3 von 10 Fotos')).toBeVisible({ timeout: 60_000 })
-  // Wrong type is refused before upload
-  await page.locator('input[type=file][multiple]').setInputFiles({ name: 'x.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') })
+  // Wrong type is refused (nothing is stored)
+  await addPhotos(page, [{ name: 'x.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') }])
   await expect(page.getByText('Bitte lade ein Foto als JPG, PNG, WebP oder HEIC hoch.')).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'x.gif verwerfen' }).click()
   // First photo is the cover by default
   let list = await images(s)
   expect(list.map((i) => i.is_cover)).toEqual([true, false, false])
-  // Set the third as cover
+  const third = list[2].id
+  // "Als Titelfoto (nach vorn)": the third photo moves to the front and becomes the cover
   await page.getByRole('button', { name: 'Aktionen für Foto 3 von 3' }).click()
-  await page.getByRole('menuitem', { name: 'Als Titelfoto' }).click()
-  await expect(page.getByRole('button', { name: 'Foto 3 von 3, Titelfoto', exact: true })).toBeVisible({ timeout: 30_000 })
-  // Menu "Nach vorn"
-  await page.getByRole('button', { name: 'Aktionen für Foto 3 von 3, Titelfoto' }).click()
-  await page.getByRole('menuitem', { name: 'Nach vorn' }).click()
-  await expect(page.getByRole('button', { name: 'Foto 2 von 3, Titelfoto', exact: true })).toBeVisible({ timeout: 30_000 })
-  // Keyboard drag: pick up, move left, drop
-  const tile = page.getByRole('button', { name: 'Foto 2 von 3, Titelfoto', exact: true })
+  await page.getByRole('menuitem', { name: 'Als Titelfoto (nach vorn)' }).click()
+  await expect.poll(async () => (await images(s))[0]?.id, { timeout: 30_000 }).toBe(third)
+  await expect(page.getByRole('button', { name: 'Foto 1 von 3, Titelfoto', exact: true })).toBeVisible()
+  // "Nach hinten": the cover moves to place 2, the next photo becomes the cover
+  await page.getByRole('button', { name: 'Aktionen für Foto 1 von 3, Titelfoto' }).click()
+  await page.getByRole('menuitem', { name: 'Nach hinten' }).click()
+  await expect.poll(async () => (await images(s))[1]?.id, { timeout: 30_000 }).toBe(third)
+  // Keyboard: pick up photo 2, move it left, drop it – it is the cover again
+  await expect(page.getByText('Fotos von Laden und Werkstatt').first()).toBeVisible()
+  const tile = page.getByRole('button', { name: 'Foto 2 von 3', exact: true })
   await tile.focus()
   await page.keyboard.press('Space')
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('Space')
-  await expect(page.getByRole('button', { name: 'Foto 1 von 3, Titelfoto', exact: true })).toBeVisible({ timeout: 30_000 })
-  list = await images(s)
-  expect(list[0].is_cover).toBe(true)
-  const coverId = list[0].id
-  // Remove the cover: the next photo becomes cover
+  await expect.poll(async () => (await images(s))[0]?.id, { timeout: 30_000 }).toBe(third)
+  // The cover follows the first place in a second step (image-sections.tsx)
+  await expect.poll(async () => (await images(s))[0]?.is_cover, { timeout: 30_000 }).toBe(true)
+  // Remove the cover: the next photo becomes the cover
   await page.getByRole('button', { name: 'Aktionen für Foto 1 von 3, Titelfoto' }).click()
   await page.getByRole('menuitem', { name: 'Entfernen' }).click()
   await expect(page.getByText('2 von 10 Fotos')).toBeVisible({ timeout: 30_000 })
+  await expect.poll(async () => (await images(s))[0]?.is_cover, { timeout: 30_000 }).toBe(true)
   list = await images(s)
-  expect(list.map((i) => i.id)).not.toContain(coverId)
-  expect(list[0].is_cover).toBe(true)
+  expect(list.map((i) => i.id)).not.toContain(third)
   expect(list.map((i) => i.position)).toEqual([0, 1])
   // The removed file is gone from storage
   const { data: files } = await svc.storage.from('shop-media').list(s.id)
   expect(files?.length).toBe(2)
 })
 
-test('Porträt und Logo: je ein Bild, Logo nur JPG/PNG/WebP bis 5 MB, Vorschau rund und quadratisch', async ({ page }) => {
+/** Portrait or logo: "Hinzufügen"/"Ändern" opens the upload window for one picture. */
+async function uploadSingle(page: Page, what: 'Porträt' | 'Logo', file: { name: string; mimeType: string; buffer: Buffer }) {
+  await page.getByRole('main').getByRole('button', { name: /^(Hinzufügen|Ändern)$/ }).click()
+  const dialog = page.getByRole('dialog', { name: new RegExp(`^${what} (hinzufügen|ändern)$`) })
+  await dialog.locator('input[type=file]:not([capture])').setInputFiles(file)
+  await dialog.getByRole('button', { name: 'Hochladen' }).click()
+  await expect(dialog).toHaveCount(0)
+}
+
+test('Über dich und Logo: je ein Bild, Logo nur JPG/PNG/WebP bis 5 MB, Vorschau rund und quadratisch', async ({ page }) => {
   const s = await makeSeller('logo')
   await signIn(page, s.email)
-  await openSection(page, 'portraet', 'Porträt')
+  await openSection(page, 'portraet', 'Über dich')
   await expect(page.getByText('Zeig dich gern bei der Arbeit, so lernen Kund:innen dich kennen.')).toBeVisible()
-  await page.locator('input[type=file]:not([capture])').setInputFiles({ name: 'ich.png', mimeType: 'image/png', buffer: await png('#2a9eab') })
+  await uploadSingle(page, 'Porträt', { name: 'ich.png', mimeType: 'image/png', buffer: await png('#2a9eab') })
   await expect(page.getByRole('img', { name: 'Dein Porträt' })).toBeVisible({ timeout: 60_000 })
   await openSection(page, 'logo', 'Logo')
-  await page.locator('input[type=file]:not([capture])').setInputFiles({ name: 'logo.heic', mimeType: 'image/heic', buffer: Buffer.from('x') })
+  await expect(page.getByText('Noch kein Logo. Das ist freiwillig.')).toBeVisible()
+  await uploadSingle(page, 'Logo', { name: 'logo.heic', mimeType: 'image/heic', buffer: Buffer.from('x') })
   await expect(page.getByText('Bitte lade dein Logo als JPG, PNG oder WebP hoch.')).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'logo.heic verwerfen' }).click()
-  await page.locator('input[type=file]:not([capture])').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024 + 1) })
+  await uploadSingle(page, 'Logo', { name: 'big.png', mimeType: 'image/png', buffer: Buffer.alloc(5 * 1024 * 1024 + 1) })
   await expect(page.getByText('Das Logo ist größer als 5 MB. Bitte wähle ein kleineres.')).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'big.png verwerfen' }).click()
-  await page.locator('input[type=file]:not([capture])').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: await png('#222222') })
+  await uploadSingle(page, 'Logo', { name: 'logo.png', mimeType: 'image/png', buffer: await png('#222222') })
   await expect(page.getByRole('img', { name: 'Dein Logo, rund' })).toBeVisible({ timeout: 60_000 })
   await expect(page.getByRole('img', { name: 'Dein Logo, quadratisch' })).toBeVisible()
   // A second logo replaces the first
   const first = (await images(s)).find((i) => i.kind === 'logo')!
-  await page.locator('input[type=file]:not([capture])').setInputFiles({ name: 'logo2.png', mimeType: 'image/png', buffer: await png('#e0a040') })
+  await uploadSingle(page, 'Logo', { name: 'logo2.png', mimeType: 'image/png', buffer: await png('#e0a040') })
   await expect.poll(async () => (await images(s)).find((i) => i.kind === 'logo')?.id, { timeout: 60_000 }).not.toBe(first.id)
   expect((await images(s)).filter((i) => i.kind === 'logo').length).toBe(1)
-  // Wait until the page shows the new logo (removing during the upload is BUG-1)
-  await expect(page.getByText('Wird hochgeladen')).toHaveCount(0, { timeout: 60_000 })
-  await expect(page.getByRole('img', { name: 'Dein Logo, rund' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Dein Logo, rund' })).toBeVisible({ timeout: 60_000 })
   await page.getByRole('button', { name: 'Logo entfernen' }).click()
   await expect(page.getByText('Noch kein Logo. Das ist freiwillig.')).toBeVisible({ timeout: 30_000 })
 })
@@ -469,21 +505,25 @@ test('Gewerk: Haupt-Gewerk plus höchstens zwei; „Sonstiges“ braucht einen T
   const s = await makeSeller('gewerk')
   await signIn(page, s.email)
   await openSection(page, 'gewerk', 'Was stellst du her?')
-  const tiles = page.getByRole('main').getByRole('button', { pressed: false })
-  await tiles.nth(0).click()
-  await tiles.nth(0).click()
-  await expect(page.getByRole('main').getByRole('button', { pressed: true })).toHaveCount(3)
-  await page.getByRole('main').getByRole('button', { pressed: false }).nth(0).click()
-  await expect(page.getByText('Du kannst höchstens 2 weitere Gewerke wählen.')).toBeVisible()
+  await page.getByRole('main').getByRole('button', { name: 'Bearbeiten' }).click()
+  const panel = page.getByRole('dialog', { name: 'Was stellst du her?' })
+  await expect(panel).toBeVisible()
+  const off = panel.getByRole('listitem').getByRole('button', { pressed: false })
+  await off.nth(0).click()
+  await off.nth(0).click()
+  await expect(panel.getByRole('button', { pressed: true })).toHaveCount(3)
+  await off.nth(0).click()
+  await expect(panel.getByText('Du kannst höchstens 2 weitere Gewerke wählen.')).toBeVisible()
   // Replace one extra craft with "Sonstiges Handwerk"
-  await page.getByRole('main').getByRole('button', { pressed: true }).nth(1).click()
-  await page.getByRole('button', { name: /Sonstiges Handwerk/ }).click()
-  await save(page)
-  await expect(page.getByText('Bitte beschreibe kurz dein Handwerk.')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByLabel(/Welches Handwerk/)).toHaveAttribute('maxlength', '80')
-  await page.getByLabel(/Welches Handwerk/).fill('Korbflechterei')
-  await save(page)
-  await expect(page.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await panel.getByRole('button', { pressed: true }).nth(1).click()
+  await panel.getByRole('button', { name: /Sonstiges Handwerk/ }).click()
+  await panel.getByRole('button', { name: 'Fertig' }).click()
+  await expect(panel.getByText('Bitte beschreibe kurz dein Handwerk.')).toBeVisible({ timeout: 30_000 })
+  await expect(panel.getByLabel(/Welches Handwerk/)).toHaveAttribute('maxlength', '80')
+  await panel.getByLabel(/Welches Handwerk/).fill('Korbflechterei')
+  await panel.getByRole('button', { name: 'Fertig' }).click()
+  await expect(panel).toHaveCount(0, { timeout: 30_000 })
+  await expect(page.getByRole('main').getByText('Korbflechterei')).toBeVisible()
   const row = await shopRow(s)
   expect(row.main_craft).toBe('keramik')
   expect(row.extra_crafts).toHaveLength(2)
@@ -495,9 +535,12 @@ test('Highlights: Auswahl aus der Liste des Antrags wird gespeichert', async ({ 
   const s = await makeSeller('highlights')
   await signIn(page, s.email)
   await openSection(page, 'highlights', 'Was macht deinen Laden besonders?')
-  await page.getByRole('main').getByRole('button', { pressed: false }).first().click()
-  await save(page)
-  await expect(page.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('main').getByRole('button', { name: 'Highlights hinzufügen' }).first().click()
+  const panel = page.getByRole('dialog', { name: 'Highlights hinzufügen' })
+  await panel.getByRole('listitem').getByRole('button', { pressed: false }).first().click()
+  await expect(panel.getByText('2 ausgewählt')).toBeVisible()
+  await panel.getByRole('button', { name: 'Fertig' }).click()
+  await expect(panel).toHaveCount(0, { timeout: 30_000 })
   expect((await shopRow(s)).highlights.length).toBe(2)
 })
 
@@ -657,6 +700,7 @@ test('Veröffentlichen: feste Adresse, Bilder erst dann öffentlich, offline neh
   const imageId = (await images(s))[0].id
   expect(await imageStatus(page, imageId)).toBe(404)
   await signIn(page, s.email)
+  await openSection(page, 'sichtbarkeit', 'Sichtbarkeit')
   await main(page).getByRole('button', { name: 'Laden veröffentlichen' }).click()
   await expect(page.getByText('Dein Laden ist veröffentlicht.')).toBeVisible({ timeout: 30_000 })
   const slug = `toepferei-groesse-soehne-${run}`

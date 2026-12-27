@@ -106,7 +106,12 @@ async function makeSeller(key: string, shop: ShopFields = {}): Promise<Seller> {
 const shopRow = async (s: Seller) => (await svc.from('shops').select('*').eq('id', s.shopId).single()).data!
 const main = (page: Page) => page.getByRole('main')
 
-async function signIn(page: Page, email: string, next = '/konto/laden') {
+/** PROJ-7 redesign: "Shop bearbeiten" lives in the seller area (PROJ-52). */
+const EDITOR = '/mein-laden/shop'
+/** Card "Versand & Abholung" in the column on the left (tab "Services"). */
+const shippingCard = (page: Page, line: RegExp) => page.getByRole('link', { name: new RegExp(`^Versand & Abholung ${line.source}`) })
+
+async function signIn(page: Page, email: string, next = EDITOR) {
   await page.goto(`${SHOP}/anmelden?weiter=${encodeURIComponent(next)}`)
   await expect(async () => {
     await page.getByLabel('E-Mail-Adresse').fill(email)
@@ -119,9 +124,10 @@ async function signIn(page: Page, email: string, next = '/konto/laden') {
 }
 
 async function openShipping(page: Page) {
-  await page.goto(`${SHOP}/konto/laden/versand`)
+  await page.goto(`${SHOP}${EDITOR}/versand`)
   await expect(page.getByRole('heading', { name: 'Versand und Abholung', level: 1 })).toBeVisible({ timeout: 60_000 })
-  await page.waitForLoadState('networkidle')
+  await page.waitForLoadState('load')
+  await page.waitForTimeout(500)
 }
 
 const shipSwitch = (page: Page) => page.getByRole('switch', { name: 'Versand mit DHL' })
@@ -159,25 +165,27 @@ test.afterAll(async () => {
 // Bereich im Laden-Editor, Pflicht zum Veröffentlichen
 // ---------------------------------------------------------------------------
 
-test('Übersicht: Bereich „Versand und Abholung“ unter „Verkauf“, anfangs „Fehlt noch“ und Veröffentlichen gesperrt', async ({ page }) => {
+test('Übersicht: Karte „Versand & Abholung“ unter „Services“, anfangs „Fehlt noch“, Veröffentlichen gesperrt', async ({ page }) => {
   const s = await makeSeller('uebersicht')
   await signIn(page, s.email)
-  const m = main(page)
-  await expect(m.getByRole('heading', { name: 'Verkauf' })).toBeVisible({ timeout: 60_000 })
-  await expect(m.getByRole('link', { name: /^Versand und Abholung Fehlt noch/ })).toBeVisible()
-  await expect(m.getByRole('heading', { name: 'Das fehlt noch zum Veröffentlichen' })).toBeVisible()
-  await expect(m.getByRole('link', { name: 'Versand oder Abholung' })).toBeVisible()
-  await expect(m.getByRole('button', { name: 'Laden veröffentlichen' })).toBeDisabled()
+  await page.getByRole('tab', { name: 'Services' }).click({ timeout: 60_000 })
+  await expect(shippingCard(page, /Fehlt noch/)).toBeVisible()
+  // The list of open steps names it and leads there
+  await page.getByRole('button', { name: /^Laden fertigstellen, \d+ Schritte? offen/ }).click()
+  const panel = page.getByRole('dialog', { name: 'Erforderlich zum Veröffentlichen' })
+  await expect(panel.getByRole('link', { name: /^Versand und Abholung/ })).toBeVisible()
   // Also past the interface
   expect((await s.client.rpc('shop_publish')).error?.message).toBe('missing')
 
   // First open: both off, nothing pre-filled
-  await m.getByRole('link', { name: 'Versand oder Abholung' }).click()
-  await expect(page).toHaveURL(/\/konto\/laden\/versand$/, { timeout: 60_000 })
+  await panel.getByRole('link', { name: /^Versand und Abholung/ }).click()
+  await expect(page).toHaveURL(/\/mein-laden\/shop\/versand$/, { timeout: 60_000 })
   await expect(shipSwitch(page)).toHaveAttribute('aria-checked', 'false')
   await expect(pickupSwitch(page)).toHaveAttribute('aria-checked', 'false')
   await expect(page.getByText('Wir liefern zurzeit nur innerhalb Deutschlands.')).toBeVisible()
   await expect(page.getByText('Für Kund:innen kostenlos.')).toBeVisible()
+  await page.goto(`${SHOP}${EDITOR}/einstellungen/sichtbarkeit`)
+  await expect(main(page).getByRole('button', { name: 'Laden veröffentlichen' })).toBeDisabled({ timeout: 60_000 })
 })
 
 test('Versand: DHL-Preise nur zur Ansicht, Pflicht „versandfertig“, Lieferzeit-Vorschau, Beträge geprüft', async ({ page }) => {
@@ -241,8 +249,7 @@ test('Versand: DHL-Preise nur zur Ansicht, Pflicht „versandfertig“, Lieferze
   expect(await shopRow(s)).toMatchObject({
     ship_enabled: true, ship_ready_from: 1, ship_ready_to: 2, ship_extra_item_cents: 150, ship_free_from_cents: 4990, ship_warensendung: false,
   })
-  await page.goto(`${SHOP}/konto/laden`)
-  await expect(main(page).getByRole('link', { name: /^Versand und Abholung Nur Versand \(DHL\)/ })).toBeVisible({ timeout: 60_000 })
+  await expect(shippingCard(page, /Nur Versand \(DHL\)/)).toBeVisible({ timeout: 60_000 })
 
   // Reloading shows the saved values in euros
   await openShipping(page)
@@ -279,13 +286,12 @@ test('Abholung: Adresse und Öffnungszeiten aus der Ladenseite, „abholbereit�
   // Shown as plain text after reloading
   await openShipping(page)
   await expect(page.getByLabel(/Hinweis zur Abholung/)).toHaveValue(html)
-  await page.goto(`${SHOP}/konto/laden`)
-  await expect(main(page).getByRole('link', { name: /^Versand und Abholung Nur Abholung/ })).toBeVisible({ timeout: 60_000 })
+  await expect(shippingCard(page, /Nur Abholung/)).toBeVisible({ timeout: 60_000 })
 
   // Link to the opening hours section
   await openShipping(page)
   await page.getByRole('link', { name: /Ändern/ }).last().click()
-  await expect(page).toHaveURL(/\/konto\/laden\/oeffnungszeiten$/, { timeout: 30_000 })
+  await expect(page).toHaveURL(/\/mein-laden\/shop\/oeffnungszeiten$/, { timeout: 30_000 })
 })
 
 test('Ungespeicherte Änderungen: Rückfrage beim Verlassen', async ({ page }) => {
@@ -293,13 +299,16 @@ test('Ungespeicherte Änderungen: Rückfrage beim Verlassen', async ({ page }) =
   await signIn(page, s.email)
   await openShipping(page)
   await pickupSwitch(page).click()
-  await page.getByRole('link', { name: 'Abbrechen' }).click()
+  // Leaving for another card asks first
+  const kontakt = page.getByRole('link', { name: /^Kontakt / })
+  await page.getByRole('tab', { name: 'Rechtliches' }).click()
+  await kontakt.click()
   await expect(page.getByRole('alertdialog', { name: 'Änderungen verwerfen?' })).toBeVisible()
   await page.getByRole('button', { name: 'Weiter bearbeiten' }).click()
   await expect(pickupSwitch(page)).toHaveAttribute('aria-checked', 'true')
-  await page.getByRole('link', { name: 'Abbrechen' }).click()
+  await kontakt.click()
   await page.getByRole('alertdialog').getByRole('button', { name: /verwerfen/i }).click()
-  await expect(page).toHaveURL(/\/konto\/laden$/, { timeout: 30_000 })
+  await expect(page).toHaveURL(/\/mein-laden\/shop\/kontakt$/, { timeout: 30_000 })
   expect((await shopRow(s)).pickup_enabled).toBe(false)
 })
 
@@ -312,8 +321,8 @@ test('Veröffentlichen mit einer Option; die letzte Option lässt sich nicht abs
   await save(page)
   await saved(page)
 
-  await page.goto(`${SHOP}/konto/laden`)
-  await main(page).getByRole('button', { name: 'Laden veröffentlichen' }).click()
+  await page.goto(`${SHOP}${EDITOR}/einstellungen/sichtbarkeit`)
+  await main(page).getByRole('button', { name: 'Laden veröffentlichen' }).click({ timeout: 60_000 })
   await expect(page.getByText('Dein Laden ist veröffentlicht.')).toBeVisible({ timeout: 30_000 })
   const slug = (await shopRow(s)).slug as string
   const anon = createClient(URL_, PUB, opts)
@@ -351,8 +360,8 @@ test('Veröffentlichen mit einer Option; die letzte Option lässt sich nicht abs
 test('Laden schon vor PROJ-8 veröffentlicht: bleibt online, zeigt „Fehlt noch“, bis eine Option eingerichtet ist', async ({ page }) => {
   const s = await makeSeller('alt', { visibility: 'veroeffentlicht', slug: `qa-p8-alt-${run}`, published_since: new Date().toISOString() })
   await signIn(page, s.email)
-  const m = main(page)
-  await expect(m.getByRole('link', { name: /^Versand und Abholung Fehlt noch/ })).toBeVisible({ timeout: 60_000 })
+  await page.getByRole('tab', { name: 'Services' }).click({ timeout: 60_000 })
+  await expect(shippingCard(page, /Fehlt noch/)).toBeVisible({ timeout: 60_000 })
   expect((await shopRow(s)).visibility).toBe('veroeffentlicht')
   await openShipping(page)
   await shipSwitch(page).click()
@@ -361,8 +370,7 @@ test('Laden schon vor PROJ-8 veröffentlicht: bleibt online, zeigt „Fehlt noch
   await expect(page.getByText('Lieferung in 2–3 Werktagen')).toBeVisible()
   await save(page)
   await saved(page)
-  await page.goto(`${SHOP}/konto/laden`)
-  await expect(m.getByRole('link', { name: /^Versand und Abholung Nur Versand \(DHL\)/ })).toBeVisible({ timeout: 60_000 })
+  await expect(shippingCard(page, /Nur Versand \(DHL\)/)).toBeVisible({ timeout: 60_000 })
 })
 
 test('Gleichzeitig auf zwei Geräten: Hinweis, neuen Stand laden oder trotzdem speichern', async ({ browser }) => {

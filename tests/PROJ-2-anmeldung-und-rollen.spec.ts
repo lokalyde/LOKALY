@@ -50,6 +50,15 @@ async function signIn(page: Page, email: string, pw = password) {
   await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
 }
 
+const SECURITY = '/konto/einstellungen/anmeldung-und-sicherheit'
+
+/** PROJ-53: opens a row of the account settings ("Bearbeiten", "Ändern", "Loslegen" …). */
+async function openRow(page: Page, label: string) {
+  const row = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: label, exact: true }) })
+  await row.getByRole('button', { expanded: false }).click()
+  return row
+}
+
 /** Our own alerts (Next.js adds a hidden route announcer with the same role). */
 const alerts = (page: Page) => page.locator('[role=alert]:not(#__next-route-announcer__)')
 
@@ -119,10 +128,11 @@ test.describe('Anmelde-Seiten ohne Konto', () => {
     })
   }
 
-  test('Hauptknopf in Tealy, Hausschrift Lokaly Sans', async ({ page }) => {
+  // Main buttons are Ink since 2026-12-22 (decision of the founder); Tealy stays the accent.
+  test('Hauptknopf in Ink, Hausschrift Lokaly Sans', async ({ page }) => {
     await page.goto('/anmelden')
     const button = page.getByRole('button', { name: 'Weiter' })
-    await expect(button).toHaveCSS('background-color', 'rgb(0, 98, 109)')
+    await expect(button).toHaveCSS('background-color', 'rgb(34, 34, 34)')
     const font = await button.evaluate((el) => getComputedStyle(el).fontFamily.toLowerCase())
     expect(font).toContain('lokaly')
   })
@@ -188,12 +198,15 @@ test.describe('Konten, Rollen und Sicherheit', () => {
     await page.getByLabel('Passwort', { exact: true }).fill(password)
     await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
     await expect(page).toHaveURL(/\/konto\/einstellungen/)
-    await expect(page.getByLabel('Vorname')).toHaveValue('Jana')
+    // PROJ-53: "Persönliche Daten" shows the first name in its row
+    const row = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Vorname', exact: true }) })
+    await expect(row).toContainText('Jana')
     await page.goto('/')
     await page.reload()
     await expect(page.getByRole('link', { name: 'Mein Konto' })).toHaveText('J')
     await page.getByRole('button', { name: 'Menü' }).click()
-    await page.getByRole('menuitem', { name: 'Abmelden' }).click()
+    // PROJ-52: the menu is a side sheet; "Abmelden" is a button there
+    await page.getByRole('dialog').getByRole('button', { name: 'Abmelden' }).click()
     await expect(page.getByRole('link', { name: 'Anmelden oder registrieren' })).toBeVisible()
   })
 
@@ -212,14 +225,17 @@ test.describe('Konten, Rollen und Sicherheit', () => {
     const user = await makeUser('pwchange')
     await signIn(page, user.email!)
     await expect(page).toHaveURL('/')
-    await page.goto('/konto/einstellungen')
+    await page.goto(SECURITY)
+    await openRow(page, 'Passwort')
     await page.getByLabel('Bisheriges Passwort').fill('nicht-richtig')
     await page.getByLabel('Neues Passwort').fill(password + 'X')
     await page.getByRole('button', { name: 'Passwort ändern' }).click()
     await expect(page.getByText('Das bisherige Passwort stimmt nicht.')).toBeVisible()
     await page.getByLabel('Bisheriges Passwort').fill(password)
     await page.getByRole('button', { name: 'Passwort ändern' }).click()
-    await expect(page.getByText(/Dein Passwort wurde geändert/)).toBeVisible()
+    // PROJ-53: the row closes and shows "Gespeichert"; the new password works
+    await expect(page.getByRole('status').filter({ hasText: 'Gespeichert' })).toBeVisible()
+    expect((await publicClient().auth.signInWithPassword({ email: user.email!, password: password + 'X' })).error).toBeNull()
   })
 
   test('Profile: jeder sieht und ändert nur sein eigenes; Rollen kann niemand selbst setzen', async () => {
@@ -259,7 +275,8 @@ test.describe('Konten, Rollen und Sicherheit', () => {
     // Six boxes; the code is sent by itself after the last digit.
     await page.getByLabel('Code', { exact: true }).fill(totp(secret))
     await expect(page).toHaveURL('/')
-    await page.goto('/konto/einstellungen')
+    await page.goto(SECURITY)
+    await openRow(page, 'Zwei-Faktor-Anmeldung')
     await expect(page.getByText(/kann nicht ausgeschaltet werden/)).toBeVisible()
     await expect(page.getByText(/Admin-Konten können nicht selbst gelöscht werden/)).toBeVisible()
     // Database: with the code (aal2) the admin rules apply
@@ -277,7 +294,8 @@ test.describe('Konten, Rollen und Sicherheit', () => {
     const user = await makeUser('kunde-2fa')
     await signIn(page, user.email!)
     await expect(page).toHaveURL('/')
-    await page.goto('/konto/einstellungen')
+    await page.goto(SECURITY)
+    await openRow(page, 'Zwei-Faktor-Anmeldung')
     await page.getByRole('button', { name: 'Zwei-Faktor-Anmeldung einrichten' }).click()
     const secret = (await page.locator('code').filter({ hasText: /^[A-Z2-7]{16,}$/ }).first().textContent())!.trim()
     // Six boxes; the code is sent by itself after the last digit.
@@ -286,11 +304,13 @@ test.describe('Konten, Rollen und Sicherheit', () => {
     await page.context().clearCookies()
     await signIn(page, user.email!)
     await expect(page).toHaveURL(/\/anmelden\/code/)
-    await page.goto('/konto/einstellungen')
+    await page.goto(SECURITY)
     await expect(page).toHaveURL(/\/anmelden\/code/)
     await new Promise((r) => setTimeout(r, 31_000)) // a TOTP code can only be used once
     await page.getByLabel(/Code/).fill(totp(secret))
     await expect(page).toHaveURL(/\/konto\/einstellungen/)
+    if (!page.url().includes(SECURITY)) await page.goto(SECURITY)
+    await openRow(page, 'Zwei-Faktor-Anmeldung')
     // Switching it off needs a current code; a wrong one is refused
     const dialog = page.getByRole('dialog')
     await expect(async () => {
@@ -303,7 +323,7 @@ test.describe('Konten, Rollen und Sicherheit', () => {
     await new Promise((r) => setTimeout(r, 31_000))
     await dialog.getByLabel('Code').fill(totp(secret))
     await dialog.getByRole('button', { name: 'Ausschalten' }).click()
-    await expect(page.getByRole('button', { name: 'Zwei-Faktor-Anmeldung einrichten' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Zwei-Faktor-Anmeldung einrichten' }).or(page.getByText('Nicht eingerichtet'))).toBeVisible()
   })
 
   test('Konto löschen: falsches Passwort abgelehnt; mit Passwort gelöscht, Gewerbenachweis eingeplant', async ({ page }) => {
@@ -313,7 +333,7 @@ test.describe('Konten, Rollen und Sicherheit', () => {
     try {
       await signIn(page, user.email!)
       await expect(page).toHaveURL('/')
-      await page.goto('/konto/einstellungen')
+      await page.goto(SECURITY)
       await page.getByRole('button', { name: 'Konto löschen' }).click()
       await page.getByLabel('Passwort zur Bestätigung').fill('ganz-falsch-123')
       await page.getByRole('button', { name: 'Endgültig löschen' }).click()
@@ -337,7 +357,7 @@ test.describe('Konten, Rollen und Sicherheit', () => {
     const user = await makeUser('admin-loeschen')
     await signIn(page, user.email!)
     await expect(page).toHaveURL('/')
-    await page.goto('/konto/einstellungen')
+    await page.goto(SECURITY)
     await admin.auth.admin.updateUserById(user.id, { app_metadata: { roles: ['admin'] } })
     await page.getByRole('button', { name: 'Konto löschen' }).click()
     await page.getByLabel('Passwort zur Bestätigung').fill(password)

@@ -37,6 +37,13 @@ const MENU_ID = 'lokaly-menue'
 
 export function MenuPanel({ signedIn, seller, mode, firstName = null, triggerClassName, compactIcon = false }: MenuPanelProps) {
   const [open, setOpen] = React.useState(false)
+  // After "Abmelden" (or a mode switch) the page stays the same, so close the menu once the
+  // signed-in state or the mode has changed – otherwise it would stay open (2026-12-27).
+  const [seen, setSeen] = React.useState({ signedIn, mode })
+  if (seen.signedIn !== signedIn || seen.mode !== mode) {
+    setSeen({ signedIn, mode })
+    setOpen(false)
+  }
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger className={cn(roundButton, triggerClassName)} aria-label="Menü" aria-controls={MENU_ID}>

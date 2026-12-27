@@ -476,6 +476,15 @@ Gemeinsam gebaut für PROJ-52, PROJ-53 und den Umbau von PROJ-7 (nur Website; di
 - **Expected:** Die Tests prüfen die heutige Oberfläche
 - **Actual:** Sie suchen alte Adressen und Texte; die Funktionen selbst wurden stichprobenartig im Browser geprüft und arbeiten
 - **Priority:** Fix before deployment (Tests anpassen, keine App-Änderung)
+- **Behoben (2026-12-27):** Tests von PROJ-2, 5, 6, 7 und 8 auf die heutige Oberfläche umgestellt (`/mein-laden/shop/<bereich>`, Karten links, Reiter Dein Shop/Services/Rechtliches, Seitenfelder, Kontoeinstellungen mit Unterbereichen, Menü als Seitenleiste). Ergebnisse einzeln mit Chrome, ein Test nach dem anderen: PROJ-2 21/21, PROJ-4 bestanden, PROJ-5/6 alle bestanden (1 `fixme`, siehe unten), PROJ-7 21/21, PROJ-8 9/10.
+  - Beim Umstellen gefunden und in der App behoben (klein):
+    - Menü blieb nach „Abmelden“ offen → schließt sich jetzt, sobald sich Anmeldung oder Modus ändern (`menu-panel.tsx`).
+    - „Shop bearbeiten“ hatte keinen Hauptbereich für Screenreader → rechter Bereich ist jetzt `<main>` (`editor-shell.tsx`).
+    - Wer den Antrag schon abgeschickt hat und später „Verkäufer:in werden“ antippt, sah wieder die Danke-Seite → jetzt Seite „Stand deines Antrags“ (`wizard.tsx`).
+  - Offen, braucht Entscheidung: „Entwurf verwerfen“ hat seit PROJ-53 keinen Knopf mehr (Test steht auf `fixme`).
+  - Offen, braucht Entscheidung: `/konto/einstellungen/zahlungen-und-auszahlungen` prüft die Händler-Rolle; Verkäufer:innen mit entzogener Freigabe sehen ihr Guthaben dort nicht.
+  - Kein Testfehler: PROJ-8-Test „Admin-Startseite zeigt … DHL-Preise“ schlägt zu Recht fehl, weil DHL seit 24.12. beim nächtlichen Abruf mit 504 antwortet (Hinweis „nicht aktuell“ ab 2 Tagen).
+  - Hinweis: Einzelne Läufe hingen gelegentlich minutenlang beim ersten Test und bestanden bei Wiederholung (vermutlich hängende Verbindung zum Testprojekt). Mehrere Tests gleichzeitig (3 Worker) verstärken das; E2E-Läufe deshalb mit `--workers=1`.
 
 ### Summary
 - **Acceptance Criteria:** 36/45 bestanden, 2 fehlgeschlagen (BUG-1, BUG-2), 7 nicht gebaut (Modus merken ×2, App ×5)
@@ -483,6 +492,7 @@ Gemeinsam gebaut für PROJ-52, PROJ-53 und den Umbau von PROJ-7 (nur Website; di
 - **Security:** Ein Befund (BUG-3, Mengen-Limit), sonst bestanden
 - **Production Ready:** NO
 - **Recommendation:** Erst BUG-1 bis BUG-4 beheben; danach App-Teil und – nach Freigabe – „Modus merken“
+- **Stand 2026-12-27:** BUG-1 bis BUG-4 behoben; nächster Schritt `/qa PROJ-52` erneut
 
 ## Deployment
 _To be added by /deploy_

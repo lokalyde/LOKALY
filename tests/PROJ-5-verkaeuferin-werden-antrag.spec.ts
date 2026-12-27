@@ -171,8 +171,9 @@ test('Abgemeldet: „Verkäufer:in werden“ führt über die Anmeldung direkt i
   const a = await makeAccount()
   await page.goto('/')
   await expect(async () => {
+    // PROJ-52: the menu is a side sheet with a link "Verkäufer:in werden"
     await page.getByRole('button', { name: 'Menü' }).click()
-    await page.getByRole('menuitem', { name: 'Verkäufer:in werden' }).click({ timeout: 3_000 })
+    await page.getByRole('dialog').getByRole('link', { name: 'Verkäufer:in werden' }).click({ timeout: 3_000 })
   }).toPass({ timeout: 30_000 })
   await expect(page).toHaveURL(/\/anmelden\?weiter=/, { timeout: 20_000 })
   await enterEmail(page, a.email)
@@ -191,13 +192,13 @@ test('Bestehender Antrag: es öffnet sich derselbe Antrag, kein zweiter', async 
   expect(count).toBe(1)
 })
 
-test('Händler:in: wird zur Kontoübersicht geleitet, dort „Ladenseite einrichten“ (PROJ-6)', async ({ page }) => {
+// PROJ-52 (BUG-2, 2026-12-27): sellers go straight to the seller area "Mein Laden".
+test('Händler:in: der Antrag leitet zu „Mein Laden“ weiter, kein zweiter Antrag', async ({ page }) => {
   const a = await makeAccount({ roles: ['merchant'] })
   await signIn(page, a.email)
-  await expect(page).toHaveURL(/\/konto\/einstellungen/, { timeout: 20_000 })
-  await expect(page.getByText('Du bist als Verkäufer:in freigegeben.', { exact: false })).toBeVisible()
-  // PROJ-7: the shop editor is there now.
-  await expect(page.getByRole('link', { name: 'Ladenseite einrichten' })).toHaveAttribute('href', '/konto/laden')
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: 20_000 }).toBe('/mein-laden')
+  const { count } = await admin.from('seller_applications').select('id', { count: 'exact', head: true }).eq('user_id', a.id)
+  expect(count).toBe(0)
 })
 
 test('Startseite zeigt „So funktioniert’s“, drei Phasen, Dauer-Hinweis und „Los geht’s“', async ({ page }) => {
@@ -250,7 +251,8 @@ test('Speichern und beenden: auf einem anderen Gerät geht es am ersten offenen 
     .eq('user_id', a.id)
   await signIn(page, a.email, `${BASE}/adresse`)
   await page.getByRole('button', { name: 'Speichern und beenden' }).click()
-  await expect(page).toHaveURL(/\/konto\/einstellungen/, { timeout: 20_000 })
+  // Since BUG-2 of PROJ-52: to the start page ("Verkäufer:in werden" leads back to the draft)
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: 20_000 }).toBe('/')
   const other = await (await browser.newContext()).newPage()
   await signIn(other, a.email)
   await expect(other).toHaveURL(/\/antrag\/adresse/, { timeout: 20_000 })
@@ -415,7 +417,7 @@ test('Überblick: alle Angaben, „Ändern“ führt hin und zurück; Absenden �
   await page.getByLabel('Name des Ladens oder Betriebs').fill('Töpferei am Meer')
   await expect(nextButton(page)).toHaveText('Speichern')
   await next(page)
-  await expect(page).toHaveURL(/\/antrag\/ueberblick/)
+  await expect(page).toHaveURL(/\/antrag\/ueberblick/, { timeout: 20_000 })
   await expect(page.getByText('Töpferei am Meer')).toBeVisible()
   await page.getByRole('button', { name: 'Antrag absenden' }).click()
   await expect(page.getByText('Danke! Wir prüfen deinen Antrag, meist innerhalb von 3 Werktagen.')).toBeVisible({ timeout: 20_000 })
@@ -477,17 +479,23 @@ test('Abgelehnt: Begründung und „Neuen Antrag stellen“ (vorausgefüllt)', a
   await expect(page).toHaveURL(/\/antrag\/bestaetigungen/, { timeout: 20_000 })
 })
 
-test('Konto: Karte „Verkäufer:in werden“ zeigt Status und Link zum Antrag', async ({ page }) => {
+// PROJ-53 moved "Verkäufer:in werden" from the account settings into the menu (PROJ-52).
+test('Menü: „Verkäufer:in werden“ führt zum Stand des abgeschickten Antrags', async ({ page }) => {
   const a = await makeAccount()
   await submitted(a)
-  await signIn(page, a.email, '/konto/einstellungen')
-  const card = page.locator('#verkaeufer')
-  await expect(card.getByText('In Prüfung', { exact: true })).toBeVisible({ timeout: 20_000 })
-  await card.getByRole('link', { name: 'Antrag ansehen' }).click()
-  await expect(page).toHaveURL(/\/antrag\/status/)
+  await signIn(page, a.email, '/')
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: 20_000 }).toBe('/')
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Menü' }).click()
+    await page.getByRole('dialog').getByRole('link', { name: 'Verkäufer:in werden' }).click({ timeout: 3_000 })
+  }).toPass({ timeout: 30_000 })
+  await expect(page).toHaveURL(/\/antrag\/status/, { timeout: 20_000 })
+  await expect(page.getByText('In Prüfung', { exact: true }).first()).toBeVisible()
 })
 
-test('Entwurf verwerfen: Angaben und Dateien werden gelöscht', async ({ page }) => {
+// Gap found 2026-12-27: the button "Entwurf verwerfen" lived on the account card that PROJ-53
+// removed; there is no place for it now (store.discard exists, no button). Waits for a decision.
+test.fixme('Entwurf verwerfen: Angaben und Dateien werden gelöscht', async ({ page }) => {
   const a = await makeAccount()
   await completeDraft(a)
   await signIn(page, a.email, '/konto/einstellungen')
@@ -563,8 +571,9 @@ test('Antragstellende sehen keine interne Kennung des prüfenden Admins', async 
 test('Konto löschen: Antrag ist weg, Dateien sind zur sofortigen Löschung eingeplant', async ({ page }) => {
   const a = await makeAccount()
   await completeDraft(a)
-  await signIn(page, a.email, '/konto/einstellungen')
-  await expect(page.getByRole('heading', { name: 'Kontoeinstellungen' })).toBeVisible({ timeout: 20_000 })
+  // PROJ-53: "Konto löschen" is in "Anmeldung & Sicherheit"
+  await signIn(page, a.email, '/konto/einstellungen/anmeldung-und-sicherheit')
+  await expect(page.getByRole('heading', { name: 'Anmeldung & Sicherheit' })).toBeVisible({ timeout: 20_000 })
   await expect(async () => {
     await page.getByRole('button', { name: 'Konto löschen' }).click()
     await expect(page.getByLabel('Passwort zur Bestätigung')).toBeVisible({ timeout: 2_000 })

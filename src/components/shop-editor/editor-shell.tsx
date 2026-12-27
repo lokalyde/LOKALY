@@ -145,9 +145,10 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           </button>
         )}
       </div>
-      <div className={cn('relative min-w-0 flex-1', listOnly ? 'hidden lg:flex' : 'flex')}>
+      {/* The open section is the page's main content (landmark for screen readers, 2026-12-27). */}
+      <main className={cn('relative min-w-0 flex-1', listOnly ? 'hidden lg:flex' : 'flex')}>
         {switching ? <PaneLoading immediate /> : children}
-      </div>
+      </main>
     </div>
   )
 }

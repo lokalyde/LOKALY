@@ -55,6 +55,8 @@ export function Wizard({ slug, back }: { slug: string; back: string | null }) {
   // Wrong place? (no draft yet, application already sent, unknown step)
   const redirect = React.useMemo(() => {
     if (application === undefined) return null
+    // Coming back later (e.g. menu "Verkäufer:in werden") after sending: status page, not thanks (2026-12-27)
+    if (!step && application && !EDITABLE.includes(application.status)) return `${BASE}/status`
     if (!step) return stepHref(application ? resumeStep(application) : 'start')
     if (!application) return slug === 'start' ? null : stepHref('start')
     // Just sent from the overview: thanks page; otherwise the status page.
