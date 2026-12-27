@@ -384,12 +384,12 @@ Gemeinsam gebaut für PROJ-52, PROJ-53 und den Umbau von PROJ-7 (nur Website; di
 - [x] Kund:innen sehen „Verkäufer:in werden“ statt des Wechsels
 - [x] Ohne freigegebenen Laden führt `/mein-laden` zur Startseite; ein gefälschtes Modus-Cookie öffnet nichts
 - [x] Abgemeldet: Anmeldung, danach zurück in den Verkaufs-Bereich
-- [ ] BUG-1: Nach entzogener Freigabe ist der Verkaufs-Bereich nicht erreichbar, die rote Karte „Dein Laden ist gesperrt“ erscheint nie
+- [x] BUG-1 (behoben 2026-12-27): Nach entzogener Freigabe ist der Verkaufs-Bereich erreichbar und zeigt die rote Karte „Dein Laden ist gesperrt“ (E2E)
 
 #### Modus merken (0/3)
 - [ ] Nicht gebaut: Weiterleitung nach dem gemerkten Modus beim Öffnen und nach der Anmeldung (ändert den Anmelde-Ablauf, wartet auf ausdrückliche Freigabe)
 - [ ] Nicht gebaut: wie oben (Einkaufs-Modus)
-- [ ] BUG-2: Der Knopf in der Willkommens-Mail führt nicht zu „Heute“
+- [x] BUG-2 (behoben 2026-12-27): Der Knopf „Zu Mein Laden“ in der Willkommens-Mail führt zu „Heute“ (Unit-Test der Mail)
 
 #### Aufgaben-Karten auf „Heute“ (8/8, teils nach Entscheidung geändert)
 - [x] Nicht veröffentlicht: Schritte „Richte jetzt deinen Shop ein.“ führen direkt in den passenden Bereich (statt Karte „Laden fertigstellen“ mit Seitenleiste, Entscheidung der Gründerin/des Gründers)
@@ -426,7 +426,7 @@ Gemeinsam gebaut für PROJ-52, PROJ-53 und den Umbau von PROJ-7 (nur Website; di
 - [x] Verkäufer:in ohne Laden-Datensatz: „Dein Laden wird gerade vorbereitet“ (E2E)
 - [x] Stand nicht ladbar: Hinweis „Gerade nicht erreichbar“ vorhanden (Code geprüft, nicht im Browser provoziert)
 - [x] Laden in anderem Tab veröffentlicht: Karten stimmen nach Neuladen (Stand kommt bei jedem Aufruf frisch vom Server)
-- [ ] BUG-1: Freigabe entzogen → keine rote Karte
+- [x] BUG-1 behoben: Freigabe entzogen → rote Karte (E2E)
 - [ ] Gemerkter Modus ohne Laden: entfällt, solange „Modus merken“ nicht gebaut ist
 - [x] Lange Namen werden gekürzt (`truncate`)
 
@@ -449,6 +449,7 @@ Gemeinsam gebaut für PROJ-52, PROJ-53 und den Umbau von PROJ-7 (nur Website; di
   4. Actual: Weiterleitung zur Startseite – die Freigabe-Entziehung nimmt auch die Händler-Rolle weg, und das Layout lässt nur Personen mit Händler-Rolle hinein
 - **Test:** `test.fixme` in der PROJ-52-Spec (schlägt ohne `fixme` fehl, geprüft 2026-12-26)
 - **Priority:** Fix before deployment
+- **Behoben (2026-12-27):** Der gemeinsame Lade-Baustein (`shared/shop-editor/client.ts`) meldet auch ohne Händler-Rolle „gesperrt“, wenn der eigene Laden entzogen ist (sonst nichts). Das Layout von `/mein-laden` lässt solche Konten herein (`hasWithdrawnShop`). Datenbank-Regeln unverändert. Test ist kein `fixme` mehr; Gegenprobe: Konto ohne Laden kommt weiterhin nicht hinein.
 
 #### BUG-2: Willkommens-Mail führt nicht zu „Heute“
 - **Severity:** Medium
@@ -458,6 +459,7 @@ Gemeinsam gebaut für PROJ-52, PROJ-53 und den Umbau von PROJ-7 (nur Website; di
   3. Expected: Verkaufs-Bereich „Heute“
   4. Actual: `/konto/einstellungen#verkaeufer` – diesen Abschnitt gibt es seit der neuen Kontoeinstellungen (PROJ-53) nicht mehr. Ebenso leitet `verkaeufer-werden/antrag/layout.tsx` Verkäufer:innen dorthin, und `wizard.tsx` nutzt die Adresse für „Speichern und beenden“. Der Knopftext sollte „Shop bearbeiten“ bzw. „Zu Mein Laden“ heißen.
 - **Priority:** Fix before deployment
+- **Behoben (2026-12-27):** Mails „Willkommen“, „Freigabe aufgehoben“ und „Wieder freigeschaltet“ haben jetzt den Knopf „Zu Mein Laden“ (`/mein-laden`). Wer schon verkauft und den Antrag öffnet, landet in „Mein Laden“. „Speichern und beenden“ im Antrag führt zur Startseite (dort geht es über „Verkäufer:in werden“ zurück zum Entwurf). Die Mail-Funktion `send-emails` muss dafür neu eingespielt werden.
 
 #### BUG-3: Adress-Suche ohne Mengen-Limit
 - **Severity:** Medium (Security)

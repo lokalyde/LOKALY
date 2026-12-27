@@ -7,20 +7,24 @@ import { HiddenOnPhoneMenu, SellerBottomNav, SellerTopNav } from '@/components/s
 import { AccountButton } from '@/components/site-header'
 import { getPublicEnv } from '@/lib/env'
 import { switchMode } from '@/lib/seller/actions'
-import { getViewer } from '@/lib/seller/viewer'
+import { getViewer, hasWithdrawnShop } from '@/lib/seller/viewer'
 import { readOwnPortraitUrl } from '@shared/shop-editor/client'
 import { createClient } from '@/lib/supabase/server'
 
 /**
  * PROJ-52: Frame of the seller area (/mein-laden): own top bar with Heute ·
- * Produkte · Laden; on phones a bar at the bottom. Only for approved sellers (role).
+ * Produkte · Laden; on phones a bar at the bottom. Only for approved sellers (role) and for
+ * sellers whose approval was withdrawn (they see the red card).
  */
 export default async function SellerLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getViewer()
   if (!viewer.signedIn) redirect('/anmelden?weiter=/mein-laden')
-  if (!viewer.seller) redirect('/')
+  const supabase = await createClient()
+  // BUG-1 (2026-12-26): withdrawing the approval also takes the role away, but the seller must
+  // still get in to see the red card "Dein Laden ist gesperrt" (orders and payouts stay reachable).
+  if (!viewer.seller && !(await hasWithdrawnShop(supabase))) redirect('/')
   const { appEnv } = getPublicEnv()
-  const photo = await readOwnPortraitUrl(await createClient())
+  const photo = await readOwnPortraitUrl(supabase)
 
   return (
     <>

@@ -116,8 +116,10 @@ export function Wizard({ slug, back }: { slug: string; back: string | null }) {
   const isStart = slug === 'start'
   const isOverview = slug === 'ueberblick'
 
+  // "Speichern und beenden": the draft is saved; "Verkäufer:in werden" in the header leads back
+  // to it (BUG-2 of PROJ-52 – the old account section no longer exists).
   return (
-    <Frame onSaveAndExit={application ? () => router.push('/konto/einstellungen#verkaeufer') : undefined}>
+    <Frame onSaveAndExit={application ? () => router.push('/') : undefined}>
       <main className="flex flex-1 flex-col">
         <div
           key={slug}

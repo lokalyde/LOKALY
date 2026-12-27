@@ -14,9 +14,9 @@ export default async function ApplicationLayout({ children }: { children: React.
   const { data } = await supabase.auth.getClaims()
   const userId = data?.claims?.sub
   if (!userId) redirect('/anmelden?weiter=%2Fverkaeufer-werden%2Fantrag')
-  // Already selling: no second application (shop editor follows in PROJ-7).
+  // Already selling: no second application – straight to the seller area (BUG-2 of PROJ-52).
   const roles = rolesFromClaims(data?.claims)
-  if (roles.includes('merchant') && !roles.includes('admin')) redirect('/konto/einstellungen#verkaeufer')
+  if (roles.includes('merchant') && !roles.includes('admin')) redirect('/mein-laden')
   const { appEnv } = getPublicEnv()
   return (
     <>

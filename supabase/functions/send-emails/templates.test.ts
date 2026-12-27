@@ -22,11 +22,12 @@ describe('Mail-Vorlagen', () => {
     expect(mail.html).not.toContain('<script>')
   })
 
-  it('PROJ-6: Freigabe mit Link zum Konto', () => {
+  it('PROJ-6/PROJ-52: Freigabe mit Link zu „Mein Laden“', () => {
     const mail = renderMail('verkaeufer_freigegeben', { first_name: 'Kim', business_name: 'Töpferei Meer' }, 'live')
     expect(mail.subject).toContain('freigegeben')
-    expect(mail.html).toContain('Ladenseite einrichten')
-    expect(mail.html).toContain('https://lokaly.de/konto/einstellungen#verkaeufer')
+    expect(mail.html).toContain('Zu Mein Laden')
+    expect(mail.html).toContain('https://lokaly.de/mein-laden')
+    expect(mail.html).not.toContain('#verkaeufer')
   })
 
   it('PROJ-6: Rückfrage, Ablehnung und Entzug zeigen den persönlichen Text sicher an', () => {

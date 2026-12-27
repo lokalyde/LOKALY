@@ -62,6 +62,7 @@ const APPLICATION_BUCKET = 'trade-documents'
 /**
  * Reads the own shop with the caller's session. Access: signed in, merchant role, own shop
  * with active access (shop_editor_state raises 'gesperrt' at once when it was withdrawn).
+ * Without the role only "gesperrt" or "kein-zugang" comes back.
  * First open: the application photos are copied into shop-media and registered once.
  */
 export async function readOwnShop(supabase: EditorClient, newId: () => string): Promise<Loaded> {
@@ -69,7 +70,11 @@ export async function readOwnShop(supabase: EditorClient, newId: () => string): 
   const claims = claimsData?.claims as Record<string, unknown> | undefined
   const userId = typeof claims?.sub === 'string' ? claims.sub : null
   if (!userId) return { kind: 'abgemeldet' }
-  if (!rolesFromClaims(claims).includes('merchant')) return { kind: 'kein-zugang' }
+  if (!rolesFromClaims(claims).includes('merchant')) {
+    // Withdrawing the approval also takes the role away; such sellers still learn that their
+    // shop is locked (red card on "Heute", PROJ-52 BUG-1). Nothing else is loaded for them.
+    return (await editorState(supabase).catch(() => null)) === 'gesperrt' ? { kind: 'gesperrt' } : { kind: 'kein-zugang' }
+  }
 
   let state = await editorState(supabase)
   if (state === 'gesperrt') return { kind: 'gesperrt' }

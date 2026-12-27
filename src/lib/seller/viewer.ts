@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import { isAdmin, rolesFromClaims } from '@shared/auth/roles'
 import type { MenuMode } from '@shared/seller/menu'
 import { getOwnFirstName } from '@/lib/auth/profile'
+import { readOwnShop } from '@/lib/shop-editor/data'
 import { createClient } from '@/lib/supabase/server'
 
 /**
@@ -31,6 +32,18 @@ export async function getViewer(): Promise<Viewer> {
     seller: rolesFromClaims(claims).includes('merchant'),
     admin: isAdmin(claims),
     firstName: await getOwnFirstName(supabase, claims.sub),
+  }
+}
+
+/**
+ * Whether the signed-in person owns a shop whose approval was withdrawn (BUG-1, 2026-12-26).
+ * Such sellers no longer have the role, but may still open the seller area to see the red card.
+ */
+export async function hasWithdrawnShop(supabase: Awaited<ReturnType<typeof createClient>>): Promise<boolean> {
+  try {
+    return (await readOwnShop(supabase)).kind === 'gesperrt'
+  } catch {
+    return false
   }
 }
 

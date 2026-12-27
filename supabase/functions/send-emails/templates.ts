@@ -111,8 +111,8 @@ export function renderMail(template: TemplateName, payload: Record<string, unkno
         subject: 'Willkommen bei LOKALY – du bist freigegeben',
         html: frame(
           'Du bist freigegeben!',
-          `${hello}<br /><br />wir freuen uns sehr: „${shop}“ ist ab jetzt Teil von LOKALY. Aus deinem Antrag haben wir schon einen Entwurf deiner Ladenseite angelegt. Du musst also nichts doppelt eingeben.<br /><br />Als Nächstes richtest du deine Ladenseite ein. Sichtbar wird sie erst, wenn du sie selbst veröffentlichst.`,
-          { label: 'Ladenseite einrichten', href: `${site}/konto/einstellungen#verkaeufer` },
+          `${hello}<br /><br />wir freuen uns sehr: „${shop}“ ist ab jetzt Teil von LOKALY. Aus deinem Antrag haben wir schon einen Entwurf deiner Ladenseite angelegt. Du musst also nichts doppelt eingeben.<br /><br />Als Nächstes richtest du unter „Mein Laden“ deinen Shop ein. Sichtbar wird er erst, wenn du ihn selbst veröffentlichst.`,
+          { label: 'Zu Mein Laden', href: `${site}/mein-laden` },
           'Du hast diese E-Mail bekommen, weil wir deinen Antrag als Verkäufer:in bei LOKALY geprüft haben.',
         ),
       }
@@ -142,7 +142,7 @@ export function renderMail(template: TemplateName, payload: Record<string, unkno
         html: frame(
           'Dein Laden ist vorerst nicht sichtbar',
           `${hello}<br /><br />wir haben die Freigabe für „${shop}“ aufgehoben. Dein Laden ist ab sofort nicht mehr auf LOKALY zu sehen. Laufende Bestellungen bleiben erhalten, wir melden uns dazu bei dir.${quote(payload.text)}<br /><br />Wenn du Fragen hast, antworte uns gern über das Kontaktformular.`,
-          { label: 'Zu deinem Konto', href: `${site}/konto/einstellungen` },
+          { label: 'Zu Mein Laden', href: `${site}/mein-laden` },
           'Du hast diese E-Mail bekommen, weil du auf LOKALY als Verkäufer:in eingetragen bist.',
         ),
       }
@@ -152,7 +152,7 @@ export function renderMail(template: TemplateName, payload: Record<string, unkno
         html: frame(
           'Willkommen zurück!',
           `${hello}<br /><br />„${shop}“ ist wieder freigeschaltet. Deine Ladenseite ist im selben Zustand wie vorher: War sie veröffentlicht, ist sie jetzt wieder sichtbar.`,
-          { label: 'Zu deinem Konto', href: `${site}/konto/einstellungen#verkaeufer` },
+          { label: 'Zu Mein Laden', href: `${site}/mein-laden` },
           'Du hast diese E-Mail bekommen, weil du auf LOKALY als Verkäufer:in eingetragen bist.',
         ),
       }

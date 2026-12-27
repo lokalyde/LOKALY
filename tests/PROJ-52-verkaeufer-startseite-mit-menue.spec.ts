@@ -334,13 +334,23 @@ test('Handy: Leiste unten mit Heute · Produkte · Laden · Menü; „Menü“ i
 })
 
 // ---------------------------------------------------------------------------
-// Known gap (documented as bug): revoked sellers lose the role and cannot see the red card
+// Revoked sellers lose the role but still reach the seller area with the red card (BUG-1, fixed)
 // ---------------------------------------------------------------------------
 
-test.fixme('Sperre: nach entzogener Freigabe zeigt der Verkaufs-Bereich „Dein Laden ist gesperrt“ (BUG-1)', async ({ page }) => {
+test('Sperre: nach entzogener Freigabe zeigt der Verkaufs-Bereich „Dein Laden ist gesperrt“ (BUG-1)', async ({ page }) => {
   const s = await makeSeller('gesperrt')
   await svc.from('shops').update({ access: 'entzogen' }).eq('id', s.shopId)
   await svc.auth.admin.updateUserById(s.id, { app_metadata: { roles: [] } })
   await signIn(page, s.email)
   await expect(page.getByText('Dein Laden ist gesperrt')).toBeVisible({ timeout: 30_000 })
+  await expect(page).toHaveURL(/\/mein-laden$/)
+})
+
+test('Kund:in ohne Laden kommt weiterhin nicht in den Verkaufs-Bereich (BUG-1 Gegenprobe)', async ({ page }) => {
+  const s = await makeSeller('kein-laden')
+  await svc.from('shops').delete().eq('id', s.shopId)
+  await svc.auth.admin.updateUserById(s.id, { app_metadata: { roles: [] } })
+  await signIn(page, s.email)
+  await page.goto(`${SHOP}/mein-laden`)
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: 30_000 }).toBe('/')
 })
