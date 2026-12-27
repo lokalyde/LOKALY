@@ -468,6 +468,7 @@ Gemeinsam gebaut für PROJ-52, PROJ-53 und den Umbau von PROJ-7 (nur Website; di
   2. Expected: Nach einigen Anfragen pro Minute wird gebremst
   3. Actual: Jede Anfrage geht an Nominatim weiter (Nutzungsregel: höchstens 1 Anfrage/Sekunde) – LOKALY könnte dort gesperrt werden
 - **Priority:** Fix before deployment (betrifft PROJ-7)
+- **Behoben (2026-12-27):** `/api/geocode` erlaubt je Konto 10 Suchen pro Minute und 60 pro Tag (sonst 429), schickt höchstens eine Anfrage pro Sekunde an Nominatim (sonst nach höchstens 5 s Wartezeit 503) und merkt sich Antworten einen Tag lang (auch „nicht gefunden“; Ausfälle nicht, sie antworten mit 502). Logik in `src/lib/geocode/limit.ts` mit Unit-Tests. Am laufenden Server nachgeprüft: 10 × 200, dann 429. Einschränkung: Die Grenzen liegen im Speicher des Server-Prozesses; auf Vercel gelten sie je laufender Instanz. Ein gemeinsamer Speicher (z. B. Upstash) kann das später ersetzen.
 
 #### BUG-4: Ältere E2E-Tests passen nicht mehr zur neuen Oberfläche
 - **Severity:** High (Sicherheitsnetz für bereits ausgelieferte Features PROJ-7 und PROJ-8 fehlt)
