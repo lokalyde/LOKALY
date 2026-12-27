@@ -1,6 +1,6 @@
 # PROJ-52: Verkäufer-Startseite mit Menü
 
-## Status: In Review
+## Status: Approved
 **Created:** 2026-12-21
 **Last Updated:** 2026-12-26
 
@@ -360,6 +360,17 @@ Gemeinsam gebaut für PROJ-52, PROJ-53 und den Umbau von PROJ-7 (nur Website; di
 
 ## QA Test Results
 
+### Erneuter QA-Durchgang – 2026-12-27
+- **Unit-Tests (Vitest):** 39 Dateien, 320 bestanden, 31 übersprungen, 0 fehlgeschlagen
+- **PROJ-52-E2E:** 18 Tests in Chrome und Safari (iPhone 13) – 36/36 bestanden
+- **Gesamte E2E-Suite (Chrome, ein Test nach dem anderen):** 135 bestanden, 4 fehlgeschlagen, 12 nicht gelaufen (Folge eines Fehlschlags in PROJ-6), 1 ausgesetzt (`fixme` „Entwurf verwerfen“)
+  - PROJ-6 „Freigabe entziehen“ und PROJ-7 „Gesperrter Zugang“: unzuverlässige Tests (Meldung steht zweimal auf der Seite bzw. die Sperre erscheint schneller, als der Test tippt). Tests robuster gemacht, danach je 3 × bestanden; ganze PROJ-6-Datei 29/29.
+  - PROJ-7 „Fotos“: einmalig fehlgeschlagen (Tastatur-Umsortieren), danach 2 × bestanden – unzuverlässig, kein App-Fehler gefunden
+  - PROJ-8 „DHL-Preise“: zu Recht rot, DHL antwortet seit 24.12. mit 504 (kein Fehler in LOKALY)
+- **Bugs:** BUG-1 bis BUG-4 behoben und nachgeprüft; keine neuen Fehler in PROJ-52
+- **Weiterhin nicht gebaut:** „Modus merken“ (wartet auf Freigabe, ändert den Anmelde-Ablauf) und der App-Teil (5 Kriterien)
+
+
 **Tested:** 2026-12-26
 **App URL:** http://localhost:3000 (Entwicklungsserver, Supabase-Testprojekt)
 **Tester:** QA Engineer (AI)
@@ -490,9 +501,10 @@ Gemeinsam gebaut für PROJ-52, PROJ-53 und den Umbau von PROJ-7 (nur Website; di
 - **Acceptance Criteria:** 36/45 bestanden, 2 fehlgeschlagen (BUG-1, BUG-2), 7 nicht gebaut (Modus merken ×2, App ×5)
 - **Bugs Found:** 4 (0 critical, 1 high, 3 medium, 0 low)
 - **Security:** Ein Befund (BUG-3, Mengen-Limit), sonst bestanden
-- **Production Ready:** NO
+- **Production Ready:** NO (Stand 2026-12-26) → **YES für die Website (2026-12-27, Entscheidung der Gründerin/des Gründers)**
+- **Offene Punkte (später nachbauen, nicht Teil der Web-Freigabe):** „Modus merken“ (2 Kriterien, braucht Freigabe zur Änderung des Anmelde-Ablaufs) und App-Teil (5 Kriterien)
 - **Recommendation:** Erst BUG-1 bis BUG-4 beheben; danach App-Teil und – nach Freigabe – „Modus merken“
-- **Stand 2026-12-27:** BUG-1 bis BUG-4 behoben; nächster Schritt `/qa PROJ-52` erneut
+- **Stand 2026-12-27 (erneuter QA):** BUG-1 bis BUG-4 behoben, keine offenen Critical/High-Fehler. Web-Teil bereit; offen bleiben „Modus merken“ und der App-Teil (nicht gebaut).
 
 ## Deployment
 _To be added by /deploy_

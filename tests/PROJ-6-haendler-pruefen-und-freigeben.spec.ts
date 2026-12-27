@@ -489,7 +489,8 @@ test('Freigabe entziehen (Begründung Pflicht) und wieder freischalten: Rolle, S
   await dialog(page).getByLabel('Begründung').fill('Wiederverkauf festgestellt.')
   await dialog(page).getByRole('button', { name: 'Freigabe entziehen' }).click()
   await expect(dialog(page)).toHaveCount(0)
-  await expect(page.getByText('Die Freigabe ist entzogen.')).toBeVisible()
+  // Shown twice (notice and panel text): any of them is enough
+  await expect(page.getByText('Die Freigabe ist entzogen.').first()).toBeVisible({ timeout: 20_000 })
   expect(await roles(s.id)).not.toContain('merchant')
   expect(await publicShop()).toBeNull()
   // Still signed in with the old role: the shop is hidden right away

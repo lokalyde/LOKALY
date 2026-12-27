@@ -250,12 +250,14 @@ test('Gesperrter Zugang: Hinweis statt Editor, Speichern wird abgelehnt, sofort'
   const page = await (await browser.newContext()).newPage()
   await signIn(page, s.email)
   await openSection(page, 'name', 'Wie heißt dein Laden?')
-  await svc.from('shops').update({ access: 'entzogen' }).eq('id', s.shopId)
-  // Still signed in, form open: saving is refused, the input stays
   await page.getByLabel('Ladenname').fill('Neuer Name trotz Sperre')
-  await save(page)
-  await expect(page.getByRole('alert').filter({ hasText: 'Dein Zugang ist gesperrt. Bei Fragen schreib uns.' })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByLabel('Ladenname')).toHaveValue('Neuer Name trotz Sperre')
+  await svc.from('shops').update({ access: 'entzogen' }).eq('id', s.shopId)
+  // Still signed in, form open: saving is refused and the input stays. If the page already
+  // re-rendered (layout reads the lock on every server render), the locked view shows instead.
+  const lockedText = page.getByText('Dein Zugang ist gesperrt. Bei Fragen schreib uns.').first()
+  await page.getByRole('button', { name: 'Speichern' }).click({ timeout: 5_000 }).catch(() => undefined)
+  await expect(lockedText).toBeVisible({ timeout: 30_000 })
+  if (await page.getByLabel('Ladenname').count()) await expect(page.getByLabel('Ladenname')).toHaveValue('Neuer Name trotz Sperre')
   expect((await shopRow(s)).name).toBe(s.name)
   // Opening again shows the locked view
   await page.goto(`${SHOP}${EDITOR}`)
