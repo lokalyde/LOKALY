@@ -1,6 +1,6 @@
 # PROJ-9: Auszahlungen einrichten (Stripe Connect)
 
-## Status: In Progress
+## Status: In Review
 **Created:** 2026-12-18
 **Last Updated:** 2026-12-19
 
@@ -298,7 +298,118 @@ Die Stripe-Bausteine werden an die LOKALY-Gestaltung angepasst (Schrift Lokaly S
 **Nächster Schritt (Gründer-Wunsch 2026-12-20):** Gestaltung nach Vorbild-Videos: Startseite für Verkäufer:innen mit Aufgaben-Karten, Kontoeinstellungen mit „Zahlungen & Auszahlungen“ (neuer Platz der Auszahlungen), Umbau „Shop bearbeiten“ (PROJ-7). Wird als PROJ-52 bzw. über `/refine PROJ-7` geplant.
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-12-28
+**App URL:** http://localhost:3000 (Entwicklungsserver, Supabase-Testprojekt, Stripe-Testmodus)
+**Tester:** QA Engineer (AI)
+**Browser:** Chrome (Desktop) und Safari (iPhone 13, WebKit); Firefox nicht geprüft
+**Bildschirmbreiten:** 375, 768 und 1440 px – kein seitliches Scrollen (E2E)
+**Hinweis zum Ort:** Seit PROJ-53 liegt der Bereich in den Kontoeinstellungen (`/konto/einstellungen/zahlungen-und-auszahlungen`), die Aufgabe „Auszahlungen einrichten“ steht auf „Heute“ (PROJ-52). Die ACs „im Laden-Editor“ wurden am neuen Ort geprüft.
+
+### Automatische Tests
+- **Unit- und Datenbank-Tests:** `payouts.db.test.ts` und `_shared/stripe-connect` (mit `DB_TESTS=1`) 18/18 bestanden; gesamte Vitest-Suite 320 bestanden, 31 übersprungen
+- **Neue E2E-Tests:** `tests/PROJ-9-auszahlungen-einrichten.spec.ts` – 12 Tests, Chrome 12/12, Mobile Safari 11/11 (Admin-Test nur am Computer)
+- **App (Browser-Vorschau):** `npm run test:e2e:app` 31/31 bestanden
+- **Regression Web:** gesamte Suite am 2026-12-27 (siehe PROJ-52) ohne Fehler aus PROJ-9
+- **Stripe-Zustände:** „In Prüfung“, „braucht etwas“, „gestoppt“, „pausiert“, „abgelehnt“, „eingerichtet“ werden im Test als Antwort der Server-Funktion simuliert; die Datenbank-Seite (Webhook, Mails, doppelte/verspätete Ereignisse) decken die Datenbank-Tests ab. Die Einrichtung selbst lief echt im Stripe-Testmodus (Testkonto ohne persönliche Daten).
+
+### Acceptance Criteria Status
+
+#### Bereich (am neuen Ort) (6/7)
+- [x] Status „Fehlt noch“, „In Prüfung“, „Eingerichtet“, „Stripe braucht etwas von dir“ (plus „gestoppt“, „pausiert“, „abgelehnt“)
+- [x] Vor dem Start: „Das brauchst du“ (Ausweis oder Reisepass, Firmenangaben, IBAN), Hinweis auf Stripes Prüfung, Knopf „Auszahlungen einrichten“
+- [x] Einrichtung eingebettet in LOKALY (Stripe-Rahmen auf derselben Seite, kein Wechsel zu stripe.com, auch am iPhone)
+- [ ] Vorbefüllung: nur Ladenname und E-Mail gehen an Stripe; der Hinweistext verspricht auch die Adresse → BUG-2
+- [x] Abbrechen („Später weitermachen“) und später weitermachen („Einrichtung fortsetzen“), dasselbe Stripe-Konto
+- [x] „In Prüfung“ mit Hinweis, dass es meist schnell geht
+- [x] „Eingerichtet“: Auszahlungen gelten nicht mehr als fehlend, Veröffentlichen möglich
+
+#### Veröffentlichen (2/2)
+- [x] Ohne angenommene Zahlungen: „Laden veröffentlichen“ gesperrt, auch an der Oberfläche vorbei (`missing`)
+- [x] Laden schon vor PROJ-9 veröffentlicht: bleibt online, `can_sell` = false, Hinweis „veröffentlicht, aber noch nicht bestellbar“
+
+#### Einschränkung durch Stripe (4/4)
+- [x] „Stripe braucht etwas“: Liste in einfachen Worten mit Frist („bis 31. Januar 2027“), „Fehlende Angaben nachreichen“, Laden verkauft weiter; Mail (Datenbank-Test)
+- [x] „Zahlungen gestoppt“: deutlicher Hinweis, Aufgaben-Karte auf „Heute“; „nicht bestellbar“ für Kund:innen folgt mit PROJ-12/14/15
+- [x] „Auszahlungen pausiert“: Hinweis, Bestellen geht weiter; Mail (Datenbank-Test)
+- [x] Wieder freigegeben: Status folgt Stripe ohne Zutun (Webhook, Datenbank-Test)
+
+#### Guthaben und Auszahlungen (3/5 geprüft, 2 nur in Stripes Rahmen)
+- [x] „Wartet auf Versand oder Abholung“ (bis PROJ-15 immer 0,00 €) und Stripe-Baustein „Auszahlungen“ für „unterwegs“ und „als Nächstes“
+- [ ] Nicht automatisch prüfbar: Liste der Auszahlungen mit Details (Stripe-Rahmen, ohne echte Auszahlungen leer)
+- [x] Hinweis zur allerersten Auszahlung
+- [ ] Nicht prüfbar vor PROJ-15/16: Freigabe erst nach „versendet“/„abgeholt“
+- [x] Fehlgeschlagene Auszahlung: eine Mail mit Betrag, auch bei doppelter Meldung (Datenbank-Test); Anzeige in Stripes Liste
+
+#### Auszahlungsrhythmus (Stripe-Rahmen)
+- [x] „täglich“ wird bei der Anlage gesetzt (Code und Sandbox-Test aus /backend); Hinweis „Standard: täglich“ sichtbar
+- [ ] Nicht automatisch prüfbar: Wechsel auf wöchentlich/monatlich (im Stripe-Rahmen)
+
+#### Bankkonto ändern (Stripe-Rahmen)
+- [x] Hinweis, dass Stripe zuerst mit einem Code bestätigt; Info-Mail „Bankkonto geändert“ mit den letzten 4 Stellen (Datenbank-Test)
+- [ ] Nicht automatisch prüfbar: Code-Eingabe selbst (Stripe-Fenster) – bitte einmal von Hand im Testmodus probieren
+
+#### Zugang und Rechte (2/3)
+- [x] Nur die Inhaberin: Kund:innen und Fremde bekommen `kein-zugang`, niemand liest oder schreibt `shop_payouts`, Server-Funktionen `payouts_*` gesperrt
+- [~] Gesperrter Zugang (mit Händler-Rolle): nichts einrichten, Hinweis „Dein Guthaben zahlt Stripe trotzdem wie gewohnt aus“, Server antwortet `gesperrt`. Aber nach „Freigabe entziehen“ (Rolle weg) ist der Bereich gar nicht mehr erreichbar → BUG-1
+- [x] Nicht freigegeben: kein Bereich (Weiterleitung zu „Persönliche Daten“)
+
+#### Admin (1/1)
+- [x] Detailseite zeigt „Auszahlungen: Stripe braucht etwas“ nur lesend, ohne Bank- oder Ausweisdaten (letzte 4 Ziffern und Konto-ID nicht im Seitenquelltext)
+
+#### App (0/1 auf dem Gerät)
+- [ ] Gebaut, aber nur die Browser-Vorschau getestet (31/31); Stripe-Formulare brauchen einen Entwicklungs-Build auf dem Handy → bitte einmal am iPhone prüfen
+
+### Edge Cases Status
+- [x] Stripe nicht erreichbar: letzter Status bleibt, Hinweis „Stripe ist gerade nicht erreichbar …“ mit „Erneut versuchen“, Einrichten gesperrt, nach Klick wieder in Ordnung
+- [x] Stripe lehnt ab: „Stripe kann dein Konto nicht freischalten“, kein „Nachreichen“, nicht veröffentlichbar
+- [x] Gleichzeitig auf zwei Geräten: ein Konto pro Laden, das erste gewinnt (Datenbank-Test)
+- [x] Doppelte und verspätete Stripe-Meldungen ändern nichts (Datenbank-Test)
+- [ ] Nicht prüfbar: Bankkonto während laufender Auszahlung ändern, Mindestbeträge, Laden gelöscht mit Restguthaben (Stripe-Seite bzw. PROJ-53-Backend)
+
+### Security Audit Results
+- [x] Ohne Anmeldung, mit gefälschtem Schlüssel: Server-Funktion `payouts` antwortet 401
+- [x] Webhook: ohne oder mit falscher Stripe-Signatur 400, GET 405
+- [x] Autorisierung: Fremde und Kund:innen `kein-zugang`, gesperrt `gesperrt`, unbekannte Aktion 400
+- [x] Keine Bank-, Ausweis- oder Konto-Daten in `shop_editor_state` und im Admin-Panel
+- [x] Geheime Stripe-Schlüssel nur als Supabase-Secrets; im Browser nur der öffentliche Schlüssel
+- [x] Supabase-Sicherheitshinweise: nichts Neues zu PROJ-9 (`shop_payouts` ohne Richtlinien ist gewollt)
+- [ ] Kein Mengen-Limit für die Server-Funktion `payouts` → BUG-3 (Low)
+
+### Bugs Found
+
+#### BUG-1: Nach „Freigabe entziehen“ ist „Zahlungen & Auszahlungen“ nicht mehr erreichbar
+- **Severity:** Medium
+- **Steps to Reproduce:**
+  1. Admin entzieht einer Verkäuferin mit eingerichteten Auszahlungen die Freigabe (`admin_revoke_seller`, nimmt die Händler-Rolle weg)
+  2. Verkäuferin öffnet `/konto/einstellungen/zahlungen-und-auszahlungen`
+  3. Expected: Hinweis „Dein Laden ist gesperrt. Dein Guthaben zahlt Stripe trotzdem wie gewohnt aus …“ (so steht es auch im Code-Kommentar „also while locked“)
+  4. Actual: stille Weiterleitung zu „Persönliche Daten“; der Menüpunkt fehlt. Das Geld kommt trotzdem (Stripe zahlt aus), aber sie sieht es nicht.
+- **Priority:** Fix before deployment (gleiche Lösung wie BUG-1 von PROJ-52: `hasWithdrawnShop`); Entscheidung der Gründerin/des Gründers zum Umfang (nur Hinweis oder Guthaben weiter sichtbar) steht aus
+
+#### BUG-2: Hinweistext verspricht vorbefüllte Adresse
+- **Severity:** Low
+- **Steps to Reproduce:**
+  1. Bereich „Zahlungen & Auszahlungen“ öffnen, noch nicht eingerichtet
+  2. Text unter „Das brauchst du“: „Wir haben Firmenname, Adresse und E-Mail aus deinem Antrag schon eingetragen.“
+  3. Expected: Text stimmt mit dem überein, was an Stripe geht
+  4. Actual: An Stripe gehen nur Ladenname (als Anzeigename) und E-Mail (`newAccountParams`); die Adresse muss die Verkäuferin selbst eingeben
+- **Priority:** Fix before deployment (Text anpassen oder Adresse mitgeben)
+
+#### BUG-3: Kein Mengen-Limit für die Server-Funktion `payouts`
+- **Severity:** Low (Security)
+- **Steps to Reproduce:**
+  1. Angemeldete Verkäuferin ruft `payouts` mit `session` oder `status` sehr oft hintereinander auf
+  2. Expected: gebremst nach einigen Aufrufen pro Minute
+  3. Actual: jeder Aufruf geht an Stripe (Stripe hat eigene Grenzen; je Laden entsteht nur ein Konto, daher geringes Risiko)
+- **Priority:** Fix in next sprint
+
+### Summary
+- **Acceptance Criteria:** 24 bestanden, 1 teilweise (BUG-1), 1 fehlgeschlagen (BUG-2), 6 nicht automatisch prüfbar (Stripe-Rahmen bzw. PROJ-15/16), App nur in der Vorschau
+- **Bugs Found:** 3 (0 critical, 0 high, 1 medium, 2 low)
+- **Security:** bestanden, ein Low-Befund (BUG-3)
+- **Production Ready:** YES aus Sicht der Regel (keine Critical/High) – empfohlen: erst BUG-1 und BUG-2 beheben und einmal von Hand Bankkonto-Code und App am iPhone prüfen
+- **Recommendation:** BUG-1 und BUG-2 beheben, dann Approved
 
 ## Deployment
 _To be added by /deploy_
