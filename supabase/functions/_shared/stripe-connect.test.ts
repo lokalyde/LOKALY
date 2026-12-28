@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountSettings, accountState, newAccountParams, parseAction, SESSION_COMPONENTS } from './stripe-connect'
+import { accountSettings, accountState, newAccountParams, parseAction, SESSION_COMPONENTS, VIEW_ONLY_COMPONENTS } from './stripe-connect'
 
 describe('accountState', () => {
   it('maps a fresh account (nothing sent yet)', () => {
@@ -78,10 +78,15 @@ describe('session and body', () => {
     expect(SESSION_COMPONENTS.payouts.features.standard_payouts).toBe(false)
     expect(SESSION_COMPONENTS.payouts.features.edit_payout_schedule).toBe(true)
   })
-  it('accepts only the two actions', () => {
+  it('accepts only the three actions', () => {
     expect(parseAction({ action: 'status' })).toBe('status')
     expect(parseAction({ action: 'session' })).toBe('session')
+    expect(parseAction({ action: 'view' })).toBe('view')
     expect(parseAction({ action: 'drop' })).toBeNull()
     expect(parseAction(null)).toBeNull()
+  })
+  it('view only: just the payouts overview, nothing to change (locked shops)', () => {
+    expect(Object.keys(VIEW_ONLY_COMPONENTS)).toEqual(['payouts'])
+    expect(VIEW_ONLY_COMPONENTS.payouts.features).toEqual({ instant_payouts: false, standard_payouts: false, edit_payout_schedule: false, external_account_collection: false })
   })
 })

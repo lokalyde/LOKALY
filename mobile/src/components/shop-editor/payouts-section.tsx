@@ -234,7 +234,7 @@ function NeedsList() {
         </View>
       ))}
       <Text className="text-sm text-pebble">
-        Wir haben Firmenname, Adresse und E-Mail aus deinem Antrag schon eingetragen. Stripe ist unser Zahlungspartner und prüft die Angaben, wie es das Gesetz für
+        Deinen Ladennamen und deine E-Mail-Adresse haben wir schon eingetragen. Stripe ist unser Zahlungspartner und prüft die Angaben, wie es das Gesetz für
         Zahlungen verlangt.
       </Text>
     </View>

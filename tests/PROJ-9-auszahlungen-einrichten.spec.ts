@@ -185,6 +185,9 @@ test('Fehlt noch: „Das brauchst du“, Knopf „Auszahlungen einrichten“, Au
   await expect(page.getByRole('heading', { name: 'Das brauchst du' })).toBeVisible()
   for (const need of ['Ausweis oder Reisepass', 'Firmenangaben', 'IBAN']) await expect(page.getByText(need, { exact: true })).toBeVisible()
   await expect(page.getByText(/Stripe ist unser Zahlungspartner und prüft die Angaben/)).toBeVisible()
+  // BUG-2: only what really goes to Stripe is promised
+  await expect(page.getByText(/Deinen Ladennamen und deine E-Mail-Adresse haben wir schon eingetragen\./)).toBeVisible()
+  await expect(page.getByText(/Adresse und E-Mail aus deinem Antrag/)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Auszahlungen einrichten' })).toBeEnabled({ timeout: 30_000 })
   // Publishing is refused, also past the interface
   expect((await s.client.rpc('shop_publish')).error?.message).toBe('missing')
@@ -333,6 +336,44 @@ test('Gesperrter Zugang: nichts einrichten, Hinweis zum Guthaben; Server verweig
     const { error } = await s.client.functions.invoke('payouts', { body: { action } })
     expect(await (error as { context?: Response }).context?.json()).toEqual({ error: 'gesperrt' })
   }
+})
+
+test('Freigabe entzogen (ohne Händler-Rolle): Bereich bleibt erreichbar, Guthaben nur zum Ansehen (BUG-1)', async ({ page }) => {
+  test.skip(!HAS_STRIPE_KEY, 'Stripe-Schlüssel fehlt in .env.local')
+  const s = await makeSeller('entzogen')
+  // A real Stripe test account (created while the shop was still active)
+  const { error: sessionError } = await s.client.functions.invoke('payouts', { body: { action: 'session' } })
+  expect(sessionError).toBeNull()
+  // Approval withdrawn: role gone, access withdrawn (as admin_revoke_seller does)
+  await svc.from('shops').update({ access: 'entzogen' }).eq('id', s.shopId)
+  await svc.auth.admin.updateUserById(s.id, { app_metadata: { roles: [] } })
+  await signIn(page, s.email)
+  await expect(page).toHaveURL(new RegExp(`${PAYMENTS}$`), { timeout: 60_000 })
+  await expect(page.getByRole('heading', { name: 'Zahlungen & Auszahlungen', level: 2 })).toBeVisible()
+  await expect(page.getByText('Dein Laden ist gesperrt. Dein Guthaben zahlt Stripe trotzdem wie gewohnt aus. Bei Fragen schreib uns.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Guthaben und Auszahlungen' })).toBeVisible()
+  await expect(page.getByText('Ändern kannst du gerade nichts.', { exact: false })).toBeVisible()
+  await expect(page.locator('iframe[src*="stripe.com"]').first()).toBeAttached({ timeout: 60_000 })
+  await expect(page.getByRole('button', { name: /Auszahlungen einrichten|Einrichtung fortsetzen|Fehlende Angaben/ })).toHaveCount(0)
+  // Server: only looking is allowed; setting up and the status update stay refused
+  const fresh = createClient(URL_, PUB, opts)
+  await fresh.auth.signInWithPassword({ email: s.email, password })
+  const view = await fresh.functions.invoke('payouts', { body: { action: 'view' } })
+  expect(view.error).toBeNull()
+  expect(typeof (view.data as { clientSecret?: unknown }).clientSecret).toBe('string')
+  for (const action of ['status', 'session']) {
+    const { error } = await fresh.functions.invoke('payouts', { body: { action } })
+    expect(await (error as { context?: Response }).context?.json()).toEqual({ error: 'gesperrt' })
+  }
+})
+
+test('Nur ansehen ohne Stripe-Konto oder ohne eigenen Laden: „kein-konto“ bzw. „kein-zugang“', async () => {
+  const s = await makeSeller('ohne-konto', { access: 'entzogen' })
+  const none = await s.client.functions.invoke('payouts', { body: { action: 'view' } })
+  expect(await (none.error as { context?: Response }).context?.json()).toEqual({ error: 'kein-konto' })
+  const kunde = await makeUser('kunde-view')
+  const other = await kunde.client.functions.invoke('payouts', { body: { action: 'view' } })
+  expect(await (other.error as { context?: Response }).context?.json()).toEqual({ error: 'kein-zugang' })
 })
 
 test('Fremde und Kund:innen: kein Zugriff auf Auszahlungen, weder auf der Seite noch am Server', async ({ page }) => {

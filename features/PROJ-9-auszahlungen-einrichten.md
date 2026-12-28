@@ -160,6 +160,7 @@ Nach der Einrichtung sehen Verkäufer:innen in LOKALY ihr Guthaben, ihre Auszahl
 | Konto-Anlage über Accounts v2 als Empfänger-Konto („recipient“ mit `stripe_transfers`), alles andere (Stand lesen, eingebettete Formulare, Webhook) weiter über die bisherige Schnittstelle | Stripe lehnt seit API-Version 2026-12-16 die Anlage über Accounts v1 für neue Plattformen ab (Test 2026-12-20). Die bisherige Schnittstelle akzeptiert v2-Konten, und v2-Konten senden weiter `account.updated` an „Verbundene Konten“. Freigabe Gründer 2026-12-20 | 2026-12-20 |
 | Website und täglicher Auszahlungsrhythmus werden nach der Anlage gesetzt; lehnt Stripe sie ab, geht es ohne weiter | Stripe lehnt manche Adressen ab (z. B. Beispiel-Domains); die Verkäufer:in trägt sie dann im Stripe-Formular ein | 2026-12-20 |
 | Stripe-Bestätigungsfenster (Anmeldung/SMS-Code bei Stripe) bleibt beim Einrichten und bei heiklen Änderungen, auch auf der Website und in der App | Nur abschaltbar, wenn LOKALY die Verantwortung für die Angaben übernimmt (`requirements_collector = application`); so bleibt die zweite Sicherung bei Stripe und die Haftung geringer (Entscheidung Gründer 2026-12-21, Option A) | 2026-12-21 |
+| Aktion `view` (nur ansehen) für gesperrte Läden: Auszahlungs-Baustein ohne Rhythmus, Bankkonto und Auszahlung von Hand | Verdientes Geld bleibt sichtbar, auch nach entzogener Freigabe; nichts lässt sich umleiten oder ändern (BUG-1, Entscheidung Gründer 2026-12-28) | 2026-12-28 |
 | Hinweisbanner nur im Web; in der App die eigene Liste „Stripe braucht …“ und „Fehlende Angaben nachreichen“ (öffnet die Einrichtung) | Banner wird vom SDK 0.81 nicht exportiert; die Einrichtung fragt fehlende Angaben genauso ab | 2026-12-19 |
 
 ---
@@ -385,7 +386,8 @@ Die Stripe-Bausteine werden an die LOKALY-Gestaltung angepasst (Schrift Lokaly S
   2. Verkäuferin öffnet `/konto/einstellungen/zahlungen-und-auszahlungen`
   3. Expected: Hinweis „Dein Laden ist gesperrt. Dein Guthaben zahlt Stripe trotzdem wie gewohnt aus …“ (so steht es auch im Code-Kommentar „also while locked“)
   4. Actual: stille Weiterleitung zu „Persönliche Daten“; der Menüpunkt fehlt. Das Geld kommt trotzdem (Stripe zahlt aus), aber sie sieht es nicht.
-- **Priority:** Fix before deployment (gleiche Lösung wie BUG-1 von PROJ-52: `hasWithdrawnShop`); Entscheidung der Gründerin/des Gründers zum Umfang (nur Hinweis oder Guthaben weiter sichtbar) steht aus
+- **Priority:** Fix before deployment (gleiche Lösung wie BUG-1 von PROJ-52: `hasWithdrawnShop`)
+- **Behoben (2026-12-28, Entscheidung: Guthaben bleibt sichtbar, nur zum Ansehen):** Kontoeinstellungen zeigen „Zahlungen & Auszahlungen“ auch für Inhaber:innen eines gesperrten Ladens ohne Händler-Rolle (`hasWithdrawnShop` in Layout und Bereich). Gesperrte Läden sehen den Hinweis und Stripes Auszahlungs-Baustein **nur zum Ansehen**: neue Aktion `view` der Server-Funktion `payouts` (Version 8 im Testprojekt) mit `VIEW_ONLY_COMPONENTS` (kein Rhythmus, kein Bankkonto, keine Auszahlung von Hand). Sie verlangt nur den eigenen Laden mit Stripe-Konto (sonst `kein-zugang` bzw. `kein-konto`); `status` und `session` bleiben für gesperrte Läden verweigert. Gilt mit oder ohne Händler-Rolle. E2E: „Freigabe entzogen …“ und „Nur ansehen ohne Stripe-Konto …“ (Chrome und Safari). App unverändert (zeigt weiter nur den Hinweis).
 
 #### BUG-2: Hinweistext verspricht vorbefüllte Adresse
 - **Severity:** Low
@@ -395,6 +397,7 @@ Die Stripe-Bausteine werden an die LOKALY-Gestaltung angepasst (Schrift Lokaly S
   3. Expected: Text stimmt mit dem überein, was an Stripe geht
   4. Actual: An Stripe gehen nur Ladenname (als Anzeigename) und E-Mail (`newAccountParams`); die Adresse muss die Verkäuferin selbst eingeben
 - **Priority:** Fix before deployment (Text anpassen oder Adresse mitgeben)
+- **Behoben (2026-12-28):** Text in Web und App: „Deinen Ladennamen und deine E-Mail-Adresse haben wir schon eingetragen.“ (E2E prüft den Text). Die Adresse an Stripe mitzugeben bleibt eine spätere Verbesserung (Stripe verlangt die Rechtsform für die Firmenadresse).
 
 #### BUG-3: Kein Mengen-Limit für die Server-Funktion `payouts`
 - **Severity:** Low (Security)
@@ -410,6 +413,7 @@ Die Stripe-Bausteine werden an die LOKALY-Gestaltung angepasst (Schrift Lokaly S
 - **Security:** bestanden, ein Low-Befund (BUG-3)
 - **Production Ready:** YES aus Sicht der Regel (keine Critical/High) – empfohlen: erst BUG-1 und BUG-2 beheben und einmal von Hand Bankkonto-Code und App am iPhone prüfen
 - **Recommendation:** BUG-1 und BUG-2 beheben, dann Approved
+- **Stand 2026-12-28 (nach Behebung):** BUG-1 und BUG-2 behoben, PROJ-9-E2E 27/27 (Chrome und Safari, 1 Admin-Test nur am Computer), Unit 321 bestanden; offen BUG-3 (Low), Handprüfung Bankkonto-Code und App am iPhone. Nächster Schritt `/qa PROJ-9` erneut.
 
 ## Deployment
 _To be added by /deploy_

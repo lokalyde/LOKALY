@@ -199,7 +199,7 @@ export interface FunctionsClient {
   }
 }
 
-export type PayoutsError = 'gesperrt' | 'kein-zugang' | 'stripe'
+export type PayoutsError = 'gesperrt' | 'kein-zugang' | 'kein-konto' | 'stripe'
 
 export type PayoutsAnswer<T> = { ok: true; value: T } | { ok: false; error: PayoutsError }
 
@@ -209,7 +209,7 @@ async function call(client: FunctionsClient, body: Record<string, unknown>): Pro
     const answer = (data ?? {}) as Record<string, unknown>
     if (error || answer.error) {
       const word = typeof answer.error === 'string' ? answer.error : await errorWord(error)
-      return { ok: false, error: word === 'gesperrt' || word === 'kein-zugang' ? word : 'stripe' }
+      return { ok: false, error: word === 'gesperrt' || word === 'kein-zugang' || word === 'kein-konto' ? word : 'stripe' }
     }
     return { ok: true, value: answer }
   } catch {
@@ -239,6 +239,14 @@ export async function fetchPayoutStatus(client: FunctionsClient): Promise<Payout
 /** Short-lived key for the embedded Stripe forms (new on every call, Stripe uses it once). */
 export async function fetchPayoutSession(client: FunctionsClient): Promise<PayoutsAnswer<string>> {
   const answer = await call(client, { action: 'session' })
+  if (!answer.ok) return answer
+  const secret = answer.value.clientSecret
+  return typeof secret === 'string' && secret ? { ok: true, value: secret } : { ok: false, error: 'stripe' }
+}
+
+/** Key for the payouts overview only, nothing to change (also for locked shops, BUG-1). */
+export async function fetchPayoutViewSession(client: FunctionsClient): Promise<PayoutsAnswer<string>> {
+  const answer = await call(client, { action: 'view' })
   if (!answer.ok) return answer
   const secret = answer.value.clientSecret
   return typeof secret === 'string' && secret ? { ok: true, value: secret } : { ok: false, error: 'stripe' }

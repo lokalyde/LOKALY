@@ -97,9 +97,21 @@ export const SESSION_COMPONENTS = {
 export const ACCOUNT_EVENTS = ['account.updated', 'capability.updated', 'account.external_account.created', 'account.external_account.updated'] as const
 export const PAYOUT_FAILED = 'payout.failed'
 
-export type BodyAction = 'status' | 'session'
+/**
+ * Locked shop (PROJ-9 BUG-1, 2026-12-28): balance and payouts only to look at. No payout
+ * schedule, no bank account changes, no set-up; Stripe keeps paying out the earned money.
+ */
+export const VIEW_ONLY_COMPONENTS = {
+  payouts: {
+    enabled: true,
+    features: { instant_payouts: false, standard_payouts: false, edit_payout_schedule: false, external_account_collection: false },
+  },
+} as const
+
+/** "view": read-only session (for locked shops too); "status"/"session" need active access. */
+export type BodyAction = 'status' | 'session' | 'view'
 
 export function parseAction(body: unknown): BodyAction | null {
   const action = (body as { action?: unknown } | null)?.action
-  return action === 'status' || action === 'session' ? action : null
+  return action === 'status' || action === 'session' || action === 'view' ? action : null
 }

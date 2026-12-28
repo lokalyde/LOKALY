@@ -6,14 +6,17 @@
 //   action "session": creates the Stripe account on first use (Accounts v2, prefilled, see
 //                     _shared/stripe-connect.ts) and answers { clientSecret } for the
 //                     embedded Stripe forms of this one account
-// Checks: user verified with the Auth server; own shop; access active. Refusals:
+//   action "view":    { clientSecret } for the payouts overview only, nothing to change
+//                     (BUG-1, 2026-12-28): also for locked shops, the earned money stays visible
+// Checks: user verified with the Auth server; own shop; access active ("view": own shop
+// with a Stripe account is enough). Refusals:
 // 403 { error: 'kein-zugang' | 'gesperrt' }; Stripe problems: 502 { error: 'stripe' }.
 //
 // Secret (Supabase → Edge Functions → Secrets): STRIPE_SECRET_KEY (sk_test_… in the test project).
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import Stripe from 'npm:stripe@23'
-import { accountSettings, accountState, newAccountParams, parseAction, SESSION_COMPONENTS, type Prefill } from '../_shared/stripe-connect.ts'
+import { accountSettings, accountState, newAccountParams, parseAction, SESSION_COMPONENTS, VIEW_ONLY_COMPONENTS, type Prefill } from '../_shared/stripe-connect.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -70,6 +73,23 @@ Deno.serve(async (req) => {
   }
   const action = parseAction(body)
   if (!action) return reply({ error: 'action' }, 400)
+
+  // Look only (locked shops too): own shop with a Stripe account, read-only components.
+  if (action === 'view') {
+    const { data: own } = await supabase.from('shops').select('id').eq('owner_id', user.id).maybeSingle()
+    if (!own) return reply({ error: 'kein-zugang' }, 403)
+    const { data: link } = await supabase.from('shop_payouts').select('stripe_account_id').eq('shop_id', own.id).maybeSingle()
+    if (!link?.stripe_account_id) return reply({ error: 'kein-konto' }, 404)
+    if (!stripeKey) return reply({ error: 'stripe' }, 503)
+    try {
+      const stripe = new Stripe(stripeKey, { httpClient: Stripe.createFetchHttpClient(), maxNetworkRetries: 1, timeout: 20000 })
+      const session = await stripe.accountSessions.create({ account: link.stripe_account_id, components: VIEW_ONLY_COMPONENTS })
+      return reply({ clientSecret: session.client_secret })
+    } catch (error) {
+      console.error('[payouts] view', error instanceof Error ? error.message : String(error))
+      return reply({ error: 'stripe' }, 502)
+    }
+  }
 
   // 2. Own shop with active access?
   const { data: ctxData, error: ctxError } = await supabase.rpc('payouts_owner_context', { p_user: user.id })

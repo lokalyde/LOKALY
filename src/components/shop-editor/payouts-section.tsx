@@ -13,6 +13,7 @@ import { CircleAlert, CircleCheck, Clock, IdCard, Landmark, Building2, RefreshCw
 import {
   fetchPayoutSession,
   fetchPayoutStatus,
+  fetchPayoutViewSession,
   FIRST_PAYOUT_HINT,
   formatDeadline,
   PAYOUT_NEEDS,
@@ -228,6 +229,54 @@ export function PayoutsSection({ framed = true }: { framed?: boolean } = {}) {
   )
 }
 
+// --- Locked shop: look only (BUG-1, 2026-12-28) -------------------------------------------
+
+/**
+ * For a locked shop (access withdrawn, with or without the seller role): the earned money
+ * stays visible, Stripe keeps paying it out. Nothing can be set up or changed here; the
+ * server function only hands out a key for the payouts overview ("view").
+ */
+export function LockedPayouts() {
+  const publishableKey = getStripePublishableKey()
+  const [problem, setProblem] = React.useState<string | null>(null)
+  const [hasAccount, setHasAccount] = React.useState(true)
+  React.useEffect(() => {
+    // Without a Stripe account there is nothing to show (the server answers "kein-konto").
+    let active = true
+    void fetchPayoutViewSession(createClient()).then((answer) => {
+      if (active && !answer.ok && answer.error === 'kein-konto') setHasAccount(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+  return (
+    <div className="space-y-8">
+      <Alert role="status" className="border-linen">
+        <AlertDescription className="text-base text-ink">Dein Laden ist gesperrt. Dein Guthaben zahlt Stripe trotzdem wie gewohnt aus. Bei Fragen schreib uns.</AlertDescription>
+      </Alert>
+      {problem && (
+        <Alert role="alert" variant="destructive" className="motion-safe:animate-fade-in">
+          <AlertDescription>{problem}</AlertDescription>
+        </Alert>
+      )}
+      {hasAccount && publishableKey && (
+        <StripeForms publishableKey={publishableKey} onError={setProblem} viewOnly>
+          <section aria-labelledby="balance-title" className="space-y-4">
+            <h2 id="balance-title" className="text-[22px] font-medium tracking-[-0.02em] text-ink">
+              Guthaben und Auszahlungen
+            </h2>
+            <p className="text-sm text-pebble">Hier siehst du dein Guthaben und deine Auszahlungen. Ändern kannst du gerade nichts.</p>
+            <div className="min-h-[240px]">
+              <ConnectPayouts onLoadError={() => setProblem(STRIPE_UNREACHABLE)} />
+            </div>
+          </section>
+        </StripeForms>
+      )}
+    </div>
+  )
+}
+
 // --- Status -------------------------------------------------------------------------------
 
 const BADGE_TONE: Record<PayoutStatus, string> = {
@@ -303,7 +352,7 @@ function NeedsList() {
         })}
       </ul>
       <p className="text-sm text-pebble">
-        Wir haben Firmenname, Adresse und E-Mail aus deinem Antrag schon eingetragen. Stripe ist unser Zahlungspartner und prüft die Angaben, wie es das Gesetz für
+        Deinen Ladennamen und deine E-Mail-Adresse haben wir schon eingetragen. Stripe ist unser Zahlungspartner und prüft die Angaben, wie es das Gesetz für
         Zahlungen verlangt.
       </p>
     </section>
@@ -316,28 +365,43 @@ function NeedsList() {
  * One Stripe connection per page. Each new form asks the server function for a fresh,
  * short-lived key that only works for this shop's Stripe account.
  */
-function StripeForms({ publishableKey, onError, children }: { publishableKey: string; onError: (message: string) => void; children: React.ReactNode }) {
+function StripeForms({
+  publishableKey,
+  onError,
+  viewOnly = false,
+  children,
+}: {
+  publishableKey: string
+  onError: (message: string) => void
+  /** Payouts overview only, nothing to change (locked shops, BUG-1) */
+  viewOnly?: boolean
+  children: React.ReactNode
+}) {
   React.useEffect(() => {
     reportError = onError
   }, [onError])
   // Stripe's forms only exist in the browser: on the server (first render) nothing is drawn.
   const [instance, setInstance] = React.useState<StripeConnectInstance | null>(null)
-  React.useEffect(() => setInstance(connectInstance(publishableKey)), [publishableKey])
+  React.useEffect(() => setInstance(connectInstance(publishableKey, viewOnly)), [publishableKey, viewOnly])
   if (!instance) return null
   return <ConnectComponentsProvider connectInstance={instance}>{children}</ConnectComponentsProvider>
 }
 
-let shared: StripeConnectInstance | null = null
+// One connection for the full forms, one for looking only (each asks for its own kind of key).
+const shared: { full: StripeConnectInstance | null; view: StripeConnectInstance | null } = { full: null, view: null }
 let reportError: (message: string) => void = () => {}
 
-function connectInstance(publishableKey: string): StripeConnectInstance {
-  if (shared) return shared
+function connectInstance(publishableKey: string, viewOnly: boolean): StripeConnectInstance {
+  const kind = viewOnly ? 'view' : 'full'
+  const existing = shared[kind]
+  if (existing) return existing
   const origin = window.location.origin
-  shared = loadConnectAndInitialize({
+  const instance = loadConnectAndInitialize({
     publishableKey,
     locale: STRIPE_LOCALE,
     fetchClientSecret: async () => {
-      const answer = await fetchPayoutSession(createClient())
+      const client = createClient()
+      const answer = viewOnly ? await fetchPayoutViewSession(client) : await fetchPayoutSession(client)
       if (!answer.ok) {
         reportError(payoutsErrorMessage(answer.error))
         throw new Error(answer.error)
@@ -353,5 +417,6 @@ function connectInstance(publishableKey: string): StripeConnectInstance {
       variables: { ...STRIPE_APPEARANCE_VARIABLES, fontFamily: 'Lokaly Sans, ui-sans-serif, system-ui, sans-serif' },
     },
   })
-  return shared
+  shared[kind] = instance
+  return instance
 }
