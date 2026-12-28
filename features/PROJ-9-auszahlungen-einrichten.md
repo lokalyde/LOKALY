@@ -1,6 +1,6 @@
 # PROJ-9: Auszahlungen einrichten (Stripe Connect)
 
-## Status: Approved
+## Status: Deployed
 **Created:** 2026-12-18
 **Last Updated:** 2026-12-28
 
@@ -426,4 +426,21 @@ Die Stripe-Bausteine werden an die LOKALY-Gestaltung angepasst (Schrift Lokaly S
 - **Ergebnis:** keine Critical/High-Bugs → **Approved**
 
 ## Deployment
-_To be added by /deploy_
+**Umgebung:** Testumgebung, Stripe-Testmodus (nur Website; App-Teil nur in der Browser-Vorschau geprüft)
+**Deployed:** 2026-12-28
+**Bereich:** https://test.lokaly.de/konto/einstellungen/zahlungen-und-auszahlungen
+**Backend:** Supabase-Projekt „LOKALY Test“ (`qtmkqdovskvviccecucg`)
+**Commit:** `f70a346` auf `main` (Vercel baut jeden Push auf `main` automatisch)
+
+**Vor der Bereitstellung geprüft**
+- `npm run build` ohne Fehler; `npm run lint` 0 Fehler (2 alte Warnungen).
+- QA bestanden (Approved, Re-QA 2026-12-28), keine Critical/High-Bugs.
+- Keine Geheimnisse in den Commits; keine neuen Umgebungsvariablen seit dem Backend (Stripe-Schlüssel liegen in Vercel bzw. als Supabase-Secrets).
+- Migration `payouts` im Testprojekt eingespielt; Edge Functions `payouts` (Version 8, mit Aktion `view`) und `stripe-webhook` (Version 3) aktiv.
+
+**Nach der Bereitstellung geprüft**
+- test.lokaly.de lädt.
+- PROJ-9-E2E-Tests direkt gegen test.lokaly.de (Chrome): 13/13 bestanden, inkl. echter Einrichtung im Stripe-Testmodus und Nur-Ansehen bei entzogener Freigabe. Admin-Test ausgelassen (eigene Admin-Adresse).
+
+**Hinweise**
+- Vor dem Start mit echtem Geld: Stripe-Live-Schlüssel und Live-Webhook einrichten, BUG-3 (Mengen-Limit) beheben, Bankkonto-Code im Stripe-Rahmen und App am echten iPhone von Hand prüfen.
