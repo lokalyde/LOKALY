@@ -1,6 +1,6 @@
 # PROJ-52: Verkäufer-Startseite mit Menü
 
-## Status: Approved
+## Status: Deployed
 **Created:** 2026-12-21
 **Last Updated:** 2026-12-26
 
@@ -507,4 +507,23 @@ Gemeinsam gebaut für PROJ-52, PROJ-53 und den Umbau von PROJ-7 (nur Website; di
 - **Stand 2026-12-27 (erneuter QA):** BUG-1 bis BUG-4 behoben, keine offenen Critical/High-Fehler. Web-Teil bereit; offen bleiben „Modus merken“ und der App-Teil (nicht gebaut).
 
 ## Deployment
-_To be added by /deploy_
+**Umgebung:** Testumgebung (nur Website; App-Teil und „Modus merken“ noch nicht gebaut)
+**Deployed:** 2026-12-28
+**Shop:** https://test.lokaly.de/mein-laden
+**Backend:** Supabase-Projekt „LOKALY Test“ (`qtmkqdovskvviccecucg`)
+**Commit:** `da56a22` auf `main` (Vercel baut jeden Push auf `main` automatisch)
+
+**Vor der Bereitstellung geprüft**
+- `npm run build` ohne Fehler; `npm run lint` 0 Fehler (2 alte Warnungen).
+- QA bestanden (Approved für die Website, 2026-12-27), keine Critical/High-Bugs.
+- Keine Geheimnisse in den neuen Commits; keine neuen Umgebungsvariablen nötig.
+- Migrationen `retire_highlight_barrierefrei` und `shop_location` im Testprojekt eingespielt; Edge Function `send-emails` (Version 10, Knopf „Zu Mein Laden“) bereitgestellt.
+- Mitgeliefert: auch die PROJ-7-Änderungen (einklappbare Spalte, Seitenfeld bleibt beim Wechsel stehen) und das Limit der Adress-Suche (BUG-3).
+
+**Nach der Bereitstellung geprüft**
+- test.lokaly.de lädt; `/mein-laden` leitet ohne Anmeldung zur Anmeldung (`weiter=/mein-laden`).
+- PROJ-52-E2E-Tests direkt gegen test.lokaly.de, Chrome und Mobile Safari: 36/36 bestanden. Testkonten danach gelöscht.
+
+**Hinweise**
+- Das Limit der Adress-Suche liegt im Speicher je Vercel-Instanz (siehe BUG-3); ein gemeinsamer Speicher kann es später ersetzen.
+- Offen: „Modus merken“ (braucht Freigabe zur Änderung des Anmelde-Ablaufs), App-Teil, Entscheidung zu „Entwurf verwerfen“ und zum Guthaben nach entzogener Freigabe.
