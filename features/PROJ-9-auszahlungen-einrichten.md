@@ -1,8 +1,8 @@
 # PROJ-9: Auszahlungen einrichten (Stripe Connect)
 
-## Status: In Review
+## Status: Approved
 **Created:** 2026-12-18
-**Last Updated:** 2026-12-19
+**Last Updated:** 2026-12-28
 
 ## Dependencies
 - Requires: PROJ-5 (Antrag) – Firmen- und Kontaktdaten, die bei der Einrichtung vorbefüllt werden
@@ -414,6 +414,16 @@ Die Stripe-Bausteine werden an die LOKALY-Gestaltung angepasst (Schrift Lokaly S
 - **Production Ready:** YES aus Sicht der Regel (keine Critical/High) – empfohlen: erst BUG-1 und BUG-2 beheben und einmal von Hand Bankkonto-Code und App am iPhone prüfen
 - **Recommendation:** BUG-1 und BUG-2 beheben, dann Approved
 - **Stand 2026-12-28 (nach Behebung):** BUG-1 und BUG-2 behoben, PROJ-9-E2E 27/27 (Chrome und Safari, 1 Admin-Test nur am Computer), Unit 321 bestanden; offen BUG-3 (Low), Handprüfung Bankkonto-Code und App am iPhone. Nächster Schritt `/qa PROJ-9` erneut.
+
+### Re-QA (2026-12-28, nach Behebung von BUG-1 und BUG-2)
+- **Unit:** 321 bestanden, 31 übersprungen
+- **E2E Web:** PROJ-9 und PROJ-52 zusammen 63 bestanden, 1 übersprungen (Admin-Test nur am Computer), Chrome und Mobile Safari
+- **App (Browser-Vorschau):** 31/31 bestanden
+- **Security:** Server-Funktion `payouts` ohne Anmeldung oder mit falschem Token → 401 für `view`, `status` und `session`; `view` liefert nur den eigenen Laden (fremd → `kein-zugang`, ohne Stripe-Konto → `kein-konto`, E2E)
+- **BUG-1:** behoben und bestätigt (Guthaben bei entzogener Freigabe nur ansehen)
+- **BUG-2:** behoben und bestätigt (Web und App)
+- **Offen:** BUG-3 (Low, Mengen-Limit), Handprüfung Bankkonto-Code im Stripe-Rahmen und App am echten iPhone – vor dem Start mit echtem Geld
+- **Ergebnis:** keine Critical/High-Bugs → **Approved**
 
 ## Deployment
 _To be added by /deploy_
