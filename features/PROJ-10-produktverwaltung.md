@@ -1,6 +1,6 @@
 # PROJ-10: Produktverwaltung
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-28
 **Last Updated:** 2026-12-29
 
@@ -308,6 +308,25 @@ Ergänzungen an Vorhandenem
 - Datenbank-Änderungen, die Zugriffsregeln anlegen, bestätigst du wie bisher; was der Verbindungsweg ablehnt, führst du im SQL-Editor aus (Anleitung kommt in /backend).
 - Danach in der App einmal den Kamera-Zugriff erlauben, wenn das Handy fragt.
 - Offene Rechtsfragen (Lebensmittel, Kosmetik, Steuersatz) siehe Open Questions. Sie ändern das Design nicht, höchstens die Felder.
+
+## Implementation Notes (Frontend, Web) – 2026-12-29
+
+**Gebaut (Web, noch ohne Datenbank-Anschluss):**
+- **Produktliste** `/mein-laden/produkte` (ersetzt den Platzhalter aus PROJ-52): Titelbild, Name, Preis mit Grundpreis, Status-Plakette (Entwurf · Online · Bereit · Ausverkauft · Ausgeblendet), „Ab 18“, „Versandangaben fehlen“, Bestand direkt mit − / Zahl / +, Menü Bearbeiten · Ausblenden/Einblenden · Duplizieren · Löschen (mit Rückfrage). Oben „Produkte online“ und „Stück im Bestand“. Leerer Zustand „Noch keine Produkte“, Fehlerzustand mit „Erneut versuchen“. Gesperrter Laden: Liste nur zum Ansehen.
+- **„Produkt einstellen“** `/mein-laden/produkte/einstellen/<schritt>?id=…` als Vollbild nach dem Prototyp: Abschnitte links (Fotos · Produktdaten · Versand · Überprüfen), eine Frage pro Seite, „Zurück“/„Weiter“/„Überspringen“, „Speichern und beenden“. Seiten: Start, Fotos (Kamera im Browser, Dateien, Ziehen), Deine Fotos (sortieren per Ziehen oder Menü, Titelbild), Name/Beschreibung, Kategorie (Haupt-Gewerk vorausgewählt), Alkohol, Lebensmittel-Angaben, Füllmenge (Kosmetik, optional), Material (optional), Preis und Bestand, Versand (nur wenn der Laden versendet, mit DHL-Stufe), Überprüfen (Checkliste, Vorschau Computer/Tablet/Handy), Fertig.
+- **Fotos:** sofortiges Hochladen nacheinander, Verkleinern auf 2048 px JPG, HEIC über `heic-to` (nur bei Bedarf geladen); das erste Foto legt den Entwurf an.
+- **Produkt-Editor** `/mein-laden/produkte/<id>` (Übersicht der Bereiche mit Kurzfassung und roten Punkten für Fehlendes, „Vorschau ansehen“) und `/mein-laden/produkte/<id>/<bereich>`: nutzt dieselben Fragen wie „Produkt einstellen“, je Bereich „Speichern“; Fotos und Sichtbarkeit (Ausblenden/Einblenden, Löschen) werden sofort gespeichert; „Änderungen verwerfen?“ beim Verlassen mit ungespeicherten Änderungen. Entwürfe öffnen „Produkt einstellen“ an der ersten offenen Stelle.
+- Gemeinsamer Code für Web und App in `shared/products/` (Regeln, Prüfungen, Anschluss an die Datenbank-Funktionen); Web-Serveraktionen in `src/lib/products/actions.ts`.
+- Unit-Tests: `shared/products/product.test.ts`, `shared/products/schemas.test.ts` (26 Tests).
+
+**Vertrag für /backend (Datenbank-Funktionen, siehe Kopf von `shared/products/client.ts`):**
+`product_list`, `product_state`, `product_create`, `product_save` (mit Vorher-Werten für Konflikte und `p_force`), `product_add_image`, `product_remove_image`, `product_reorder_images`, `product_publish`, `product_set_hidden`, `product_set_stock`, `product_duplicate` (Fotos werden vorher kopiert), `product_delete`. Ablehnungen als Wörter (P0001): gesperrt, not_found, conflict, invalid, invalid_file, photos_full, needs_photo, required, missing. Dateien unter `shop-media/<user>/produkte/<id>.jpg`.
+
+**Abweichungen / verschoben:**
+- Die Ladendaten (Versand, Veröffentlicht, Haupt-Gewerk) kommen aus dem bestehenden Laden-Lesen, nicht aus den Produkt-Funktionen. Die Produkt-Funktionen liefern nur Produkte.
+- Pflichtpunkt „Erstes Produkt einstellen“ und die Hinweise auf „Heute“ (ausverkauft, Versandangaben fehlen, keine sichtbaren Produkte) werden in **/backend** gebaut: Sie brauchen Produktzahlen aus der Datenbank und ändern gemeinsamen Code von Web und App (PROJ-52).
+- Im Editor tragen die Bereiche die Fragen-Überschriften aus „Produkt einstellen“ (z. B. „Wie heißt dein Produkt?“), damit beides gleich aussieht und nur einmal gepflegt wird.
+- App (Expo) folgt nach /backend.
 
 ## QA Test Results
 _To be added by /qa_
