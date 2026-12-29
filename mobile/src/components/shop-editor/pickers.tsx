@@ -66,7 +66,7 @@ const ICONS: Record<string, LucideIcon> = {
   GraduationCap, Hammer, HeartHandshake, Lamp, Leaf, MapPin, Package, Palette, Presentation, Puzzle, Shirt, SquareParking,
   Sprout, Users, Venus, Wheat, Wine, Wrench,
 }
-const listIcon = (name: string): LucideIcon => ICONS[name] ?? Hammer
+export const listIcon = (name: string): LucideIcon => ICONS[name] ?? Hammer
 
 const SWITCH_COLORS = { trackColor: { false: '#c1c1c1', true: '#222222' }, thumbColor: '#ffffff', activeThumbColor: '#ffffff' } as const
 

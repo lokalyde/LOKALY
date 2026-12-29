@@ -68,7 +68,7 @@ function PickButtons({ onPick, disabled }: { onPick: (source: PickSource) => voi
   )
 }
 
-function BigButton({ icon, label, onPress, disabled }: { icon: LucideIcon; label: string; onPress: () => void; disabled?: boolean }) {
+export function BigButton({ icon, label, onPress, disabled }: { icon: LucideIcon; label: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable
       onPress={onPress}
@@ -272,7 +272,7 @@ function PhotoTile({ photo, index, count, busy, onMenu }: { photo: ShopImage; in
   )
 }
 
-interface SheetAction {
+export interface SheetAction {
   icon: LucideIcon
   label: string
   onPress: () => void
@@ -281,7 +281,7 @@ interface SheetAction {
 }
 
 /** Menu from the bottom of the screen (actions of one photo). */
-function ActionSheet({ title, visible, onClose, actions }: { title: string; visible: boolean; onClose: () => void; actions: SheetAction[] }) {
+export function ActionSheet({ title, visible, onClose, actions }: { title: string; visible: boolean; onClose: () => void; actions: SheetAction[] }) {
   const insets = useSafeAreaInsets()
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>

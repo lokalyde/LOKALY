@@ -54,33 +54,42 @@ export async function uploadShopImage(kind: ImageKind, picked: Picked): Promise<
   const problem = shopImageProblem(kind, picked)
   if (problem) throw new FileProblem(problem)
 
+  const userId = await signedInUserId()
+  const keepPng = kind === 'logo' && (picked.type === 'image/png' || picked.type === 'image/webp')
+  const type = keepPng ? 'image/png' : 'image/jpeg'
+  const path = shopMediaPath(userId, type, randomUUID())
+  await uploadScaled(picked, LONG_EDGE[kind], keepPng, path)
+  return path
+}
+
+/** The signed-in person's id (from the stored sign-in), or a problem to show. */
+export async function signedInUserId(): Promise<string> {
   const { data } = await supabase.auth.getClaims()
   const userId = typeof data?.claims?.sub === 'string' ? data.claims.sub : null
   if (!userId) throw new FileProblem('Du bist nicht mehr angemeldet. Bitte melde dich erneut an.')
+  return userId
+}
 
-  const keepPng = kind === 'logo' && (picked.type === 'image/png' || picked.type === 'image/webp')
-  const type = keepPng ? 'image/png' : 'image/jpeg'
+/** Scales a picture down to `longEdge` (JPG, or PNG) and uploads it to `path` in shop-media. */
+export async function uploadScaled(picked: Picked, longEdge: number, png: boolean, path: string): Promise<void> {
   let base64: string
   try {
     const context = ImageManipulator.manipulate(picked.uri)
     const longest = Math.max(picked.width, picked.height)
-    if (longest > LONG_EDGE[kind]) {
-      context.resize(picked.width >= picked.height ? { width: LONG_EDGE[kind], height: null } : { width: null, height: LONG_EDGE[kind] })
+    if (longest > longEdge) {
+      context.resize(picked.width >= picked.height ? { width: longEdge, height: null } : { width: null, height: longEdge })
     }
     const image = await context.renderAsync()
-    const saved = await image.saveAsync({ format: keepPng ? SaveFormat.PNG : SaveFormat.JPEG, compress: 0.85, base64: true })
+    const saved = await image.saveAsync({ format: png ? SaveFormat.PNG : SaveFormat.JPEG, compress: 0.85, base64: true })
     if (!saved.base64) throw new Error('no data')
     base64 = saved.base64
   } catch {
     throw new FileProblem('Das Bild konnte nicht verarbeitet werden. Bitte versuche es erneut oder wähle ein anderes.')
   }
-
-  const path = shopMediaPath(userId, type, randomUUID())
   const { error } = await supabase.storage
     .from(SHOP_MEDIA_BUCKET)
-    .upload(path, toBytes(base64), { contentType: type, upsert: false, cacheControl: '3600' })
+    .upload(path, toBytes(base64), { contentType: png ? 'image/png' : 'image/jpeg', upsert: false, cacheControl: '3600' })
   if (error) throw new Error(error.message)
-  return path
 }
 
 function toBytes(base64: string): ArrayBuffer {

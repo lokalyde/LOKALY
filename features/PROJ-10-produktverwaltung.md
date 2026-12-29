@@ -193,6 +193,8 @@ Verkäufer:innen stellen Produkte in einem **mehrstufigen Ablauf** ein, nach Vor
 | Pflichtpunkt „Erstes Produkt einstellen“ in der vorhandenen Prüfung „Laden veröffentlichen“ und in den Aufgaben auf „Heute“ | Eine einzige Stelle für Veröffentlichungsregeln (Datenbank) und Aufgaben-Karten (gemeinsame Liste Web/App) | 2026-12-29 |
 | Beim Löschen eines Produkts werden seine Fotoeinträge entfernt; die tägliche Aufräumarbeit löscht die Dateien nach einem Tag | Keine Fotos von gelöschten Produkten in der Ablage; Bestellungen (PROJ-15) speichern ihr eigenes Bild bzw. ihre Angaben | 2026-12-29 |
 | Produktzahlen (online, ausverkauft, ohne Versandangaben) kommen mit dem Laden-Lesen (`shop_editor_state`) | „Heute“, „Shop bearbeiten“ und die App bekommen sie ohne zusätzliche Abfrage | 2026-12-29 |
+| App: „Produkt einstellen“ liegt als Vollbild über den Reitern, der Editor im Reiter „Produkte“ | Ein Ablauf mit „Zurück“/„Weiter“ unten verträgt keine Reiterleiste darunter; der Editor gehört wie „Laden“ in seinen Reiter | 2026-12-29 |
+| App: `expo-camera` wird erst beim Öffnen der Kamera geladen, mit Ausweich auf die Handy-Kamera | Eine ältere App-Version ohne das neue Kamera-Modul stürzt so nicht ab | 2026-12-29 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
@@ -354,7 +356,31 @@ Ergänzungen an Vorhandenem
 - Unit-Tests: alle bestanden (inkl. neuer Tests für Pflichtpunkt und Hinweise).
 - Ganzer Ablauf im Browser (Foto → Name → Kategorie → Material → Preis → Versand → Überprüfen → Veröffentlichen → Liste → Editor → Preis ändern) erfolgreich. Dabei entstand im Test-Laden „Töpferei Holm (Test)“ das Produkt „QA Becher Nordsee“.
 
-**Offen für die App:** Reiter „Produkte“ mit Liste, Ablauf, Editor und Kamera (`expo-camera`).
+**Offen für die App:** Reiter „Produkte“ mit Liste, Ablauf, Editor und Kamera (`expo-camera`) – erledigt, siehe unten.
+
+## Implementation Notes (Frontend, App) – 2026-12-29
+
+**Gebaut (Expo-App, `mobile/`):**
+- Reiter „Produkte“ (ersetzt den Platzhalter aus PROJ-3): Liste wie im Web mit Titelbild, Name, Preis, Grundpreis, Status, „Ab 18“, „Versandangaben fehlen“, Bestand mit − / + direkt in der Liste, Menü (Bearbeiten bzw. Weiter einstellen, Ausblenden/Einblenden, Duplizieren, Löschen mit Rückfrage), Zahlen „online“ und „Stück im Bestand“, leerer Zustand, Ladefehler mit „Erneut versuchen“, Herunterziehen zum Aktualisieren. Gesperrter Laden: Liste nur zum Ansehen.
+- „Produkt einstellen“ als Vollbild über den Reitern (`/produkt-einstellen/<schritt>?id=…`): oben Abschnitt und „Schritt x von y“ mit Fortschrittsbalken und „Speichern und beenden“, unten „Zurück“ und „Weiter“/„Überspringen“/„Veröffentlichen“. Dieselben Fragen, Texte und Prüfregeln wie im Web (gemeinsamer Code in `shared/products/`).
+- Kamera: eigener Kamera-Bildschirm mit `expo-camera` – mehrere Fotos am Stück, jedes wird sofort hochgeladen, Foto-Streifen mit Verwerfen, Kamera wechseln, Zähler „x von 10 Fotos“, „Fertig“. Fotos aus der Galerie (Mehrfachauswahl). Fotos werden auf dem Handy auf 2048 px verkleinert (JPG).
+- Fotos sortieren: gedrückt halten und ziehen, oder Menü „Als Titelfoto“, „Nach vorn“, „Nach hinten“, „Entfernen“ (auch für Bildschirmleser).
+- Vorschau als Produktseite fürs Handy (Fotos zum Wischen, Preis, Verfügbarkeit, Beschreibung, Angaben).
+- Editor (`/produkte/<id>` und `/produkte/<id>/<bereich>`): Bereiche mit Kurzangaben, rote Punkte bei fehlenden Angaben, „Speichern“ je Bereich, Rückfrage „Änderungen verwerfen?“, Fotos und Sichtbarkeit werden sofort gespeichert. Entwürfe öffnen sich in „Produkt einstellen“ an der ersten fehlenden Stelle.
+- Kamera-Berechtigung in der App-Einstellung ergänzt (Text erwähnt jetzt auch Produkte).
+
+**Abweichungen und Entscheidungen:**
+- Die Liste der Editor-Bereiche liegt jetzt gemeinsam für Web und App in `shared/products/areas.ts`.
+- Der App-Editor vergleicht beim Speichern mit dem Stand, den das Formular zeigt. Kommt ein neuerer Stand an, solange noch nichts eingetippt ist (z. B. Bestand gerade in der Liste geändert), zeigt das Formular ihn sofort. Nach „inzwischen geändert“ zeigt es den neuen Stand. So überschreibt ein altes Formular nie neuere Angaben.
+- Die Kamera wird erst beim Öffnen geladen. Fehlt sie in einer älteren App-Version, öffnet sich stattdessen die Kamera des Handys (ein Foto pro Aufruf).
+
+**Geprüft:**
+- `npx tsc --noEmit` und `npx expo lint`: sauber. Website: Typprüfung, Lint (0 Fehler), Unit-Tests (350) bestanden.
+- Zwei vollständige Durchläufe in der App-Vorschau im Handyformat (Playwright, Test-Projekt, Konten danach gelöscht), beide bestanden:
+  1. Keramik: Foto → Name → Kategorie vorausgewählt → Material → Preis → Überprüfen → Vorschau → Veröffentlichen → Liste („Bereit“) → Bestand + → Editor → Preis ändern mit Rückfrage → Duplizieren → Kopie löschen.
+  2. Getränk mit Alkohol: Alkohol-Frage → Lebensmittel-Angaben (Füllmenge, Zutaten, Sulfite, 18 % vol) → Material überspringen → Preis mit Grundpreis 29,00 €/l → „Speichern und beenden“ → Entwurf mit „Ab 18“ in der Liste → öffnet an der richtigen Stelle.
+- Dabei gefunden und behoben: Auswahlfelder meldeten „ausgewählt“ in der Web-Vorschau nicht an Bildschirmleser; nach dem Wechsel zu „Getränke“ sprang „Weiter“ zurück statt vor; der Editor konnte direkt nach einer Bestandsänderung einen älteren Stand zeigen.
+- **Nur auf einem echten Handy prüfbar (für /qa):** Kamera-Bildschirm, Galerie-Auswahl, Ziehen zum Sortieren, Zurück-Wischgeste. Dafür braucht die App einen neuen Entwicklungs-Build, weil `expo-camera` neu ist.
 
 ## QA Test Results
 _To be added by /qa_

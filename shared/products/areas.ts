@@ -1,6 +1,6 @@
-import { asksAlcohol, asksCosmeticQuantity, needsFoodInfo, type Product, type ProductShop, type StepSlug } from '@shared/products/product'
+import { asksAlcohol, asksCosmeticQuantity, needsFoodInfo, type Product, type ProductShop, type StepSlug } from './product'
 
-/** PROJ-10: The areas of the product editor (used by the pages on the server and in the browser). */
+/** PROJ-10: The areas of the product editor (website pages on the server and in the browser, and the app). */
 
 export type EditorArea = 'fotos' | 'name' | 'kategorie' | 'alkohol' | 'lebensmittel' | 'fuellmenge' | 'material' | 'preis' | 'versand' | 'sichtbarkeit'
 

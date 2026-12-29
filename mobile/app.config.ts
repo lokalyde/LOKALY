@@ -57,9 +57,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-image-picker',
       {
-        photosPermission: 'LOKALY braucht Zugriff auf deine Fotos, damit du Bilder für deine Ladenseite auswählen kannst.',
-        cameraPermission: 'LOKALY braucht Zugriff auf die Kamera, damit du Fotos für deine Ladenseite aufnehmen kannst.',
+        photosPermission: 'LOKALY braucht Zugriff auf deine Fotos, damit du Bilder für deine Ladenseite und deine Produkte auswählen kannst.',
+        cameraPermission: 'LOKALY braucht Zugriff auf die Kamera, damit du Fotos für deine Ladenseite und deine Produkte aufnehmen kannst.',
         microphonePermission: false,
+      },
+    ],
+    // PROJ-10: Own camera screen for product photos (several in a row, no video, no sound)
+    [
+      'expo-camera',
+      {
+        cameraPermission: 'LOKALY braucht Zugriff auf die Kamera, damit du Fotos für deine Ladenseite und deine Produkte aufnehmen kannst.',
+        microphonePermission: false,
+        recordAudioAndroid: false,
       },
     ],
     ['expo-splash-screen', { backgroundColor: '#00626d', image: './assets/brand/splash-logo.png', imageWidth: 200 }],

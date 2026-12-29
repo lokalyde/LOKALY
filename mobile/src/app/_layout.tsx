@@ -77,8 +77,10 @@ function AppFrame() {
   // Show the tabs of the current mode (remembered per account, merchants only).
   React.useEffect(() => {
     if (!ready || area === 'anmelden' || area === 'auth' || area === 'konto') return
-    if (mode === 'laden' && fullAccess && area !== '(laden)') router.replace('/heute')
-    if ((mode === 'einkaufen' || !fullAccess) && area === '(laden)') router.replace('/')
+    // "Produkt einstellen" (PROJ-10) lies above the tabs but belongs to "Mein Laden".
+    const inShop = area === '(laden)' || area === 'produkt-einstellen'
+    if (mode === 'laden' && fullAccess && !inShop) router.replace('/heute')
+    if ((mode === 'einkaufen' || !fullAccess) && inShop) router.replace('/')
   }, [ready, mode, area, fullAccess])
 
   // Two-factor: code first (and admins must set it up first) – same rule as the website.
@@ -101,6 +103,7 @@ function AppFrame() {
             <Stack.Screen name="(einkaufen)" />
             <Stack.Protected guard={isMerchant && fullAccess}>
               <Stack.Screen name="(laden)" />
+              <Stack.Screen name="produkt-einstellen" />
             </Stack.Protected>
             <Stack.Protected guard={fullAccess}>
               <Stack.Screen name="konto" />

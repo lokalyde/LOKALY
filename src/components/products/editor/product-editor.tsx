@@ -47,7 +47,7 @@ import { useFlow } from '../flow/flow-context'
 import { FlowStepContent } from '../flow/steps'
 import { editorHref, PRODUCTS_PATH, stepHref } from '../paths'
 import { PreviewDialog } from '../product-preview'
-import { AREA_STEP, AREA_TITLE, editorAreas, type EditorArea } from './areas'
+import { AREA_STEP, AREA_TITLE, editorAreas, type EditorArea } from '@shared/products/areas'
 
 /**
  * PROJ-10: Editor of a published (or hidden) product, like "Shop bearbeiten": a list of

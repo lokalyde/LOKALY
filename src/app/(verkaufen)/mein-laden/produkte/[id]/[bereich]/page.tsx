@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { editorAreas, isEditorArea } from '@/components/products/editor/areas'
+import { editorAreas, isEditorArea } from '@shared/products/areas'
 import { ProductEditorArea } from '@/components/products/editor/product-editor'
 import { editorHref } from '@/components/products/paths'
 import { productShopOf } from '@shared/products/state'
