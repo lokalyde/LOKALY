@@ -1,8 +1,8 @@
 # PROJ-10: Produktverwaltung
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-12-28
-**Last Updated:** 2026-12-28
+**Last Updated:** 2026-12-29
 
 ## Dependencies
 - Requires: PROJ-7 (Ladenseite bearbeiten): Laden, Gewerk, Regeln für „Laden veröffentlichen“, Muster des Editors
@@ -178,13 +178,136 @@ Verkäufer:innen stellen Produkte in einem **mehrstufigen Ablauf** ein, nach Vor
 ### Technical Decisions
 | Decision | Rationale | Date |
 |----------|-----------|------|
-| _To be added by /architecture_ | | |
+| Produkte in eigener Tabelle, Fotos in eigener Tabelle, Dateien in der vorhandenen vertraulichen Ablage `shop-media` (Unterordner „produkte“ im Ordner des Kontos) | Gleiches Muster wie die Laden-Fotos (PROJ-7); Kontolöschung und tägliche Aufräumarbeit greifen ohne neue Ablage | 2026-12-29 |
+| Öffentliche Produktbilder über eine eigene Bild-Adresse der Website (`/produkt-bilder/…`), die bei jedem Abruf prüft: Produkt online, Laden veröffentlicht und aktiv | Wie `/laden-bilder` (PROJ-7): Ausblenden, Löschen und Sperre wirken nach wenigen Minuten auch auf Bilder | 2026-12-29 |
+| Alle Regeln in Datenbank-Funktionen (Anlegen, Speichern je Seite bzw. Bereich, Veröffentlichen, Ausblenden, Duplizieren, Löschen, Bestand), Web und App rufen dieselben auf | Die App hat keinen eigenen Server; Regeln gelten überall gleich und lassen sich nicht umgehen (Muster PROJ-5/7/8) | 2026-12-29 |
+| DHL-Stufe wird nicht gespeichert, sondern bei Bedarf aus Gewicht, Maßen und der aktuellen DHL-Preisliste berechnet (vorhandene Rechenregel aus PROJ-8, gemeinsam für Web, App und Server) | Ändert DHL Preise oder Grenzen, stimmt die Stufe sofort; keine Nacharbeit an allen Produkten | 2026-12-29 |
+| Grundpreis wird berechnet (Preis ÷ Füllmenge, je 1 kg bzw. 1 l), nicht gespeichert | Kann nie veralten, wenn Preis oder Füllmenge geändert werden | 2026-12-29 |
+| Entwurf ab dem ersten hochgeladenen Foto in der Datenbank; jede Seite speichert beim „Weiter“ | Weitermachen auf jedem Gerät; kein leerer Entwurf beim Abbruch vor dem ersten Foto | 2026-12-29 |
+| Gleichzeitiges Bearbeiten: Stand beim Öffnen wird mitgeschickt, die Datenbank meldet „inzwischen geändert“ | Wie „Shop bearbeiten“ (PROJ-7); schützt auch den Bestand, wenn später Käufe ihn ändern | 2026-12-29 |
+| Löschen markiert das Produkt als gelöscht (unsichtbar für alle), statt den Eintrag zu entfernen | Spätere Bestellungen (PROJ-15/16) können auf den Kaufzeitpunkt verweisen; Fotos werden mit dem Eintrag nicht mehr ausgeliefert | 2026-12-29 |
+| Kamera im Web direkt im Browser (Live-Bild im Fenster), Ausweich auf die Kamera des Geräts; in der App `expo-camera` für mehrere Fotos am Stück | Prototyp-Ablauf mit Auslöser und Foto-Streifen; die Bildauswahl der App kann nur ein Foto pro Aufruf aufnehmen | 2026-12-29 |
+| HEIC-Fotos: zuerst der Browser selbst, nur falls er sie nicht öffnen kann, wird ein Umwandler nachgeladen | iPhone-Safari wandelt selbst um; Chrome/Firefox am Computer können HEIC nicht öffnen; der Umwandler ist groß und wird nur bei Bedarf geladen | 2026-12-29 |
+| Pflichtpunkt „Erstes Produkt einstellen“ in der vorhandenen Prüfung „Laden veröffentlichen“ und in den Aufgaben auf „Heute“ | Eine einzige Stelle für Veröffentlichungsregeln (Datenbank) und Aufgaben-Karten (gemeinsame Liste Web/App) | 2026-12-29 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Überblick
+Produkte bekommen eigene Einträge in der Datenbank, ihre Fotos liegen in derselben vertraulichen Bildablage wie die Laden-Fotos. Web und App sprechen mit **denselben Datenbank-Funktionen**, die bei jedem Schritt prüfen: Inhaber:in, aktiver Zugang, alle Regeln der Spec. Die Seiten des Ablaufs und die Bereiche des Editors nutzen dieselben Prüfregeln aus einer gemeinsamen Datei für Web und App. Die Versandgröße rechnet die vorhandene Regel aus PROJ-8 aus, der Grundpreis wird ebenfalls berechnet. Für Kund:innen sind Bilder nur über eine prüfende Bild-Adresse der Website erreichbar, genau wie bei den Laden-Fotos.
+
+### A) Bildschirme und Bausteine
+
+```
+Web: Verkaufs-Bereich → Reiter „Produkte“        App: Reiter „Produkte“
+/mein-laden/produkte
++-- Leerer Zustand „Noch keine Produkte“ + „Produkt einstellen“
++-- Kopf: „Produkte online“, „Stück im Bestand“, Knopf „Produkt einstellen“
++-- Produktliste (neueste zuerst)
+|   +-- Zeile: Titelbild, Name, Preis (+ Grundpreis), Bestand (− / Zahl / +),
+|   |          Status-Plakette (Entwurf · Online · Bereit · Ausverkauft · Ausgeblendet),
+|   |          „Ab 18“, Hinweis „Versandangaben fehlen“
+|   +-- Menü „…“: Bearbeiten · Ausblenden/Einblenden · Duplizieren · Löschen (mit Rückfrage)
++-- Gesperrt-Ansicht: Liste nur zum Ansehen + Sperr-Hinweis
+
+/mein-laden/produkte/neu und /mein-laden/produkte/<id>/einstellen   (Ablauf, Vollbild)
++-- Seitenleiste (ab 1024 px; darunter Zeile „Abschnitt · Schritt X von Y“)
+|   Fotos · Produktdaten · [Varianten: PROJ-11] · Versand (nur bei Versand) · Überprüfen
+|   „Speichern und beenden“, Seitenleiste ein-/ausklappen
++-- Kopf: Zurück, Abschnitt + Schritt
++-- Seite (eine Frage):
+|   Start · Fotos hinzufügen (Kamera-Fenster mit Auslöser, Wechsel, Foto-Streifen) ·
+|   Galerie (Ziehen, Titelbild, Entfernen, Lade-/Fehlerzustand je Foto) ·
+|   Name & Beschreibung · Kategorie-Kacheln · Alkohol Ja/Nein · Lebensmittel-Angaben
+|   (Füllmenge, Zutaten, 14 Allergene, Alkoholgehalt) bzw. Füllmenge Kosmetik ·
+|   Material · Preis & Bestand (Grundpreis-Anzeige) · Versand (Gewicht, Maße →
+|   DHL-Stufe mit Preis) · Überprüfen (Checkliste + Karte) · Fertig
++-- Fußleiste: links „Überspringen“/„Tipps“, rechts „Weiter“ / „Veröffentlichen“
++-- Vorschau-Fenster: Umschalter Computer / Tablet / Handy, Produktseite ohne Wirkung
+
+/mein-laden/produkte/<id>  und  /<id>/<bereich>   (Editor nach Muster „Shop bearbeiten“)
++-- Kartenliste links: Fotos · Name & Beschreibung · Kategorie · Lebensmittel-Angaben ·
+|   Material · Preis & Bestand · Versand · Sichtbarkeit (je mit Zusammenfassung, Warnpunkt)
++-- Bereich rechts: Formular wie im Ablauf, „Speichern“, Rückfrage bei Ungespeichertem,
+    Hinweis „inzwischen geändert – Neu laden?“
+
+Ergänzungen an Vorhandenem
++-- „Heute“ (PROJ-52): Pflichtpunkt „Erstes Produkt einstellen“; Hinweise „X Produkte
+|   ausverkauft“, „X Produkte brauchen Versandangaben“, „Dein Laden hat gerade keine
+|   sichtbaren Produkte.“
++-- „Shop bearbeiten“ (PROJ-7): Liste „Erforderlich zum Veröffentlichen“ mit demselben Punkt
+```
+
+**Wiederverwendet:** Gerüst und Formular-Rahmen von „Shop bearbeiten“, Foto-Raster mit Ziehen (Web `@dnd-kit/react`, App `react-native-sortables`), Foto-Verkleinern, Gewerke-Kacheln, Fenster/Blätter, Lade-Punkte, Euro-Format und DHL-Rechenregel (PROJ-8), Aufgaben-Karten (PROJ-52).
+
+### B) Daten
+
+**Produkt** (neu)
+- Laden, Status (Entwurf, Online, Ausgeblendet), „gelöscht am“ (sonst leer)
+- Name (3–80), Beschreibung (30–2.000), Kategorie (Verweis auf die Gewerke-Liste), Material (bis 60, freiwillig)
+- Preis in Cent (50–1.000.000), Bestand (0–9.999)
+- Alkohol: ja / nein / nicht gefragt; Alkoholgehalt in % vol (nur bei ja)
+- Lebensmittel-Angaben: Füllmenge mit Einheit (g, kg, ml, l), Zutaten (3–1.000), Allergene (Auswahl aus 14) oder „keine Hauptallergene“
+- Versand: Gewicht in g, Länge, Breite, Höhe in cm (verpackt)
+- Zuletzt erreichte Seite des Ablaufs (für „weitermachen“), „zuerst veröffentlicht am“, angelegt/geändert am
+- Nicht gespeichert, sondern berechnet: DHL-Stufe und Preis, Grundpreis, „Ausverkauft“, „Nur noch X“, „Bereit“ (online, aber Laden nicht veröffentlicht)
+
+**Produktfoto** (neu)
+- Produkt, Ablagepfad, Reihenfolge (erstes = Titelbild), Größe, Bildart, Zeitpunkt
+- Höchstens 10 je Produkt; ein Online-Produkt behält immer mindestens 1
+- Dateien in `shop-media`, Ordner des Kontos → Unterordner „produkte“
+
+**Feste Liste der 14 Hauptallergene** (in der gemeinsamen Datei für Web und App, nicht in der Datenbank – sie ist gesetzlich festgelegt)
+
+**Öffentliche Leseschnittstelle für Produkte** (neu, schmal)
+- Liefert nur Produkte, die online und nicht gelöscht sind, aus veröffentlichten, aktiven Läden, und nur öffentliche Felder; dazu die Bild-Adressen
+- Wird von PROJ-12 (Produktseite) und PROJ-13 (Suche) genutzt; PROJ-10 nutzt sie nur für die Bild-Adresse
+
+### C) Abläufe
+1. **Neues Produkt:** Erst wenn das erste Foto hochgeladen ist, legt die Datenbank einen Entwurf an. Bricht die Verkäufer:in vorher ab, entsteht nichts.
+2. **Foto hinzufügen:** Das Gerät verkleinert das Foto (lange Kante 2.048 px, JPG), lädt es in den eigenen Ordner und meldet es bei der Datenbank an, die Anzahl und Zugang prüft. Nicht angemeldete Dateien räumt die vorhandene tägliche Aufräumarbeit weg.
+3. **Weiter / Speichern:** Das Gerät schickt die Werte der Seite bzw. des Bereichs und den Stand beim Öffnen. Die Datenbank prüft die Regeln (auch die Abhängigkeiten von der Kategorie) und meldet „inzwischen geändert“, falls nötig. Bei einem Online-Produkt lassen sich Pflichtangaben nicht leeren.
+4. **Veröffentlichen:** Die Datenbank prüft alle Pflichtangaben (Versandangaben nur, wenn der Laden Versand anbietet), setzt „Online“ und beim ersten Mal „zuerst veröffentlicht am“.
+5. **Kategorie wechseln:** Fallen Lebensmittel- bzw. Alkohol-Angaben weg, leert die Datenbank sie nach der Rückfrage im Gerät; kommen neue Pflichtangaben hinzu, verlangt sie sie vor dem Speichern eines Online-Produkts.
+6. **Ausblenden / Einblenden, Bestand ändern:** eigene kleine Funktionen, sofort wirksam.
+7. **Duplizieren:** Die Datenbank legt einen Entwurf „Kopie von …“ an und kopiert die Foto-Dateien in neue Einträge (damit das Löschen des Originals die Kopie nicht trifft); Bestand 1.
+8. **Löschen:** Das Produkt wird als gelöscht markiert und verschwindet überall; Bild-Adressen antworten „nicht gefunden“.
+9. **Laden veröffentlichen (PROJ-7):** Die vorhandene Prüfung bekommt die Bedingung „mindestens 1 Produkt online“; die gemeinsame Aufgaben-Liste für „Heute“ den Punkt „Erstes Produkt einstellen“ und die Hinweise.
+10. **Öffentlicher Bildabruf:** `/produkt-bilder/<id>` fragt die Datenbank, ob das Foto zu einem Online-Produkt eines veröffentlichten, aktiven Ladens gehört; nur dann liefert die Website es aus (kurze Zwischenspeicherung).
+11. **Eigene Fotos im Ablauf und Editor:** werden der Inhaber:in über kurzlebige, signierte Adressen gezeigt (wie die Laden-Fotos im Editor).
+12. **Sperre / Freigabe entzogen (PROJ-6):** Funktionen lehnen Änderungen ab, Leseschnittstelle und Bild-Adresse liefern nichts mehr, ohne weitere Schritte.
+13. **Konto gelöscht (PROJ-2):** Produkte und Fotoeinträge verschwinden mit dem Laden; die vorhandene Kontolöschung leert den ganzen Ordner in `shop-media`, also auch die Produktfotos.
+
+### D) Technische Entscheidungen (warum)
+- **Gleiche Bausteine wie „Shop bearbeiten“:** Verkäufer:innen kennen die Bedienung schon, und vieles ist fertig und getestet (Fotos, Ziehen, Rückfragen, „inzwischen geändert“).
+- **Prüfende Bild-Adresse statt öffentlicher Ablage:** Ausgeblendete, gelöschte oder gesperrte Produkte sollen auch keine Bilder mehr zeigen. Eine öffentliche Ablage könnte das nicht.
+- **Versandgröße und Grundpreis berechnen statt speichern:** Beides hängt von Werten ab, die sich ändern (DHL-Preise, Preis, Füllmenge). Berechnet ist es immer richtig.
+- **Gelöscht markieren statt entfernen:** Ab PROJ-15 verweisen Bestellungen auf Produkte. Ein echtes Entfernen würde diese Verweise kaputt machen.
+- **Entwurf erst ab dem ersten Foto:** So bleiben keine leeren Entwürfe in der Liste zurück, wenn jemand nur kurz hineinschaut.
+- **Kamera-Fenster im Browser:** Damit sind mehrere Fotos am Stück wie im Prototyp möglich. Wo der Browser das nicht erlaubt, öffnet sich die normale Kamera bzw. Fotoauswahl.
+- **Neue Tabellen mit eigenen Zugriffsregeln:** Die Inhaber:in darf nur ihre eigenen Produkte lesen. Ändern geht nur über die Datenbank-Funktionen. Kund:innen lesen nur über die schmale Leseschnittstelle. **Diese neuen Zugriffsregeln brauchen deine Zustimmung**, bestehende Regeln ändern sich nicht.
+
+### E) Pakete
+- **Web:** `heic-to`, um iPhone-Fotos (HEIC) am Computer zu öffnen. Es wird nur geladen, wenn der Browser das Foto selbst nicht öffnen kann.
+- **App:** `expo-camera`, um mehrere Fotos am Stück mit Auslöser und Foto-Streifen aufzunehmen. Vorhanden und wiederverwendet: `expo-image-picker` (Galerie), `expo-image-manipulator` (Verkleinern), `react-native-sortables` (Ziehen).
+- Sonst nichts Neues.
+
+### F) Arbeitspakete
+1. **/frontend (Web):** Produktliste, Ablauf mit allen Seiten und Vorschau, Kamera-Fenster, Editor mit Bereichen, Ergänzungen auf „Heute“ und in „Shop bearbeiten“
+2. **/frontend (App):** Reiter „Produkte“ mit Liste, Ablauf, Editor, Kamera
+3. **/backend:**
+   - Tabellen für Produkte und Produktfotos mit Zugriffsregeln (**braucht deine Zustimmung**)
+   - Datenbank-Funktionen für Anlegen, Speichern, Veröffentlichen, Ausblenden, Duplizieren, Löschen und Bestand
+   - schmale öffentliche Leseschnittstelle und Bild-Adresse `/produkt-bilder`
+   - Ergänzung von „Laden veröffentlichen“ und der Aufgaben
+   - Erweiterung der täglichen Aufräumarbeit
+
+### G) Manuelle Schritte für den Gründer
+- Datenbank-Änderungen, die Zugriffsregeln anlegen, bestätigst du wie bisher; was der Verbindungsweg ablehnt, führst du im SQL-Editor aus (Anleitung kommt in /backend).
+- Danach in der App einmal den Kamera-Zugriff erlauben, wenn das Handy fragt.
+- Offene Rechtsfragen (Lebensmittel, Kosmetik, Steuersatz) siehe Open Questions. Sie ändern das Design nicht, höchstens die Felder.
 
 ## QA Test Results
 _To be added by /qa_
