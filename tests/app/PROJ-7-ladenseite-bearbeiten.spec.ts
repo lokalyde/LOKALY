@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { addOnlineProduct } from '../support/products'
 
 /**
  * PROJ-7 Ladenseite bearbeiten – App (Expo web preview at phone size, npm run test:e2e:app).
@@ -96,6 +97,8 @@ async function makeSeller(page: Page, key: string) {
     .select('id')
     .single()
   if (shopError) throw shopError
+  // PROJ-10: publishing needs a product online
+  await addOnlineProduct(admin, shop.id)
   // PROJ-9: publishing needs payouts that Stripe accepts (no real Stripe account behind it)
   const { error: payoutError } = await admin
     .from('shop_payouts')

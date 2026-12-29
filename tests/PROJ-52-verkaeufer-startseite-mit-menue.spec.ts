@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { addOnlineProduct } from './support/products'
 import { readOwnShop } from '../shared/shop-editor/client'
 
 /**
@@ -103,6 +104,8 @@ async function makeSeller(key: string, shop: Record<string, unknown> = {}, payou
     .select('id')
     .single()
   if (shopError) throw shopError
+  // PROJ-10: publishing needs a product online
+  await addOnlineProduct(svc, row.id)
   const { error: payoutError } = await svc.from('shop_payouts').insert({
     shop_id: row.id,
     stripe_account_id: `acct_qa${run}${row.id.slice(0, 8)}`,
@@ -163,14 +166,15 @@ test('Obere Leiste: Logo, Reiter mit Markierung, Wechsel-Knopf, Profilbild und M
   await expect(page.getByRole('button', { name: 'Menü', exact: true })).toBeVisible()
 })
 
-test('Reiter: Laden öffnet „Shop bearbeiten“, Produkte zeigt einen leeren Zustand, alter Link „Bestellungen“ führt zu „Heute“', async ({ page }) => {
+test('Reiter: Laden öffnet „Shop bearbeiten“, Produkte zeigt die Produktliste, alter Link „Bestellungen“ führt zu „Heute“', async ({ page }) => {
   const s = await makeSeller('reiter')
   await page.setViewportSize({ width: 1440, height: 900 })
   await signIn(page, s.email)
   await topNav(page).getByRole('link', { name: 'Laden' }).click()
   await expect(page.getByRole('heading', { name: 'Shop bearbeiten' })).toBeVisible({ timeout: 30_000 })
   await page.goto(`${SHOP}/mein-laden/produkte`)
-  await expect(page.getByText('Noch keine Produkte')).toBeVisible({ timeout: 30_000 })
+  // makeSeller adds one online product (PROJ-10), so the list shows it
+  await expect(page.getByText('Becher Nordsee').first()).toBeVisible({ timeout: 30_000 })
   await page.goto(`${SHOP}/mein-laden/bestellungen`)
   await expect.poll(() => { const u = new URL(page.url()); return u.pathname + u.hash }, { timeout: 30_000 }).toBe('/mein-laden#bestellungen')
 })

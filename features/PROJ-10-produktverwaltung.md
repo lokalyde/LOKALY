@@ -509,6 +509,7 @@ Ergänzungen an Vorhandenem
   3. Ebenso: „Enthält dein Produkt Alkohol?“ ohne Wahl (Klick bewirkt nichts), „Überprüfen“ mit fehlender Angabe („Veröffentlichen“ aktiv, Klick bewirkt nichts), Material und Füllmenge (Kosmetik) zeigen „Weiter“ statt „Überspringen“
 - **Ursache:** Der Rahmen des Ablaufs setzt beim Seitenwechsel „bereit“ wieder auf ja, nachdem die Seite selbst „nicht bereit“ gemeldet hat. Die App ist nicht betroffen.
 - **Priority:** Fix before deployment
+- **Behoben (2026-12-29):** Der Rahmen setzt „bereit“ jetzt direkt beim Seitenwechsel zurück (während des Renderns statt in einem nachlaufenden Effekt). Die Tests „Weiter ausgegraut“ und „Überspringen“ laufen in Chrome und Safari normal durch.
 
 #### BUG-2: Nach „Fertig“ in der Kamera bleibt die Seite auf „Fotos hinzufügen“
 - **Severity:** Medium
@@ -518,6 +519,7 @@ Ergänzungen an Vorhandenem
 - **Screenshot:** `/private/tmp/claude-501/s/138893827978/scratchpad/p10qa-kamera-fertig.png`
 - **Ursache:** Die Seite merkt sich die Fotozahl auch, während die Kamera offen ist. Die App hat dieselbe Logik (am Handy bestätigen).
 - **Priority:** Fix before deployment (Kamera ist der Hauptweg am Handy)
+- **Behoben (2026-12-29):** Solange die Kamera offen ist, zählt die Seite die Fotos nicht mit; nach „Fertig“ geht es zur Galerie. Web und App gleich geändert. Test mit Kamera (Chrome) besteht; die App muss noch am iPhone mit neuem Entwicklungs-Build geprüft werden.
 
 #### BUG-3: „Produkte online“ zählt Produkte, die noch niemand sieht
 - **Severity:** Low
@@ -544,11 +546,15 @@ Ergänzungen an Vorhandenem
 - **Steps to Reproduce:** `npm run test:e2e` → PROJ-7/8/9/52-Tests scheitern bei `shop_publish` mit `missing` bzw. finden „Laden veröffentlichen“ nicht
 - **Fix:** In den Test-Helfern vor dem Veröffentlichen ein Produkt online stellen (wie in den Datenbank-Tests aus /backend)
 - **Priority:** Fix before deployment
+- **Behoben (2026-12-29):** Neuer Helfer `tests/support/products.ts` (`addOnlineProduct`), aufgerufen in `makeSeller` von PROJ-7, PROJ-8, PROJ-9, PROJ-52 (Web) und PROJ-7 (App). PROJ-52 „Reiter“ erwartet jetzt die Produktliste statt „Noch keine Produkte“. Ergebnis Chrome: 62/63 (übrig nur das wackelige Foto-Sortieren, siehe BUG-8); App PROJ-7, PROJ-8, PROJ-10: alle bestanden.
 
 #### BUG-8: Safari-Handy-Tests von „Shop bearbeiten“ scheitern (Ursache offen)
 - **Severity:** Medium (vermutlich älter als PROJ-10; Website am Computer und in Chrome in Ordnung)
 - **Steps to Reproduce:** `npx playwright test tests/PROJ-7-ladenseite-bearbeiten.spec.ts tests/PROJ-8-versand-und-abholung.spec.ts --project="Mobile Safari" --workers=1` → u. a. Karte „Versand & Abholung“ nach dem Speichern nicht sichtbar, Reiter „Rechtliches“ nicht klickbar, Datumsfeld nicht ausfüllbar
 - **Priority:** Fix before deployment klären (Test veraltet oder echter Fehler am iPhone)
+- **Geklärt (2026-12-29): Tests veraltet, kein Fehler durch PROJ-10.** Seit PROJ-52 (443ec50, 25.12.) zeigt „Shop bearbeiten“ am Handy entweder die Liste der Karten oder einen offenen Bereich, nicht beides. Die älteren Tests klicken am Handy aber auf Karten bzw. prüfen Karten, während ein Bereich offen ist. Das Speichern selbst klappt („Gespeichert“ erscheint). Stand nach BUG-7: Safari 23/31 in PROJ-7 und PROJ-8. Es scheitern Ladenname, Geschichte, Foto-Sortieren, Sonderzeiten (PROJ-7) sowie Versand, Abholung, Rückfrage und „Laden schon veröffentlicht“ (PROJ-8). Der Laden-Editor im Web ist durch PROJ-10 unverändert.
+- **Foto-Sortieren per Tastatur:** wackelt auch in Chrome (von 2 Läufen 1 bestanden). Der Test drückt die Tasten wohl zu früh.
+- **Nächster Schritt:** Die 8 Tests an die Handy-Ansicht anpassen (vor dem Prüfen der Karten „Zurück zu Shop bearbeiten“ tippen) und den Foto-Test stabil machen. Das blockiert PROJ-10 nicht.
 
 ### Regression
 - **Gesamte Web-Suite** (Chrome + Safari, 390 Tests, 1,1 h): 269 bestanden, 29 fehlgeschlagen, 47 übersprungen, 45 nicht gelaufen (Folge-Tests in Gruppen). Die 29 Fehlschläge erneut einzeln: 25 bleiben.
@@ -556,6 +562,11 @@ Ergänzungen an Vorhandenem
   - **Nicht durch PROJ-10 geänderter Code** (PROJ-10 hat dort nur zwei Textzeilen ergänzt; am alten Stand nicht nachgeprüft): Safari am Handy in „Shop bearbeiten“ (PROJ-7 Ladenname, Geschichte, Sonderzeiten; PROJ-8 Versand, Abholung, Rückfrage, „Laden schon veröffentlicht“), PROJ-7 Foto-Sortieren per Tastatur (beide Browser), PROJ-4 „Falsche Zugangsdaten“ und PROJ-5 „Konto löschen“ (Safari). → eigene Prüfung nötig, siehe BUG-8
   - Einmalig, beim zweiten Lauf bestanden: PROJ-2 (2 Tests), PROJ-10 „Bestand“ (Safari), Zeitüberschreitungen bei langer Laufzeit
 - **Gesamte App-Suite** (35 Tests, 1,5 h): 31 bestanden, 2 fehlgeschlagen (PROJ-7 Veröffentlichen → BUG-7; PROJ-8 Netzwerkfehler beim Anlegen des Testkontos), 2 danach nicht gelaufen
+
+### Nach den Korrekturen (2026-12-29)
+- **PROJ-10 Web:** Chrome 29/29, Safari 25/25 (4 Kamera-Tests nur in Chrome). BUG-1- und BUG-2-Tests laufen normal; BUG-3 bis BUG-5 bleiben als bekannte Fehler markiert.
+- **Ältere Web-Tests PROJ-7/8/9/52 (Chrome):** 62/63. Übrig ist nur das wackelige Foto-Sortieren (BUG-8).
+- **App:** PROJ-7, PROJ-8 und PROJ-10 bestanden (10 Tests). Im App-Test zu PROJ-10 öffnete der Test den Editor, bevor die Antwort auf „Einen mehr“ da war. Daraus folgte die Meldung „inzwischen geändert“. Der Test wartet jetzt darauf. Echte Nutzer:innen sehen das höchstens bei sehr schnellem Tippen; das Formular zeigt dann den neuen Stand und speichert beim zweiten Mal.
 
 ### Summary
 - **Acceptance Criteria:** 41/50 bestanden (8 mit Fehlern, 1 nicht automatisch prüfbar)

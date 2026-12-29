@@ -72,10 +72,17 @@ export function Flow({ slug, initialProduct }: { slug: StepSlug; initialProduct:
     if (initialProduct) setProduct(initialProduct)
   }, [initialProduct, setProduct])
 
-  React.useEffect(() => {
+  // A new page starts "ready" with no error – reset while rendering, so the page's own report
+  // (its effects run before ours) is not overwritten afterwards (QA BUG-1).
+  const [shownSlug, setShownSlug] = React.useState(slug)
+  if (shownSlug !== slug) {
+    setShownSlug(slug)
     setError(null)
     setReady(true)
     setHasAnswer(true)
+  }
+
+  React.useEffect(() => {
     // Screen readers and keyboard users start at the new question.
     heading.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
     window.scrollTo({ top: 0 })

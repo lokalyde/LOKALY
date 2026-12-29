@@ -277,9 +277,9 @@ test('Ablauf: Fotos → Name → Kategorie → Material → Preis → Versand mi
   }
   await next(page).click()
 
-  // Too short: no saving, the problems are shown (greyed-out "Weiter": BUG-1)
+  // Too short: "Weiter" greyed out, the problem is shown
   await fillName(page, 'A', 'zu kurz')
-  await next(page).click()
+  await expect(next(page)).toBeDisabled()
   await expect(page.getByText('Bitte schreib mindestens 3 Zeichen.')).toBeVisible()
   await fillName(page, '   Becher Nordsee   ')
   await expect(next(page)).toBeEnabled()
@@ -290,15 +290,15 @@ test('Ablauf: Fotos → Name → Kategorie → Material → Preis → Versand mi
   await next(page).click()
 
   await expectStep(page, 'Woraus besteht dein Produkt?')
+  await expect(page.getByRole('button', { name: 'Überspringen' })).toBeVisible()
   await page.getByLabel('Material').fill('Steinzeug')
   await next(page).click()
 
   await expectStep(page, 'Was kostet dein Produkt?')
   await expect(page.getByLabel('Bestand (Stück)')).toHaveValue('1')
-  for (const bad of ['0', '5,999', 'abc']) {
+  for (const bad of ['0', '-3', '5,999', 'abc']) {
     await page.getByLabel('Preis').fill(bad)
-    await next(page).click()
-    await expectStep(page, 'Was kostet dein Produkt?')
+    await expect(next(page)).toBeDisabled()
   }
   expect((await productRow(draft.id)).price_cents).toBeNull()
   await page.getByLabel('Preis').fill('5')
@@ -395,21 +395,23 @@ test('Getränk mit Alkohol: Alkohol-Frage, Lebensmittel-Angaben, Grundpreis, „
   await next(page).click()
 
   await expectStep(page, 'Enthält dein Produkt Alkohol?')
+  await expect(next(page)).toBeDisabled()
   await page.getByRole('radio', { name: 'Ja, enthält Alkohol' }).click()
   await next(page).click()
 
   await expectStep(page, 'Angaben zu Lebensmitteln')
+  await expect(next(page)).toBeDisabled()
   await page.getByLabel('Füllmenge').fill('500')
   await page.getByLabel('Zutaten').fill('Holunderblüten, Zucker, Weingeist, Wasser')
   await page.getByRole('checkbox', { name: 'Schwefeldioxid und Sulfite' }).click()
   await page.getByLabel('Alkoholgehalt').fill('90')
-  await next(page).click()
+  await expect(next(page)).toBeDisabled()
   await expect(page.getByText('Bitte gib den Alkoholgehalt von 0,1 bis 80 % vol an.')).toBeVisible()
   await page.getByLabel('Alkoholgehalt').fill('18')
   await next(page).click()
 
   await expectStep(page, 'Woraus besteht dein Produkt?')
-  await next(page).click()
+  await page.getByRole('button', { name: 'Überspringen' }).click()
   await expectStep(page, 'Was kostet dein Produkt?')
   await page.getByLabel('Preis').fill('14,50')
   await expect(page.getByText('Grundpreis: 29,00 €/l')).toBeVisible()
@@ -448,10 +450,11 @@ test('Kategorie ohne Alkohol-Frage: Keramik fragt weder Alkohol noch Lebensmitte
   await next(page).click()
   await expectStep(page, 'Wie viel ist drin?')
   await expect(page.getByText('Bei Cremes, Ölen oder Seifen nach Gewicht oder Inhalt bitte angeben.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Überspringen' })).toBeVisible()
   await page.getByLabel('Füllmenge').fill('100')
   await next(page).click()
   await expectStep(page, 'Woraus besteht dein Produkt?')
-  await next(page).click()
+  await page.getByRole('button', { name: 'Überspringen' }).click()
   await expectStep(page, 'Was kostet dein Produkt?')
   await page.getByLabel('Preis').fill('5,90')
   await expect(page.getByText(/Grundpreis: 59,00 €\/(kg|l)/)).toBeVisible()
@@ -783,7 +786,6 @@ test('Breiten 375, 768, 1440 px: Liste, Ablauf und Editor ohne seitliches Scroll
 // --- Bekannte Fehler aus /qa 2026-12-29 (test.fail: meldet sich, sobald behoben) ------------------
 
 test('BUG-1: „Weiter“ und „Veröffentlichen“ sind ausgegraut, solange eine Pflichtangabe fehlt; optionale Seiten zeigen „Überspringen“', async ({ page }) => {
-  test.fail(true, 'BUG-1: Der Rahmen setzt „bereit“ nach der Seite wieder auf true')
   const s = await makeSeller('bug1')
   const p = await seedProduct(s, 'Becher ohne Material', { draft: true })
   await signIn(page, s.email, `${LIST}/einstellen/material?id=${p.id}`)
@@ -796,7 +798,6 @@ test('BUG-1: „Weiter“ und „Veröffentlichen“ sind ausgegraut, solange ei
 })
 
 test('BUG-1: „Veröffentlichen“ ist ausgegraut, wenn in „Überprüfen“ etwas fehlt', async ({ page }) => {
-  test.fail(true, 'BUG-1')
   const s = await makeSeller('bug1b')
   let p = ok(await s.api.create(await upload(s)))
   p = ok(await s.api.save(p.id, 'name', { name: 'Tasse ohne Preis', description: DESCRIPTION }, p))
@@ -808,7 +809,6 @@ test('BUG-1: „Veröffentlichen“ ist ausgegraut, wenn in „Überprüfen“ e
 
 test('BUG-2: nach „Fertig“ in der Kamera geht es zur Galerie „Deine Fotos“', async ({ browserName }) => {
   test.skip(browserName !== 'chromium', 'Ersatz-Kamera nur in Chrome')
-  test.fail(true, 'BUG-2: die Seite merkt sich die Fotozahl auch bei offener Kamera')
   await withFakeCamera(async (page) => {
     const s = await makeSeller('bug2')
     await takeTwoDiscardOne(page, s)

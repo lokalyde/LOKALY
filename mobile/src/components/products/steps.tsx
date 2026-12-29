@@ -350,10 +350,12 @@ function PhotosStep({ product, register, complete, setError }: StepProps) {
   const full = uploads.room <= 0
   useStep(register, { values: null, ready: count > 0, submit: () => void complete(null) })
 
-  // As soon as a photo is up (and the camera is closed), on to "Deine Fotos".
+  // As soon as a photo is up (and the camera is closed), on to "Deine Fotos". While the camera
+  // is open the count is not remembered, so "Fertig" still moves on (QA BUG-2).
   const seen = React.useRef(count)
   React.useEffect(() => {
-    if (product && count > seen.current && !picker.cameraOpen) go('galerie', 'fotos', product.id)
+    if (picker.cameraOpen) return
+    if (product && count > seen.current) go('galerie', 'fotos', product.id)
     seen.current = count
   }, [count, product, picker.cameraOpen, go])
 

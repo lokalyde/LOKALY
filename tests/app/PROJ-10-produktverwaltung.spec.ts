@@ -190,6 +190,8 @@ test('App: Produkt einstellen, Liste, Bestand, Editor, Duplizieren, Löschen', a
   await expect(page.getByRole('button', { name: /^App Becher Nordsee, Bereit, bearbeiten/ })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Einen mehr' }).click()
   await expect.poll(async () => (await admin.from('products').select('stock').eq('id', productId).single()).data?.stock, { timeout: 30_000 }).toBe(2)
+  // The list keeps the answer (new version) before the editor opens, else its base is old
+  await expect(page.getByRole('button', { name: 'Einen mehr' })).toBeEnabled({ timeout: 30_000 })
 
   // Editor: price
   await page.getByRole('button', { name: /^App Becher Nordsee, Bereit, bearbeiten/ }).click()

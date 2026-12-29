@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { addOnlineProduct } from './support/products'
 import { readOwnShop } from '../shared/shop-editor/client'
 
 /**
@@ -91,6 +92,8 @@ async function makeSeller(key: string, shop: ShopFields = {}): Promise<Seller> {
     .select('id')
     .single()
   if (shopError) throw shopError
+  // PROJ-10: publishing needs a product online
+  await addOnlineProduct(svc, row.id)
   // PROJ-9: publishing needs payouts that Stripe accepts (no real Stripe account behind it)
   const { error: payoutError } = await svc
     .from('shop_payouts')
