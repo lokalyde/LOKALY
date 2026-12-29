@@ -6,6 +6,32 @@ import { testShop } from './test-shop'
 const ready = testShop()
 const paid = ready.payouts
 
+describe('products (PROJ-10)', () => {
+  const counts = (online: number, soldOut = 0, needShipping = 0) => ({ online, soldOut, needShipping })
+
+  it('needs a product online before publishing, leading to the product list', () => {
+    const steps = publishSteps(testShop({ products: counts(0) }))
+    expect(steps.find((s) => s.id === 'produkte')).toMatchObject({ done: false, title: 'Erstes Produkt einstellen', target: { kind: 'produkte' } })
+    expect(taskCards({ kind: 'laden', shop: testShop({ products: counts(0) }) })[0]).toMatchObject({ kind: 'fertigstellen', count: 1 })
+    expect(publishSteps(testShop({ products: counts(1) })).find((s) => s.id === 'produkte')?.done).toBe(true)
+  })
+
+  it('does not check products when the numbers are unknown', () => {
+    expect(publishSteps(testShop()).find((s) => s.id === 'produkte')?.done).toBe(true)
+  })
+
+  it('tells a published shop about missing, sold-out and unshippable products', () => {
+    const kinds = (products: ReturnType<typeof counts>) =>
+      taskCards({ kind: 'laden', shop: testShop({ visibility: 'veroeffentlicht', products }) }).map((c) => c.kind)
+    expect(kinds(counts(0))).toEqual(['keine-produkte'])
+    expect(kinds(counts(3, 2, 1))).toEqual(['ausverkauft', 'versandangaben'])
+    expect(kinds(counts(3))).toEqual([])
+    const [card] = taskCards({ kind: 'laden', shop: testShop({ visibility: 'veroeffentlicht', products: counts(4, 1) }) })
+    expect(card.text).toMatch(/^1 Produkt ist ausverkauft/)
+    expect(card.target).toEqual({ kind: 'produkte' })
+  })
+})
+
 describe('taskCards', () => {
   it('shows only the red lock card when the access was withdrawn', () => {
     const cards = taskCards({ kind: 'gesperrt' })
@@ -62,7 +88,7 @@ describe('taskCards', () => {
 
 describe('publishSteps', () => {
   it('lists every required step in the order of the cards, payouts last', () => {
-    expect(publishSteps(ready).map((s) => s.id)).toEqual(['fotos', 'name', 'geschichte', 'adresse', 'gewerk', 'versand', 'auszahlungen'])
+    expect(publishSteps(ready).map((s) => s.id)).toEqual(['fotos', 'name', 'geschichte', 'adresse', 'gewerk', 'versand', 'produkte', 'auszahlungen'])
     expect(publishSteps(ready).every((s) => s.done)).toBe(true)
   })
 

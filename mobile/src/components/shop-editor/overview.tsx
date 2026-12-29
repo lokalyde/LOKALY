@@ -15,6 +15,7 @@ import {
   sectionSummary,
   SHOP_PATH,
   type EditorResult,
+  type MissingTarget,
   type SectionId,
   type Shop,
 } from '@shared/shop-editor/shop'
@@ -44,6 +45,9 @@ import { DoneBar, SectionFrame } from './frame'
  */
 
 export const openSection = (id: SectionId) => router.push({ pathname: '/laden/[bereich]', params: { bereich: id } })
+
+/** A missing point: a section of the editor, or the products (PROJ-10). */
+const openMissing = (id: MissingTarget) => (id === 'produkte' ? router.push('/produkte') : openSection(id))
 
 /** Loading, errors, locked access; the editor itself only below a loaded shop. */
 export function EditorGate({ children }: { children: React.ReactNode }) {
@@ -135,7 +139,7 @@ function MissingList({ shop, title, className }: { shop: Shop; title: string; cl
         </Text>
       </View>
       {missing.map((m) => (
-        <Pressable key={m.section} onPress={() => openSection(m.section)} accessibilityRole="link" className="flex-row items-center gap-0.5 py-1">
+        <Pressable key={m.section} onPress={() => openMissing(m.section)} accessibilityRole="link" className="flex-row items-center gap-0.5 py-1">
           <Text className="text-base text-ink underline">{m.text}</Text>
           <Icon as={ChevronRight} size={16} className="text-ink" />
         </Pressable>

@@ -8,7 +8,7 @@
 //    have signed in within the last 10 minutes.
 // 4. Trade documents are scheduled for deletion right away (daily cleanup job, PROJ-1).
 // 5. The account is deleted; the profile disappears with it (cascade).
-// 6. Shop pictures in shop-media are removed (PROJ-7; the shop went with the account).
+// 6. Shop pictures and product photos in shop-media are removed (PROJ-7, PROJ-10; the shop went with the account).
 //
 // Answer: 200 { ok: true } or 4xx/5xx { ok: false, error: "<German message>" }.
 
@@ -115,10 +115,13 @@ Deno.serve(async (req) => {
   const { error: deleteError } = await admin.auth.admin.deleteUser(user.id)
   if (deleteError) return reply({ ok: false, error: GENERIC_ERROR }, 500)
 
-  // 6. Shop pictures (PROJ-7): shop and picture entries went with the account. Remove the
-  //    files now; the daily cleanup catches anything left.
-  const { data: media } = await admin.storage.from('shop-media').list(user.id, { limit: 1000 })
-  const mediaPaths = (media ?? []).filter((f) => f.id).map((f) => `${user.id}/${f.name}`)
-  if (mediaPaths.length) await admin.storage.from('shop-media').remove(mediaPaths)
+  // 6. Shop pictures (PROJ-7) and product photos (PROJ-10, subfolder "produkte"): shop,
+  //    products and picture entries went with the account. Remove the files now; the daily
+  //    cleanup catches anything left.
+  for (const folder of [user.id, `${user.id}/produkte`]) {
+    const { data: media } = await admin.storage.from('shop-media').list(folder, { limit: 1000 })
+    const mediaPaths = (media ?? []).filter((f) => f.id).map((f) => `${folder}/${f.name}`)
+    if (mediaPaths.length) await admin.storage.from('shop-media').remove(mediaPaths)
+  }
   return reply({ ok: true })
 })

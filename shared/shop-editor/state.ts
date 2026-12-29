@@ -83,6 +83,8 @@ export interface EditorStateRow {
   today: string
   /** PROJ-8: the central DHL price list (cheapest first), null while there is none. */
   shipping_rates?: ShippingRatesRow | null
+  /** PROJ-10: numbers of the own products */
+  products?: { online: number; sold_out: number; need_shipping: number } | null
 }
 
 export interface ShippingRatesRow {
@@ -167,6 +169,9 @@ export function shopFromState(state: EditorStateRow, urlFor: (path: string) => s
     payouts: payoutsFromRow(s),
     memberSince: s.created_at ?? null,
     location: locationFromRow(s),
+    products: state.products
+      ? { online: state.products.online, soldOut: state.products.sold_out, needShipping: state.products.need_shipping }
+      : undefined,
   }
 }
 

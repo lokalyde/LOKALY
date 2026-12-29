@@ -174,6 +174,8 @@ Verkäufer:innen stellen Produkte in einem **mehrstufigen Ablauf** ein, nach Vor
 | Bestand ist immer eine Zahl; bei 0 „Ausverkauft“ sichtbar, bei 1–5 „Nur noch X verfügbar“ | Kund:innen sehen das Sortiment weiter; kein „unbegrenzt“, weil Anfertigung auf Bestellung ausgeschlossen ist | 2026-12-28 |
 | Beschreibung Pflicht, 30–2.000 Zeichen | Kern von LOKALY: wer hat es wie gemacht; Platz für Pflegehinweise und Maße | 2026-12-28 |
 | Entwürfe im Konto (geräteübergreifend), Preis 0,50–10.000 €, Bestand 0–9.999 | Weitermachen auf jedem Gerät; Mindestbetrag für Kartenzahlung, Obergrenze gegen Tippfehler | 2026-12-28 |
+| Höchstens 500 Produkte pro Laden (gelöschte zählen nicht) | Schutz vor Missbrauch, weit über dem Bedarf eines kleinen Ladens; leicht erhöhbar | 2026-12-29 |
+| Verlangt eine neue Kategorie (oder „Enthält Alkohol“) bei einem veröffentlichten Produkt neue Pflichtangaben, wird es wieder Entwurf und „Produkt einstellen“ öffnet an der fehlenden Stelle | Kund:innen sehen nie ein Lebensmittel ohne Zutaten, Allergene oder Alkoholgehalt; im Editor gäbe es den passenden Bereich sonst erst nach dem Speichern | 2026-12-29 |
 
 ### Technical Decisions
 | Decision | Rationale | Date |
@@ -189,6 +191,8 @@ Verkäufer:innen stellen Produkte in einem **mehrstufigen Ablauf** ein, nach Vor
 | Kamera im Web direkt im Browser (Live-Bild im Fenster), Ausweich auf die Kamera des Geräts; in der App `expo-camera` für mehrere Fotos am Stück | Prototyp-Ablauf mit Auslöser und Foto-Streifen; die Bildauswahl der App kann nur ein Foto pro Aufruf aufnehmen | 2026-12-29 |
 | HEIC-Fotos: zuerst der Browser selbst, nur falls er sie nicht öffnen kann, wird ein Umwandler nachgeladen | iPhone-Safari wandelt selbst um; Chrome/Firefox am Computer können HEIC nicht öffnen; der Umwandler ist groß und wird nur bei Bedarf geladen | 2026-12-29 |
 | Pflichtpunkt „Erstes Produkt einstellen“ in der vorhandenen Prüfung „Laden veröffentlichen“ und in den Aufgaben auf „Heute“ | Eine einzige Stelle für Veröffentlichungsregeln (Datenbank) und Aufgaben-Karten (gemeinsame Liste Web/App) | 2026-12-29 |
+| Beim Löschen eines Produkts werden seine Fotoeinträge entfernt; die tägliche Aufräumarbeit löscht die Dateien nach einem Tag | Keine Fotos von gelöschten Produkten in der Ablage; Bestellungen (PROJ-15) speichern ihr eigenes Bild bzw. ihre Angaben | 2026-12-29 |
+| Produktzahlen (online, ausverkauft, ohne Versandangaben) kommen mit dem Laden-Lesen (`shop_editor_state`) | „Heute“, „Shop bearbeiten“ und die App bekommen sie ohne zusätzliche Abfrage | 2026-12-29 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
@@ -327,6 +331,30 @@ Ergänzungen an Vorhandenem
 - Pflichtpunkt „Erstes Produkt einstellen“ und die Hinweise auf „Heute“ (ausverkauft, Versandangaben fehlen, keine sichtbaren Produkte) werden in **/backend** gebaut: Sie brauchen Produktzahlen aus der Datenbank und ändern gemeinsamen Code von Web und App (PROJ-52).
 - Im Editor tragen die Bereiche die Fragen-Überschriften aus „Produkt einstellen“ (z. B. „Wie heißt dein Produkt?“), damit beides gleich aussieht und nur einmal gepflegt wird.
 - App (Expo) folgt nach /backend.
+
+## Implementation Notes (Backend) – 2026-12-29
+
+**Datenbank (Migration `20261229100000_products.sql`, im Test-Projekt eingespielt):**
+- Tabellen `products` und `product_images` mit Zugriffsregeln (vom Gründer freigegeben): Lesen nur Inhaber:in bei aktivem Zugang und Admins; Schreiben nur über die Funktionen.
+- Bildablage: neue Regel zum Hochladen in `shop-media/<konto>/produkte/`; die Lösch-Prüfung und die tägliche Aufräumarbeit kennen jetzt auch Produktfotos.
+- Funktionen für Verkäufer:innen: `product_list`, `product_state`, `product_create`, `product_save`, `product_add_image`, `product_remove_image`, `product_reorder_images`, `product_publish`, `product_set_hidden`, `product_set_stock`, `product_duplicate`, `product_delete`. Alle Regeln der Spec werden dort geprüft (Längen, Preis, Bestand, Kategorie aus der Gewerke-Liste, 14 Allergene, Füllmenge je Einheit, Alkoholgehalt, Versandmaße, DHL-Größe, 10 Fotos, 500 Produkte, „inzwischen geändert“).
+- Für Kund:innen: `public_product` (schmale Leseschnittstelle für PROJ-12/13) und `public_product_image`; neue Bild-Adresse `/produkt-bilder/<id>`.
+- `shop_publish` verlangt mindestens 1 Produkt online; `shop_editor_state` liefert `products` (online, ausverkauft, ohne Versandangaben).
+
+**Anschluss Web und App:**
+- „Heute“: Pflichtpunkt „Erstes Produkt einstellen“ im Band „Deine nächsten Schritte“ und in „Laden fertigstellen“; bei veröffentlichtem Laden Karten „Keine sichtbaren Produkte“, „Ausverkauft“, „Versandangaben fehlen“ (führen zur Produktliste).
+- „Shop bearbeiten“ (Web und App): „Mindestens ein Produkt online“ in der Liste der fehlenden Punkte, führt zur Produktliste bzw. zum Reiter „Produkte“ der App.
+- Kontolöschung (Website und App-Funktion `delete-account`, Version 9) entfernt auch die Produktfotos.
+- Editor: Wird ein Produkt durch eine neue Kategorie wieder Entwurf, öffnet sich „Produkt einstellen“ an der fehlenden Stelle.
+- Fehler beim Bauen gefunden und behoben: Die Seite eines Editor-Bereichs rief eine reine Browser-Hilfsfunktion auf dem Server auf (jetzt in `editor/areas.ts`).
+
+**Tests:**
+- `src/lib/products/products.db.test.ts`: 14 Tests gegen die Test-Datenbank (eigene Produkte, fremde Produkte, Ordner-Regel, Regeln, Konflikt, Lebensmittel, Veröffentlichen, Versand, Fotos inkl. Obergrenze, Ausblenden, Bestand, Duplizieren, öffentliche Bilder, Laden-Veröffentlichung, gesperrter Laden) – alle bestanden.
+- Laden-Tests PROJ-7/8/9 angepasst (Test-Läden bekommen ein Online-Produkt): 31 bestanden.
+- Unit-Tests: alle bestanden (inkl. neuer Tests für Pflichtpunkt und Hinweise).
+- Ganzer Ablauf im Browser (Foto → Name → Kategorie → Material → Preis → Versand → Überprüfen → Veröffentlichen → Liste → Editor → Preis ändern) erfolgreich. Dabei entstand im Test-Laden „Töpferei Holm (Test)“ das Produkt „QA Becher Nordsee“.
+
+**Offen für die App:** Reiter „Produkte“ mit Liste, Ablauf, Editor und Kamera (`expo-camera`).
 
 ## QA Test Results
 _To be added by /qa_

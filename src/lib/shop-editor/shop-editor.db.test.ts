@@ -91,6 +91,16 @@ async function makeSeller(name: string, shopName: string, city = 'Lübeck'): Pro
   const client = createClient(URL_, PUB, opts)
   const { error: signInError } = await client.auth.signInWithPassword({ email, password })
   if (signInError) throw signInError
+  // PROJ-10: publishing a shop needs at least one product online
+  const { error: productError } = await svc.from('products').insert({
+    shop_id: shop.id,
+    status: 'online',
+    name: 'Becher QA',
+    description: 'Handgedrehter Becher aus Steinzeug, nur für den Test.',
+    category: 'keramik',
+    price_cents: 1500,
+  })
+  if (productError) throw productError
   return { id, client, shopId: shop.id, appId: app.id }
 }
 

@@ -21,6 +21,7 @@ import {
   Store,
   Tags,
   Truck,
+  Package,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -290,6 +291,7 @@ const STEP_ICON: Record<PublishStep['id'], LucideIcon> = {
   adresse: MapPin,
   gewerk: Hammer,
   versand: Truck,
+  produkte: Package,
   auszahlungen: Landmark,
 }
 

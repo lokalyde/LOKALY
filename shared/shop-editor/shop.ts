@@ -92,6 +92,15 @@ export interface Shop {
   memberSince?: string | null
   /** PROJ-7 "Ort" (2026-12-25): map point and what is around the shop; missing = empty */
   location?: ShopLocation
+  /** PROJ-10: numbers of the own products; missing = not known (no check) */
+  products?: ShopProductCounts
+}
+
+/** PROJ-10: How many products are online, sold out or lack shipping data. */
+export interface ShopProductCounts {
+  online: number
+  soldOut: number
+  needShipping: number
 }
 
 // --- Sections ------------------------------------------------------------------------
@@ -162,8 +171,11 @@ export const cover = (shop: Pick<Shop, 'images'>) => gallery(shop)[0] ?? null
 
 // --- Publishing ------------------------------------------------------------------------
 
+/** Where a missing point is fixed: a section of "Shop bearbeiten" or the products (PROJ-10). */
+export type MissingTarget = SectionId | 'produkte'
+
 export interface Missing {
-  section: SectionId
+  section: MissingTarget
   text: string
 }
 
@@ -184,6 +196,7 @@ export function missingForPublish(shop: Shop): Missing[] {
   if (gallery(shop).length === 0) missing.push({ section: 'fotos', text: 'Mindestens ein Foto als Titelfoto' })
   if (!shop.mainCraft) missing.push({ section: 'gewerk', text: 'Haupt-Gewerk' })
   if (!hasDeliveryOption(shop.shipping)) missing.push({ section: 'versand', text: 'Versand oder Abholung' })
+  if (shop.products && shop.products.online === 0) missing.push({ section: 'produkte', text: 'Mindestens ein Produkt online' })
   if (payoutsMissing(shop.payouts)) missing.push({ section: 'auszahlungen', text: 'Auszahlungen' })
   return missing
 }

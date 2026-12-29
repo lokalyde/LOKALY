@@ -86,6 +86,16 @@ async function makeSeller(key: string): Promise<Seller> {
   if (up.error) throw up.error
   const { error: imageError } = await client.rpc('shop_add_image', { p_kind: 'galerie', p_path: path })
   if (imageError) throw imageError
+  // PROJ-10: publishing a shop needs at least one product online
+  const { error: productError } = await svc.from('products').insert({
+    shop_id: shop.id,
+    status: 'online',
+    name: 'Becher QA',
+    description: 'Handgedrehter Becher aus Steinzeug, nur für den Test.',
+    category: 'keramik',
+    price_cents: 1500,
+  })
+  if (productError) throw productError
   return { id, client, shopId: shop.id, account: `acct_qa${run}${key}` }
 }
 

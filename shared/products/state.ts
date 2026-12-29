@@ -156,6 +156,8 @@ export function productErrorResult(word: string | null, product?: Product): Prod
       return { ok: false, code: 'invalid', message: 'Bitte prüfe deine Eingaben.' }
     case 'invalid_file':
       return { ok: false, code: 'regel', message: 'Das Foto ist nicht richtig angekommen. Bitte versuche es erneut.' }
+    case 'products_full':
+      return { ok: false, code: 'regel', message: 'Du hast schon 500 Produkte. Lösch ein Produkt, bevor du ein neues einstellst.' }
     case 'photos_full':
       return { ok: false, code: 'regel', message: `Du kannst höchstens ${PHOTOS_MAX} Fotos zeigen.` }
     case 'needs_photo':

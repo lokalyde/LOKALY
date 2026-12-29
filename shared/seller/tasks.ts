@@ -7,9 +7,18 @@ import { missingForPublish, type SectionId, type Shop } from '../shop-editor/sho
  */
 
 /** Where a task leads: a section of "Shop bearbeiten" or the payouts in the account settings. */
-export type TaskTarget = { kind: 'shop'; section: SectionId } | { kind: 'auszahlungen' } | { kind: 'kontakt' }
+export type TaskTarget = { kind: 'shop'; section: SectionId } | { kind: 'auszahlungen' } | { kind: 'kontakt' } | { kind: 'produkte' }
 
-export type TaskKind = 'gesperrt' | 'zahlungen-gestoppt' | 'auszahlungen-pausiert' | 'stripe-braucht' | 'fertigstellen' | 'veroeffentlichen'
+export type TaskKind =
+  | 'gesperrt'
+  | 'zahlungen-gestoppt'
+  | 'auszahlungen-pausiert'
+  | 'stripe-braucht'
+  | 'fertigstellen'
+  | 'veroeffentlichen'
+  | 'keine-produkte'
+  | 'ausverkauft'
+  | 'versandangaben'
 
 export interface TaskCard {
   kind: TaskKind
@@ -35,7 +44,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 /** One step of "Erforderlich zum Veröffentlichen". */
 export interface PublishStep {
-  id: 'name' | 'adresse' | 'geschichte' | 'fotos' | 'gewerk' | 'versand' | 'auszahlungen'
+  id: 'name' | 'adresse' | 'geschichte' | 'fotos' | 'gewerk' | 'versand' | 'produkte' | 'auszahlungen'
   title: string
   done: boolean
   /** Short hint when the step is open (e.g. "noch 40 Zeichen") */
@@ -50,18 +59,19 @@ const STEP_TITLES: Record<PublishStep['id'], string> = {
   adresse: 'Adresse',
   gewerk: 'Gewerk',
   versand: 'Versand und Abholung',
+  produkte: 'Erstes Produkt einstellen',
   auszahlungen: 'Auszahlungen einrichten',
 }
 
 /** Order of the steps (same as the cards in "Shop bearbeiten", payouts last). */
-const STEP_ORDER: PublishStep['id'][] = ['fotos', 'name', 'geschichte', 'adresse', 'gewerk', 'versand', 'auszahlungen']
+const STEP_ORDER: PublishStep['id'][] = ['fotos', 'name', 'geschichte', 'adresse', 'gewerk', 'versand', 'produkte', 'auszahlungen']
 
 /** All steps needed for publishing, each with its state. */
 export function publishSteps(shop: Shop): PublishStep[] {
   const missing = missingForPublish(shop)
   return STEP_ORDER.map((id) => {
     const open = missing.find((m) => m.section === id)
-    const target: TaskTarget = id === 'auszahlungen' ? { kind: 'auszahlungen' } : { kind: 'shop', section: id }
+    const target: TaskTarget = id === 'auszahlungen' ? { kind: 'auszahlungen' } : id === 'produkte' ? { kind: 'produkte' } : { kind: 'shop', section: id }
     const step: PublishStep = { id, title: STEP_TITLES[id], done: !open, target }
     if (open && id === 'geschichte') {
       const rest = /noch (\d+)/.exec(open.text)?.[1]
@@ -118,6 +128,8 @@ export function taskCards(state: SellerShopState): TaskCard[] {
     })
   }
 
+  if (published && shop.products) cards.push(...productCards(shop.products))
+
   if (!published) {
     const open = openSteps(shop)
     if (open.length > 0) {
@@ -141,6 +153,23 @@ export function taskCards(state: SellerShopState): TaskCard[] {
 }
 
 export const REQUIRED_HINT = 'Für die Veröffentlichung erforderlich'
+
+/** PROJ-10: Hints about the products of a published shop. */
+function productCards(products: NonNullable<Shop['products']>): TaskCard[] {
+  const cards: TaskCard[] = []
+  const target: TaskTarget = { kind: 'produkte' }
+  if (products.online === 0) {
+    cards.push({ kind: 'keine-produkte', title: 'Keine sichtbaren Produkte', text: 'Dein Laden hat gerade keine sichtbaren Produkte.', urgent: true, target })
+  } else if (products.soldOut > 0) {
+    const text = products.soldOut === 1 ? '1 Produkt ist ausverkauft. Füll den Bestand auf, damit Kund:innen es wieder bestellen können.' : `${products.soldOut} Produkte sind ausverkauft. Füll den Bestand auf, damit Kund:innen sie wieder bestellen können.`
+    cards.push({ kind: 'ausverkauft', title: 'Ausverkauft', text, urgent: false, target })
+  }
+  if (products.needShipping > 0) {
+    const text = products.needShipping === 1 ? '1 Produkt braucht noch Gewicht und Maße für den Versand.' : `${products.needShipping} Produkte brauchen noch Gewicht und Maße für den Versand.`
+    cards.push({ kind: 'versandangaben', title: 'Versandangaben fehlen', text, urgent: false, target })
+  }
+  return cards
+}
 
 /** "2 Schritte offen" */
 export const openStepsLabel = (n: number) => `${plural(n, 'Schritt', 'Schritte')} offen`
@@ -202,6 +231,7 @@ export const STEP_CARDS: Record<PublishStep['id'], { title: string; text: string
   adresse: { title: 'Adresse angeben', text: 'Damit man dich vor Ort findet' },
   gewerk: { title: 'Gewerk wählen', text: 'Woran du in deiner Werkstatt arbeitest' },
   versand: { title: 'Versand und Abholung festlegen', text: 'Wie deine Produkte ankommen' },
+  produkte: { title: 'Erstes Produkt einstellen', text: 'Zeig, was du in deiner Werkstatt herstellst' },
   auszahlungen: { title: 'Auszahlungen einrichten', text: 'Damit dein Geld bei dir ankommt' },
 }
 

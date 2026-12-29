@@ -8,8 +8,6 @@ import {
   alcoholText,
   allergenName,
   AGE_LABEL,
-  asksAlcohol,
-  asksCosmeticQuantity,
   basePriceText,
   categoryName,
   missingForPublish,
@@ -17,10 +15,10 @@ import {
   productShipping,
   quantityText,
   READY_HINT,
+  resumeStep,
   shownStatus,
   STATUS_LABEL,
   tierText,
-  needsFoodInfo,
   type Product,
   type ProductShop,
   type StepSlug,
@@ -47,61 +45,15 @@ import { cn } from '@/lib/utils'
 import { FORM_ID, type StepProps } from '../flow/flow'
 import { useFlow } from '../flow/flow-context'
 import { FlowStepContent } from '../flow/steps'
-import { editorHref, PRODUCTS_PATH } from '../paths'
+import { editorHref, PRODUCTS_PATH, stepHref } from '../paths'
 import { PreviewDialog } from '../product-preview'
+import { AREA_STEP, AREA_TITLE, editorAreas, type EditorArea } from './areas'
 
 /**
  * PROJ-10: Editor of a published (or hidden) product, like "Shop bearbeiten": a list of
  * areas with a short summary; each area opens on its own page with "Speichern". The pages
  * reuse the questions of "Produkt einstellen".
  */
-
-export type EditorArea = 'fotos' | 'name' | 'kategorie' | 'alkohol' | 'lebensmittel' | 'fuellmenge' | 'material' | 'preis' | 'versand' | 'sichtbarkeit'
-
-const AREA_TITLE: Record<EditorArea, string> = {
-  fotos: 'Fotos',
-  name: 'Name und Beschreibung',
-  kategorie: 'Kategorie',
-  alkohol: 'Alkohol',
-  lebensmittel: 'Lebensmittel-Angaben',
-  fuellmenge: 'Füllmenge',
-  material: 'Material',
-  preis: 'Preis und Bestand',
-  versand: 'Versand',
-  sichtbarkeit: 'Sichtbarkeit',
-}
-
-/** Which step of "Produkt einstellen" an area shows. */
-const AREA_STEP: Partial<Record<EditorArea, StepSlug>> = {
-  fotos: 'galerie',
-  name: 'name',
-  kategorie: 'kategorie',
-  alkohol: 'alkohol',
-  lebensmittel: 'lebensmittel',
-  fuellmenge: 'fuellmenge',
-  material: 'material',
-  preis: 'preis',
-  versand: 'versand',
-}
-
-/** The areas this product has (food data only for food, shipping only if the shop ships). */
-export function editorAreas(product: Pick<Product, 'category'>, shop: Pick<ProductShop, 'shipEnabled'>): EditorArea[] {
-  const c = product.category
-  return [
-    'fotos',
-    'name',
-    'kategorie',
-    ...(asksAlcohol(c) && !needsFoodInfo(c) ? (['alkohol'] as const) : []),
-    ...(needsFoodInfo(c) ? (['lebensmittel'] as const) : []),
-    ...(asksCosmeticQuantity(c) ? (['fuellmenge'] as const) : []),
-    ...(!needsFoodInfo(c) ? (['material'] as const) : []),
-    'preis',
-    ...(shop.shipEnabled ? (['versand'] as const) : []),
-    'sichtbarkeit',
-  ]
-}
-
-export const isEditorArea = (value: string): value is EditorArea => Object.hasOwn(AREA_TITLE, value)
 
 /** The step a missing point belongs to, as an area of the editor. */
 const areaOfStep = (step: StepSlug): EditorArea => (step === 'galerie' ? 'fotos' : (step as EditorArea))
@@ -280,6 +232,9 @@ export function ProductEditorArea({ product: initial, area }: { product: Product
     }
     setProduct(result.value)
     setDirty(false)
+    // A new category or "Enthält Alkohol" can ask for more: the product waits as a draft
+    // until it is complete, and "Produkt einstellen" opens at the missing page.
+    if (result.value.status === 'entwurf') return router.push(stepHref(resumeStep(result.value, shop), result.value.id))
     setSaved(true)
     router.push(overview)
     router.refresh()
