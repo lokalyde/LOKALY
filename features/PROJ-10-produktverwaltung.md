@@ -1,6 +1,6 @@
 # PROJ-10: Produktverwaltung
 
-## Status: In Progress
+## Status: In Review
 **Created:** 2026-12-28
 **Last Updated:** 2026-12-29
 
@@ -383,7 +383,186 @@ Ergänzungen an Vorhandenem
 - **Nur auf einem echten Handy prüfbar (für /qa):** Kamera-Bildschirm, Galerie-Auswahl, Ziehen zum Sortieren, Zurück-Wischgeste. Dafür braucht die App einen neuen Entwicklungs-Build, weil `expo-camera` neu ist.
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-12-29
+**App URL:** http://localhost:3000 (Entwicklungsserver, Supabase-Testprojekt) und App-Vorschau im Browser (http://localhost:8099, Handyformat)
+**Tester:** QA Engineer (AI)
+**Browser:** Chrome (Computer) und Safari (iPhone 13, WebKit); Firefox nicht geprüft
+**Bildschirmbreiten:** 375, 768 und 1440 px – Liste, Ablauf und Editor ohne seitliches Scrollen (E2E)
+
+### Automatische Tests
+- **Unit-Tests:** gesamte Vitest-Suite 350 bestanden, 45 übersprungen (Datenbank-Tests nur mit `DB_TESTS=1`)
+- **Datenbank-Tests:** `src/lib/products/products.db.test.ts` 14/14 bestanden
+- **Neue E2E-Tests Web:** `tests/PROJ-10-produktverwaltung.spec.ts` – 29 Tests, davon 6 als bekannte Fehler markiert (`test.fail`, melden sich, sobald behoben). Chrome 29/29, Safari (iPhone) 25/25 (4 nur am Computer: Kamera, Seitenleiste, Breiten)
+- **Neue E2E-Tests App:** `tests/app/PROJ-10-produktverwaltung.spec.ts` – 4/4 (Keramik-Ablauf mit Liste, Bestand, Editor, Duplizieren, Löschen; Getränk mit Alkohol; gesperrter Laden; Änderung von außen nach Neuladen sichtbar)
+- **Kamera im Web:** mit Ersatz-Kamera in Chrome geprüft (Auslöser, Wechsel, Streifen, Verwerfen, sofortiges Hochladen)
+- **Regression:** siehe unten
+
+### Acceptance Criteria Status
+
+#### Einstieg und Produktliste (3/4)
+- [x] Leerer Zustand „Noch keine Produkte“ mit Erklärung und „Produkt einstellen“ (Web und App)
+- [ ] Liste mit Titelbild, Name, Preis, Bestand, Status, neueste zuerst, Knopf oben – alles da, aber „Produkte online“ zählt auch Produkte, die nur „Bereit“ sind → BUG-3
+- [x] Unveröffentlichter Laden: Status „Bereit“ mit „Sichtbar, sobald dein Laden veröffentlicht ist“
+- [x] „Produkt einstellen“ öffnet die Startseite „Stelle dein Produkt ein“ mit „Loslegen“
+
+#### Ablauf allgemein (5/6)
+- [x] Seitenleiste ab 1024 px (Fotos · Produktdaten · Versand nur bei Versand · Überprüfen) mit Kurzfassung („1 Foto“); darunter Zeile „Abschnitt · Schritt X von Y“
+- [ ] „Weiter“ ist nicht ausgegraut, wenn eine Pflichtangabe fehlt → BUG-1 (gespeichert wird trotzdem nichts Falsches)
+- [x] „Zurück“ behält alle Eingaben
+- [x] Abschnitt in der Seitenleiste anklicken springt dorthin
+- [x] „Speichern und beenden“ speichert einen Entwurf, Liste zeigt „Entwurf“; Weitermachen in Web und App
+- [x] Ein Entwurf öffnet auf der ersten Seite, auf der noch etwas fehlt
+
+#### Fotos (6/8, 1 nicht automatisch prüfbar)
+- [x] „Kamera öffnen“, „Dateien auswählen“, „Das erste Foto wird dein Titelbild.“, Zähler „X von 10 Fotos“
+- [x] Kamera im Browser: Auslöser, Kamera wechseln, Streifen mit Verwerfen, Zähler, „Fertig“; jedes Foto lädt sofort hoch (Chrome mit Ersatz-Kamera). App-Kamera (`expo-camera`) nur am Handy prüfbar
+- [ ] Nicht automatisch geprüft: Ausweichen auf die Geräte-Kamera ohne Kamerazugriff und „Erneut versuchen“ bei abgebrochenem Upload (Code vorhanden) → bitte einmal am iPhone probieren
+- [x] Nur Bilder: eine Textdatei wird mit Hinweis abgelehnt, das Foto übernommen; 15-MB-Grenze per Unit-Test
+- [x] 10 Fotos: Knöpfe ausgegraut, „Maximum erreicht“
+- [ ] Mit mindestens 1 Foto geht es zur Galerie – mit „Dateien auswählen“ ja, nach „Fertig“ in der Kamera nicht → BUG-2
+- [x] Galerie: „Titelbild“, Umsortieren per Menü, Entfernen (Ziehen im Web nur von Hand geprüft)
+- [x] Letztes Foto entfernt → zurück zu „Fotos hinzufügen“
+
+#### Produktdaten (6/8)
+- [x] Name 3–80 und Beschreibung 30–2.000 Pflicht; zu kurz wird nicht gespeichert, Meldung erscheint
+- [x] Kategorie-Kacheln, Gewerk des Ladens vorausgewählt
+- [x] Alkohol-Frage nur bei Getränken und Lebensmitteln; sonst gilt das Produkt als nicht alkoholisch
+- [x] Lebensmittel-Angaben: Füllmenge, Zutaten, Allergene, Alkoholgehalt 0,1–80 (90 wird abgelehnt)
+- [ ] Naturkosmetik: Seite „Wie viel ist drin?“ mit Hinweis – aber ohne Knopf „Überspringen“ → BUG-1
+- [x] Grundpreis auf Preis-Seite, in Überprüfen und Liste („14,50 € · 29,00 €/l“)
+- [ ] Material freiwillig – aber ohne Knopf „Überspringen“ → BUG-1
+- [x] Preis 0,50–10.000 € („0“, „5,999“, „abc“ werden nicht gespeichert, „5“ wird 5,00 €), Bestand Standard 1
+
+#### Versand (4/4)
+- [x] Seite „Wie wird es verschickt?“ mit Gewicht und Maßen (verpackt)
+- [x] Sofort DHL-Stufe mit Preis und „Das zahlen Kund:innen für den Versand.“ (Regeln wie PROJ-8)
+- [x] Zu groß für DHL: Hinweis „nur zur Abholung bestellbar“, „Weiter“ möglich, da der Laden auch Abholung anbietet
+- [x] Nur Abholung: kein Abschnitt und keine Seite „Versand“
+
+#### Überprüfen und Veröffentlichen (3/4)
+- [x] Checkliste mit Fotos, Name, Kategorie, Preis mit Grundpreis, Bestand, Alkohol, Versandstufe, daneben Karte mit „Ab 18“
+- [x] Vorschau mit Computer / Tablet / Handy, inkl. Material, Verfügbarkeit („Nur noch 1 verfügbar“), Alkoholgehalt, Allergene
+- [x] „Veröffentlichen“ → „Dein Produkt ist bereit. Sichtbar wird es, sobald …“ (bzw. „ist online“), mit „Zu meinen Produkten“ und „Weiteres Produkt einstellen“
+- [ ] Fehlt etwas, ist „Veröffentlichen“ nicht ausgegraut (ein Klick bewirkt nichts) → BUG-1
+
+#### Bearbeiten (3/4)
+- [ ] Editor mit Bereichen und eigenem „Speichern“ – bei Lebensmitteln und Getränken fehlt der Bereich „Material“, obwohl der Ablauf danach fragt → BUG-5
+- [x] „Änderungen verwerfen?“ beim Verlassen mit Ungespeichertem
+- [x] Online-Produkt: Änderung sofort gespeichert; leerer Name lässt sich nicht speichern
+- [x] Bestand in der Liste mit − / + und Zahlenfeld; bei 0 „Ausverkauft“
+
+#### Ausblenden, Duplizieren, Löschen (3/3)
+- [x] Ausblenden → „Ausgeblendet“, für Kund:innen weg (auch die Bild-Adresse), Einblenden macht es wieder sichtbar
+- [x] Duplizieren → Entwurf „Kopie von …“ mit eigenen Foto-Kopien und Bestand 1, öffnet sich sofort
+- [x] Löschen mit „Produkt löschen? Das lässt sich nicht rückgängig machen.“, danach weg (als gelöscht markiert)
+
+#### Bestand und Kennzeichnungen (3/3)
+- [x] Bestand 0: „Ausverkauft“; „Heute“ zeigt „1 Produkt ist ausverkauft …“
+- [x] Bestand 1–5: „Nur noch X verfügbar“ (Vorschau)
+- [x] Alkohol: „Ab 18“ in Überprüfen, Karte, Vorschau und Liste (Web und App)
+
+#### Laden veröffentlichen (2/2)
+- [x] „Erstes Produkt einstellen“ fehlt ohne Produkt (Veröffentlichen wird abgelehnt) und ist mit dem ersten Produkt „Erledigt“
+- [x] Veröffentlichter Laden ohne sichtbares Produkt bleibt online, „Heute“ zeigt „Dein Laden hat gerade keine sichtbaren Produkte.“
+
+#### Zugang und Sperre (2/3)
+- [x] Abgemeldet → Anmeldung; ohne freigegebenen Laden wie im übrigen Verkaufs-Bereich
+- [x] Gesperrt: Liste nur zum Ansehen mit Sperr-Hinweis, kein „Produkt einstellen“, keine Aktionen, Bestand gesperrt; Editor und Ablauf führen zur Liste; Kund:innen sehen nichts (Web und App)
+- [ ] Fremdes Produkt per Adresse: wird abgelehnt (nichts gezeigt, nichts geändert), aber die Website leitet still zur Liste statt „Dieses Produkt gibt es nicht.“ zu zeigen (die App zeigt die Meldung) → BUG-4
+
+#### App (1/1 in der Vorschau)
+- [x] Gleicher Ablauf, gleiche Liste, gleicher Editor; Änderungen von außen nach dem Neuladen sichtbar
+- [ ] Nur am echten Handy prüfbar (neuer Entwicklungs-Build wegen `expo-camera`): Kamera-Bildschirm, Galerie-Auswahl, Ziehen zum Sortieren, Zurück-Wischgeste
+
+**Gesamt:** 41 von 50 Kriterien bestanden, 8 mit Fehlern, 1 nicht automatisch prüfbar.
+
+### Edge Cases Status
+- [x] Zwei Geräte bearbeiten dasselbe: „Das Produkt wurde inzwischen geändert …“, nichts wird überschrieben
+- [x] Kategorie gewechselt (Lebensmittel → Keramik): Rückfrage, danach sind Lebensmittel- und Alkohol-Angaben weg
+- [x] Preis mit 3 Nachkommastellen, negativ, „0“ oder Text: abgelehnt (Oberfläche und Datenbank)
+- [x] Name nur aus Leerzeichen: abgelehnt; HTML/Skript im Namen wird als reiner Text gespeichert und angezeigt (kein `dangerouslySetInnerHTML`)
+- [x] Abbrechen auf der Startseite oder vor dem ersten Foto: kein Entwurf
+- [x] DHL-Preise nicht abrufbar, Laden schaltet Versand später ein: Regeln per Unit-Test („Preis gerade nicht verfügbar“, „Versandangaben fehlen“)
+- [x] Deaktiviertes Gewerk: die Datenbank nimmt nur aktive Gewerke an (Datenbank-Test); Hinweis in der Oberfläche nicht geprüft
+- [ ] Nicht automatisch geprüft: Verbindung bricht beim Upload ab, sehr große HEIC-Fotos vom iPhone (Ausrichtung) → bitte einmal am iPhone probieren
+- [ ] Erst mit PROJ-15/16 prüfbar: Produkt mit Bestellungen löschen, Bestand sinkt durch einen Kauf
+
+### Security Audit Results
+- [x] Abgemeldet: Seiten leiten zur Anmeldung, Funktionen `product_*` für Gäste gesperrt (42501), Tabellen nicht lesbar
+- [x] Kund:in ohne Laden: `no_shop` bzw. `not_found`, sieht keine Produkte
+- [x] Fremde Produkte: alle 10 Funktionen (lesen, speichern, Bestand, ausblenden, veröffentlichen, duplizieren, löschen, Foto hinzufügen, entfernen, sortieren) antworten `not_found`
+- [x] Direkte Tabellen-Zugriffe (anlegen, ändern, löschen) abgelehnt (42501); signierte Adresse für fremde Foto-Dateien nicht erhältlich
+- [x] Dateien: fremde, bereits benutzte und zu tiefe Pfade abgelehnt (`invalid_file`), auch beim Duplizieren; HTML als Bild getarnt wird schon beim Hochladen abgelehnt
+- [x] Bild-Adresse `/produkt-bilder/<id>` liefert nur Fotos online sichtbarer Produkte veröffentlichter, aktiver Läden (200 → 404 nach Ausblenden)
+- [x] Eingaben: Grenzen für Preis, Bestand, Kategorie, Allergene und Seiten werden in der Datenbank geprüft
+- [x] Supabase-Sicherheitshinweise: nichts Neues zu PROJ-10 (Funktionen mit Inhaber-Prüfung sind gewollt)
+- [ ] Keine Mengenbremse: 60 Bestandsänderungen in 0,8 Sekunden gingen alle durch → BUG-6 (Low)
+
+### Bugs Found
+
+#### BUG-1: „Weiter“ und „Veröffentlichen“ nicht ausgegraut, „Überspringen“ fehlt (Web)
+- **Severity:** Medium
+- **Steps to Reproduce:**
+  1. „Produkt einstellen“ → Foto → Seite „Wie heißt dein Produkt?“, Name „A“ eingeben
+  2. Expected: „Weiter“ ausgegraut. Actual: „Weiter“ aktiv; ein Klick zeigt die Meldung, speichert aber nichts
+  3. Ebenso: „Enthält dein Produkt Alkohol?“ ohne Wahl (Klick bewirkt nichts), „Überprüfen“ mit fehlender Angabe („Veröffentlichen“ aktiv, Klick bewirkt nichts), Material und Füllmenge (Kosmetik) zeigen „Weiter“ statt „Überspringen“
+- **Ursache:** Der Rahmen des Ablaufs setzt beim Seitenwechsel „bereit“ wieder auf ja, nachdem die Seite selbst „nicht bereit“ gemeldet hat. Die App ist nicht betroffen.
+- **Priority:** Fix before deployment
+
+#### BUG-2: Nach „Fertig“ in der Kamera bleibt die Seite auf „Fotos hinzufügen“
+- **Severity:** Medium
+- **Steps to Reproduce:**
+  1. „Produkt einstellen“ → „Loslegen“ → „Kamera öffnen“ → Foto aufnehmen → „Fertig“
+  2. Expected: Galerie „Deine Fotos“. Actual: Die Seite „Füge Fotos hinzu“ bleibt, das Foto ist nicht zu sehen, nur „1 von 10 Fotos“ und „Weiter“
+- **Screenshot:** `/private/tmp/claude-501/s/138893827978/scratchpad/p10qa-kamera-fertig.png`
+- **Ursache:** Die Seite merkt sich die Fotozahl auch, während die Kamera offen ist. Die App hat dieselbe Logik (am Handy bestätigen).
+- **Priority:** Fix before deployment (Kamera ist der Hauptweg am Handy)
+
+#### BUG-3: „Produkte online“ zählt Produkte, die noch niemand sieht
+- **Severity:** Low
+- **Steps to Reproduce:** Laden nicht veröffentlicht, 2 veröffentlichte Produkte → Liste zeigt „2 Produkte online“, die Zeilen aber „Bereit“. Expected: 0 online (bzw. „2 bereit“). Web und App.
+- **Priority:** Fix in next sprint
+
+#### BUG-4: Fremdes Produkt per Adresse ohne Meldung (Web)
+- **Severity:** Low
+- **Steps to Reproduce:** Als Verkäufer:in B `/mein-laden/produkte/<id von A>` öffnen → still zur eigenen Liste. Expected: „Dieses Produkt gibt es nicht.“ (wie in der App). Sicherheit ist nicht betroffen.
+- **Priority:** Nice to have
+
+#### BUG-5: Editor ohne Bereich „Material“ bei Lebensmitteln und Getränken
+- **Severity:** Low
+- **Steps to Reproduce:** Lebensmittel mit Material „Glas mit Schraubdeckel“ einstellen → Editor zeigt „Lebensmittel-Angaben“, aber kein „Material“. Expected: wie im Ablauf änderbar. Web und App (gemeinsame Liste der Bereiche).
+- **Priority:** Fix in next sprint
+
+#### BUG-6: Keine Mengenbremse für die Produkt-Funktionen
+- **Severity:** Low
+- **Steps to Reproduce:** 60 Aufrufe `product_set_stock` in 0,8 Sekunden → alle angenommen. Obergrenzen (10 Fotos, 500 Produkte) begrenzen den Schaden; unbenutzte Uploads räumt die tägliche Aufräumarbeit weg. Wie PROJ-9 BUG-3 gemeinsam lösen.
+- **Priority:** Fix in next sprint
+
+#### BUG-7: Ältere E2E-Tests veröffentlichen Läden ohne Produkt (Regressions-Suite rot)
+- **Severity:** High (blockiert die Freigabe, weil die Regressions-Suite nicht grün ist; das Verhalten der Website ist richtig)
+- **Steps to Reproduce:** `npm run test:e2e` → PROJ-7/8/9/52-Tests scheitern bei `shop_publish` mit `missing` bzw. finden „Laden veröffentlichen“ nicht
+- **Fix:** In den Test-Helfern vor dem Veröffentlichen ein Produkt online stellen (wie in den Datenbank-Tests aus /backend)
+- **Priority:** Fix before deployment
+
+#### BUG-8: Safari-Handy-Tests von „Shop bearbeiten“ scheitern (Ursache offen)
+- **Severity:** Medium (vermutlich älter als PROJ-10; Website am Computer und in Chrome in Ordnung)
+- **Steps to Reproduce:** `npx playwright test tests/PROJ-7-ladenseite-bearbeiten.spec.ts tests/PROJ-8-versand-und-abholung.spec.ts --project="Mobile Safari" --workers=1` → u. a. Karte „Versand & Abholung“ nach dem Speichern nicht sichtbar, Reiter „Rechtliches“ nicht klickbar, Datumsfeld nicht ausfüllbar
+- **Priority:** Fix before deployment klären (Test veraltet oder echter Fehler am iPhone)
+
+### Regression
+- **Gesamte Web-Suite** (Chrome + Safari, 390 Tests, 1,1 h): 269 bestanden, 29 fehlgeschlagen, 47 übersprungen, 45 nicht gelaufen (Folge-Tests in Gruppen). Die 29 Fehlschläge erneut einzeln: 25 bleiben.
+  - **Durch PROJ-10 (BUG-7):** Ältere Tests veröffentlichen einen Laden ohne Produkt, was seit PROJ-10 gewollt abgelehnt wird (`missing`): PROJ-7 „Veröffentlichen“, „Gleicher Name“, „Zugang entzogen“, „Konto gelöscht“; PROJ-8 „Veröffentlichen mit einer Option“; PROJ-9 „Stripe braucht etwas“; PROJ-52 „Heute: alles erledigt“ – jeweils in Chrome und Safari. In der App ebenso PROJ-7 „Sonderzeiten … Veröffentlichen“.
+  - **Nicht durch PROJ-10 geänderter Code** (PROJ-10 hat dort nur zwei Textzeilen ergänzt; am alten Stand nicht nachgeprüft): Safari am Handy in „Shop bearbeiten“ (PROJ-7 Ladenname, Geschichte, Sonderzeiten; PROJ-8 Versand, Abholung, Rückfrage, „Laden schon veröffentlicht“), PROJ-7 Foto-Sortieren per Tastatur (beide Browser), PROJ-4 „Falsche Zugangsdaten“ und PROJ-5 „Konto löschen“ (Safari). → eigene Prüfung nötig, siehe BUG-8
+  - Einmalig, beim zweiten Lauf bestanden: PROJ-2 (2 Tests), PROJ-10 „Bestand“ (Safari), Zeitüberschreitungen bei langer Laufzeit
+- **Gesamte App-Suite** (35 Tests, 1,5 h): 31 bestanden, 2 fehlgeschlagen (PROJ-7 Veröffentlichen → BUG-7; PROJ-8 Netzwerkfehler beim Anlegen des Testkontos), 2 danach nicht gelaufen
+
+### Summary
+- **Acceptance Criteria:** 41/50 bestanden (8 mit Fehlern, 1 nicht automatisch prüfbar)
+- **Bugs Found:** 8 total (0 critical, 1 high, 3 medium, 4 low)
+- **Security:** Pass (nur fehlende Mengenbremse, Low)
+- **Production Ready:** NO – BUG-7 (Regressions-Suite rot); dazu treffen BUG-1 und BUG-2 den Hauptablauf am Handy
+- **Recommendation:** BUG-7, BUG-1 und BUG-2 beheben, BUG-8 klären, danach `/qa PROJ-10` erneut; App einmal am iPhone mit neuem Entwicklungs-Build prüfen
 
 ## Deployment
 _To be added by /deploy_
