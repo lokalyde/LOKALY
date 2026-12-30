@@ -555,6 +555,12 @@ Ergänzungen an Vorhandenem
 - **Geklärt (2026-12-29): Tests veraltet, kein Fehler durch PROJ-10.** Seit PROJ-52 (443ec50, 25.12.) zeigt „Shop bearbeiten“ am Handy entweder die Liste der Karten oder einen offenen Bereich, nicht beides. Die älteren Tests klicken am Handy aber auf Karten bzw. prüfen Karten, während ein Bereich offen ist. Das Speichern selbst klappt („Gespeichert“ erscheint). Stand nach BUG-7: Safari 23/31 in PROJ-7 und PROJ-8. Es scheitern Ladenname, Geschichte, Foto-Sortieren, Sonderzeiten (PROJ-7) sowie Versand, Abholung, Rückfrage und „Laden schon veröffentlicht“ (PROJ-8). Der Laden-Editor im Web ist durch PROJ-10 unverändert.
 - **Foto-Sortieren per Tastatur:** wackelt auch in Chrome (von 2 Läufen 1 bestanden). Der Test drückt die Tasten wohl zu früh.
 - **Nächster Schritt:** Die 8 Tests an die Handy-Ansicht anpassen (vor dem Prüfen der Karten „Zurück zu Shop bearbeiten“ tippen) und den Foto-Test stabil machen. Das blockiert PROJ-10 nicht.
+- **Behoben (2026-12-30):**
+  - Am Handy tippen die Tests auf den Pfeil „Zurück zu Shop bearbeiten“ und, wo nötig, auf den Reiter „Services“. Am Computer klicken sie wie bisher direkt auf die Karte.
+  - Die Rückfrage beim Verlassen wird am Handy über den Pfeil geprüft. Auch der Pfeil fragt bei ungespeicherten Änderungen nach.
+  - Drei Tests versuchen es erneut, wenn ein Tippen kurz nach dem Laden verloren geht: Sonderzeiten nach dem Neuladen, Reiterwechsel nach dem Zurück und Admin-Anmeldung in PROJ-8.
+  - Der Foto-Test wartet, bis das Titelfoto feststeht, und drückt die Tasten mit kleinen Pausen.
+  - Ergebnis Safari: PROJ-7 und PROJ-8 31/31. Das ergibt sich aus einem Lauf mit 30/31 und einer Wiederholung der übrigen Tests. Foto-Test Chrome: 3/3.
 
 ### Regression
 - **Gesamte Web-Suite** (Chrome + Safari, 390 Tests, 1,1 h): 269 bestanden, 29 fehlgeschlagen, 47 übersprungen, 45 nicht gelaufen (Folge-Tests in Gruppen). Die 29 Fehlschläge erneut einzeln: 25 bleiben.

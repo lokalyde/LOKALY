@@ -193,6 +193,14 @@ async function save(page: Page) {
 
 const main = (page: Page) => page.getByRole('main')
 
+/** Phone (since PROJ-52): an open section fills the screen; the arrow leads back to the cards. */
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 1024
+const backArrow = (page: Page) => page.getByRole('link', { name: 'Zurück zu Shop bearbeiten' })
+/** Shows the card list: on the phone via the arrow, on the computer it is always there. */
+async function backToCards(page: Page) {
+  if (isPhone(page)) await backArrow(page).click()
+}
+
 
 test.beforeAll(async () => {
   test.skip(!IS_TEST || !SECRET, 'nur gegen die Testumgebung')
@@ -334,13 +342,14 @@ test('Ladenname: 2–80 Zeichen, Rückfrage beim Verlassen, Protokoll und Admin-
   await expect(page.getByText('Der Name braucht mindestens 2 Zeichen.')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByLabel('Ladenname')).toHaveAttribute('maxlength', '80')
   await page.getByLabel('Ladenname').fill(`Neue Töpferei ${run}`)
-  // Unsaved: leaving for another card asks first
-  await page.getByRole('link', { name: /^Geschichte / }).click()
+  // Unsaved: leaving asks first (computer: another card; phone: the arrow back to the cards)
+  await (isPhone(page) ? backArrow(page) : page.getByRole('link', { name: /^Geschichte / })).click()
   await expect(page.getByRole('alertdialog', { name: 'Änderungen verwerfen?' })).toBeVisible()
   await page.getByRole('button', { name: 'Weiter bearbeiten' }).click()
   await save(page)
   await expect(page.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 30_000 })
-  // The card on the left shows the new name
+  // The card shows the new name
+  await backToCards(page)
   await expect(page.getByRole('link', { name: new RegExp(`^Ladenname Neue Töpferei ${run}`) })).toBeVisible({ timeout: 30_000 })
   const row = await shopRow(s)
   expect(row.name).toBe(`Neue Töpferei ${run}`)
@@ -404,6 +413,8 @@ test('Geschichte: 150–3000 Zeichen mit Zähler; HTML und Adressen bleiben rein
   await expect(page.getByText('Gespeichert', { exact: true })).toBeVisible({ timeout: 30_000 })
   expect((await shopRow(s)).story).toBe(text.trim())
   await page.reload()
+  await expect(page.getByRole('heading', { name: 'Erzähl deine Geschichte', level: 1 })).toBeVisible({ timeout: 60_000 })
+  await backToCards(page)
   const cards = page.getByRole('complementary', { name: 'Bereiche deines Ladens' })
   await expect(cards.getByRole('link', { name: /^Geschichte <script>alert\(1\)<\/script>/ })).toBeVisible({ timeout: 60_000 })
   await expect(cards.locator('a[href^="http"]')).toHaveCount(0)
@@ -420,6 +431,8 @@ async function addPhotos(page: Page, files: { name: string; mimeType: string; bu
 }
 
 test('Fotos: hinzufügen, Titelfoto, Reihenfolge per Menü und Tastatur, Entfernen mit Nachrücken', async ({ page }) => {
+  // Many uploads and waits for the cover: more than the default 30 s on a busy machine
+  test.setTimeout(120_000)
   const s = await makeSeller('fotos')
   await signIn(page, s.email)
   await openSection(page, 'fotos', 'Fotos von Laden und Werkstatt')
@@ -446,12 +459,17 @@ test('Fotos: hinzufügen, Titelfoto, Reihenfolge per Menü und Tastatur, Entfern
   await page.getByRole('button', { name: 'Aktionen für Foto 1 von 3, Titelfoto' }).click()
   await page.getByRole('menuitem', { name: 'Nach hinten' }).click()
   await expect.poll(async () => (await images(s))[1]?.id, { timeout: 30_000 }).toBe(third)
-  // Keyboard: pick up photo 2, move it left, drop it – it is the cover again
-  await expect(page.getByText('Fotos von Laden und Werkstatt').first()).toBeVisible()
+  // Keyboard: pick up photo 2, move it left, drop it – it is the cover again.
+  // First the cover follows place 1 (second step), so the tiles no longer change under the keys.
+  await expect.poll(async () => (await images(s)).map((i) => i.is_cover), { timeout: 30_000 }).toEqual([true, false, false])
+  await expect(page.getByRole('button', { name: 'Foto 2 von 3', exact: true })).toBeVisible()
+  await page.waitForTimeout(500)
   const tile = page.getByRole('button', { name: 'Foto 2 von 3', exact: true })
   await tile.focus()
   await page.keyboard.press('Space')
+  await page.waitForTimeout(300)
   await page.keyboard.press('ArrowLeft')
+  await page.waitForTimeout(300)
   await page.keyboard.press('Space')
   await expect.poll(async () => (await images(s))[0]?.id, { timeout: 30_000 }).toBe(third)
   // The cover follows the first place in a second step (image-sections.tsx)
@@ -671,7 +689,11 @@ test('Sonderzeiten: Einzeltag, Urlaub, Überschneidung, Vergangenes, höchstens 
   expect((await svc.from('shop_special_days').insert(rows)).error).toBeNull()
   await page.reload()
   await expect(page.getByText('30 von 30 kommenden Einträgen')).toBeVisible({ timeout: 60_000 })
-  await page.getByRole('button', { name: 'Einzeltag hinzufügen' }).click()
+  // After reloading, a tap before the page is interactive is lost (WebKit): try until the window opens
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Einzeltag hinzufügen' }).click()
+    await expect(dialog.getByLabel('Datum')).toBeVisible({ timeout: 3_000 })
+  }).toPass({ timeout: 30_000 })
   await dialog.getByLabel('Datum').fill(berlinDay(70))
   await dialog.getByRole('button', { name: 'Speichern' }).click()
   await expect(dialog.getByText(/höchstens 30 kommende Sonderzeiten/)).toBeVisible()

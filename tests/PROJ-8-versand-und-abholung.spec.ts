@@ -109,6 +109,21 @@ async function makeSeller(key: string, shop: ShopFields = {}): Promise<Seller> {
 const shopRow = async (s: Seller) => (await svc.from('shops').select('*').eq('id', s.shopId).single()).data!
 const main = (page: Page) => page.getByRole('main')
 
+/** Phone (since PROJ-52): an open section fills the screen; the arrow leads back to the cards. */
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 1024
+const backArrow = (page: Page) => page.getByRole('link', { name: 'Zurück zu Shop bearbeiten' })
+/** Shows the card "Versand & Abholung": on the phone via the arrow and the tab "Services". */
+async function backToCards(page: Page) {
+  if (!isPhone(page)) return
+  await backArrow(page).click()
+  // Right after the way back a tap can be lost: try until the tab is chosen
+  const tab = page.getByRole('tab', { name: 'Services' })
+  await expect(async () => {
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 2_000 })
+  }).toPass({ timeout: 60_000 })
+}
+
 /** PROJ-7 redesign: "Shop bearbeiten" lives in the seller area (PROJ-52). */
 const EDITOR = '/mein-laden/shop'
 /** Card "Versand & Abholung" in the column on the left (tab "Services"). */
@@ -252,6 +267,7 @@ test('Versand: DHL-Preise nur zur Ansicht, Pflicht „versandfertig“, Lieferze
   expect(await shopRow(s)).toMatchObject({
     ship_enabled: true, ship_ready_from: 1, ship_ready_to: 2, ship_extra_item_cents: 150, ship_free_from_cents: 4990, ship_warensendung: false,
   })
+  await backToCards(page)
   await expect(shippingCard(page, /Nur Versand \(DHL\)/)).toBeVisible({ timeout: 60_000 })
 
   // Reloading shows the saved values in euros
@@ -289,6 +305,7 @@ test('Abholung: Adresse und Öffnungszeiten aus der Ladenseite, „abholbereit�
   // Shown as plain text after reloading
   await openShipping(page)
   await expect(page.getByLabel(/Hinweis zur Abholung/)).toHaveValue(html)
+  await backToCards(page)
   await expect(shippingCard(page, /Nur Abholung/)).toBeVisible({ timeout: 60_000 })
 
   // Link to the opening hours section
@@ -302,15 +319,24 @@ test('Ungespeicherte Änderungen: Rückfrage beim Verlassen', async ({ page }) =
   await signIn(page, s.email)
   await openShipping(page)
   await pickupSwitch(page).click()
-  // Leaving for another card asks first
+  // Leaving asks first (computer: another card; phone: the arrow back to the cards)
   const kontakt = page.getByRole('link', { name: /^Kontakt / })
-  await page.getByRole('tab', { name: 'Rechtliches' }).click()
-  await kontakt.click()
+  const leave = async () => {
+    if (isPhone(page)) return backArrow(page).click()
+    await page.getByRole('tab', { name: 'Rechtliches' }).click()
+    await kontakt.click()
+  }
+  await leave()
   await expect(page.getByRole('alertdialog', { name: 'Änderungen verwerfen?' })).toBeVisible()
   await page.getByRole('button', { name: 'Weiter bearbeiten' }).click()
   await expect(pickupSwitch(page)).toHaveAttribute('aria-checked', 'true')
-  await kontakt.click()
+  await (isPhone(page) ? backArrow(page) : kontakt).click()
   await page.getByRole('alertdialog').getByRole('button', { name: /verwerfen/i }).click()
+  if (isPhone(page)) {
+    await expect(page).toHaveURL(/\/mein-laden\/shop$/, { timeout: 30_000 })
+    await page.getByRole('tab', { name: 'Rechtliches' }).click()
+    await kontakt.click()
+  }
   await expect(page).toHaveURL(/\/mein-laden\/shop\/kontakt$/, { timeout: 30_000 })
   expect((await shopRow(s)).pickup_enabled).toBe(false)
 })
@@ -373,6 +399,7 @@ test('Laden schon vor PROJ-8 veröffentlicht: bleibt online, zeigt „Fehlt noch
   await expect(page.getByText('Lieferung in 2–3 Werktagen')).toBeVisible()
   await save(page)
   await saved(page)
+  await backToCards(page)
   await expect(shippingCard(page, /Nur Versand \(DHL\)/)).toBeVisible({ timeout: 60_000 })
 })
 
@@ -460,10 +487,13 @@ test('Admin-Startseite zeigt, wann die DHL-Preise zuletzt aktualisiert wurden', 
   created.push(data.user.id)
   admins.push(data.user.id)
   await page.goto(ADMIN + '/')
-  await page.getByLabel('E-Mail-Adresse').fill(email)
-  await page.getByLabel('Passwort', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
-  await expect(page).toHaveURL(/\/zwei-faktor-einrichten/, { timeout: 60_000 })
+  // Typing before the page is interactive can be lost in WebKit: try again until it signs in
+  await expect(async () => {
+    await page.getByLabel('E-Mail-Adresse').fill(email)
+    await page.getByLabel('Passwort', { exact: true }).fill(password)
+    await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
+    await expect(page).toHaveURL(/\/zwei-faktor-einrichten/, { timeout: 10_000 })
+  }).toPass({ timeout: 60_000 })
   const key = page.getByLabel('Schlüssel', { exact: true })
   await expect(async () => {
     await page.getByRole('button', { name: /Schlüssel anzeigen/ }).click({ timeout: 2000 })
