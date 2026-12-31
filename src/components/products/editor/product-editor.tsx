@@ -78,6 +78,8 @@ function summary(area: EditorArea, p: Product, shop: ProductShop): string {
       return p.quantity ? quantityText(p.quantity) : 'Keine Angabe'
     case 'material':
       return p.material || 'Keine Angabe'
+    case 'tags':
+      return p.tags.length ? p.tags.map((t) => `#${t}`).join(' ') : 'Keine Tags'
     case 'preis': {
       const price = p.priceCents !== null ? formatEuro(p.priceCents) : 'Ohne Preis'
       return `${price} · ${p.stock ?? 0} Stück`

@@ -15,6 +15,7 @@ export interface ProductRow {
   description: string | null
   category: string | null
   material: string | null
+  tags?: string[] | null
   price_cents: number | null
   stock: number | null
   alcohol: boolean | null
@@ -55,6 +56,7 @@ export function productFromRow(row: ProductRow, urlFor: (path: string) => string
     description: row.description ?? '',
     category: row.category,
     material: row.material ?? '',
+    tags: row.tags ?? [],
     priceCents: row.price_cents,
     stock: row.stock,
     alcohol: row.alcohol,
@@ -108,6 +110,8 @@ export function stepBase(product: Product, step: string): Record<string, unknown
       return { quantity: product.quantity }
     case 'material':
       return { material: product.material }
+    case 'tags':
+      return { tags: product.tags }
     case 'preis':
       return { priceCents: product.priceCents, stock: product.stock }
     case 'versand':

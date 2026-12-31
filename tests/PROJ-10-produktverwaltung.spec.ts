@@ -204,7 +204,39 @@ async function startWithPhoto(page: Page) {
 async function fillName(page: Page, name: string, description = DESCRIPTION) {
   await expectStep(page, 'Wie heißt dein Produkt?')
   await page.getByLabel('Produktname').fill(name)
-  await page.getByLabel('Beschreibung').fill(description)
+  // The description opens below the name once the name has 3 characters (prototype 2026-12-30).
+  if (name.trim().length >= 3) await page.getByLabel('Beschreibung').fill(description)
+}
+
+/** Page "Tags" (optional): adds the given tags by typing and Enter, or skips. */
+async function passTags(page: Page, tags: string[] = []) {
+  await expectStep(page, 'Welche Tags passen zu deinem Produkt?')
+  for (const tag of tags) {
+    await page.getByLabel('Tag eingeben').fill(tag)
+    await page.getByLabel('Tag eingeben').press('Enter')
+  }
+  await page.getByRole('button', { name: tags.length ? 'Weiter' : 'Überspringen', exact: true }).click()
+}
+
+/**
+ * "Maße und DHL-Größe wählen": the questions open by themselves the first time. Each wheel is a
+ * spin button that takes typed numbers (prototype wheels).
+ */
+async function setParcel(page: Page, { l, b, h, kg }: { l: number; b: number; h: number; kg: string }) {
+  const dialog = page.getByRole('dialog')
+  if (!(await dialog.isVisible())) await page.getByRole('button', { name: /Maße und DHL-Größe wählen|Ändern/ }).click()
+  await expect(dialog).toBeVisible({ timeout: 10_000 })
+  const start = dialog.getByRole('button', { name: 'Los geht’s' })
+  if (await start.isVisible()) await start.click()
+  for (const [label, value] of [['Länge', String(l)], ['Breite', String(b)], ['Höhe', String(h)], ['Gewicht', kg]] as const) {
+    const wheel = dialog.getByRole('spinbutton', { name: label })
+    await wheel.focus()
+    await page.keyboard.type(value)
+    await expect(wheel).toHaveAttribute('aria-valuenow', value.replace(',', '.'))
+    await dialog.getByRole('button', { name: 'Weiter', exact: true }).click()
+  }
+  await dialog.getByRole('button', { name: 'Fertig' }).click()
+  await expect(dialog).toBeHidden()
 }
 
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)
@@ -304,11 +336,19 @@ test('Ablauf: Fotos → Name → Kategorie → Material → Preis → Versand mi
   await page.getByLabel('Preis').fill('5')
   await next(page).click()
 
+  // Tags: typed (first letter capital, "#" dropped), the same twice is refused, a suggestion adds one
+  await expectStep(page, 'Welche Tags passen zu deinem Produkt?')
+  await expect(page.getByRole('button', { name: 'Überspringen' })).toBeVisible()
+  await page.getByLabel('Tag eingeben').fill('#handgemacht')
+  await page.getByLabel('Tag eingeben').press('Enter')
+  await page.getByLabel('Tag eingeben').fill('Handgemacht,')
+  await expect(page.getByText('Diesen Tag gibt es schon.')).toBeVisible()
+  await page.getByRole('button', { name: 'Ostholstein hinzufügen' }).click()
+  await expect(page.getByText('2 von 10 Tags')).toBeVisible()
+  await next(page).click()
+
   await expectStep(page, 'Wie wird es verschickt?')
-  await page.getByLabel('Gewicht (verpackt)').fill('600')
-  await page.getByLabel('Länge').fill('20')
-  await page.getByLabel('Breite').fill('15')
-  await page.getByLabel('Höhe').fill('10')
+  await setParcel(page, { l: 20, b: 15, h: 10, kg: '0,6' })
   await expect(page.getByText(/Päckchen|Paket/).first()).toBeVisible()
   await expect(page.getByText('Das zahlen Kund:innen für den Versand.')).toBeVisible()
   await next(page).click()
@@ -320,6 +360,7 @@ test('Ablauf: Fotos → Name → Kategorie → Material → Preis → Versand mi
   await expect(checklist).toContainText('Kategorie: Keramik und Töpferei')
   await expect(checklist).toContainText('Preis: 5,00 €')
   await expect(checklist).toContainText('Bestand: 1')
+  await expect(checklist).toContainText('Tags: #Handgemacht #Ostholstein')
   await expect(checklist).toContainText(/Versand: (Päckchen|Paket)/)
   await expect(checklist.getByText('fehlt', { exact: true })).toHaveCount(0)
 
@@ -338,7 +379,7 @@ test('Ablauf: Fotos → Name → Kategorie → Material → Preis → Versand mi
   await expect(heading(page, 'Dein Produkt ist bereit')).toBeVisible({ timeout: 60_000 })
   await expect(page.getByText('Sichtbar wird es, sobald dein Laden veröffentlicht ist.', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Weiteres Produkt einstellen' })).toBeVisible()
-  expect(await productRow(draft.id)).toMatchObject({ status: 'online', name: 'Becher Nordsee', price_cents: 500, stock: 1, material: 'Steinzeug', weight_g: 600 })
+  expect(await productRow(draft.id)).toMatchObject({ status: 'online', name: 'Becher Nordsee', price_cents: 500, stock: 1, material: 'Steinzeug', tags: ['Handgemacht', 'Ostholstein'], weight_g: 600, length_cm: 20, width_cm: 15, height_cm: 10 })
   await page.getByRole('button', { name: 'Zu meinen Produkten' }).click()
   await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: 'Becher Nordsee' })).toContainText('Bereit', { timeout: 60_000 })
 })
@@ -416,6 +457,7 @@ test('Getränk mit Alkohol: Alkohol-Frage, Lebensmittel-Angaben, Grundpreis, „
   await page.getByLabel('Preis').fill('14,50')
   await expect(page.getByText('Grundpreis: 29,00 €/l')).toBeVisible()
   await next(page).click()
+  await passTags(page)
 
   await expectStep(page, 'Alles bereit zum Veröffentlichen?')
   await expect(page.getByText('Enthält Alkohol (Ab 18)')).toBeVisible()
@@ -491,10 +533,8 @@ test('Versand: zu groß für DHL – Hinweis „nur zur Abholung“, Weiter blei
   p = ok(await s.api.save(p.id, 'preis', { priceCents: 49000, stock: 1 }, p))
   await signIn(page, s.email, `${LIST}/einstellen/versand?id=${p.id}`)
   await expectStep(page, 'Wie wird es verschickt?')
-  await page.getByLabel('Gewicht (verpackt)').fill('40000')
-  await page.getByLabel('Länge').fill('200')
-  await page.getByLabel('Breite').fill('60')
-  await page.getByLabel('Höhe').fill('50')
+  // 120 × 80 × 70 cm is beyond every DHL size (at most 120 × 60 × 60)
+  await setParcel(page, { l: 120, b: 80, h: 70, kg: '20' })
   await expect(page.getByText('Zu groß für den Versand mit DHL. Das Produkt ist nur zur Abholung bestellbar.')).toBeVisible()
   await expect(next(page)).toBeEnabled()
   await next(page).click()
@@ -510,6 +550,7 @@ test('Versand: Laden nur mit Abholung – kein Abschnitt und keine Seite „Vers
   if (isMobile) await expect(page.getByText(/Produktdaten · Schritt 2 von 3/)).toBeVisible()
   else await expect(page.getByRole('navigation', { name: 'Abschnitte' }).getByRole('listitem')).toHaveText([/Fotos/, /Produktdaten/, /Überprüfen/])
   await next(page).click()
+  await passTags(page)
   await expectStep(page, 'Alles bereit zum Veröffentlichen?')
   await expect(page.getByText(/^Versand:/)).toHaveCount(0)
 })
@@ -534,6 +575,31 @@ test('Fotos: Galerie mit Titelbild, Umsortieren per Menü, Entfernen; letztes Fo
     if (i === 0) await expect(page.getByText('1 von 10 Fotos', { exact: false })).toBeVisible({ timeout: 30_000 })
   }
   await expectStep(page, 'Füge Fotos deines Produkts hinzu')
+})
+
+test('Fotos: ein Foto auf ein anderes ziehen tauscht die beiden erst beim Loslassen (Computer)', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Ziehen mit der Maus')
+  test.setTimeout(180_000)
+  const s = await makeSeller('tauschen')
+  let p = ok(await s.api.create(await upload(s)))
+  p = ok(await s.api.addImage(p.id, await upload(s)))
+  p = ok(await s.api.addImage(p.id, await upload(s)))
+  const [first, second, third] = p.images.map((i) => i.id)
+  await signIn(page, s.email, `${LIST}/einstellen/galerie?id=${p.id}`)
+  await expectStep(page, 'Deine Fotos')
+  const tile = (id: string) => page.locator(`li[data-photo="${id}"]`)
+  await expect(tile(third)).toBeVisible({ timeout: 30_000 })
+  const from = (await tile(third).boundingBox())!
+  const to = (await tile(first).boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  for (let i = 1; i <= 15; i++) await page.mouse.move(from.x + from.width / 2 + ((to.x + to.width / 2 - from.x - from.width / 2) * i) / 15, from.y + from.height / 2 + ((to.y + to.height / 2 - from.y - from.height / 2) * i) / 15)
+  // While dragging nothing moves: the title stays, the target only offers the swap
+  await expect(page.getByText('Als Titelbild tauschen')).toBeVisible()
+  await expect(page.locator('li[data-photo]').first()).toHaveAttribute('data-photo', first)
+  await page.mouse.up()
+  await expect(page.locator('li[data-photo]').first()).toHaveAttribute('data-photo', third)
+  await expect.poll(async () => (await svc.from('product_images').select('id').eq('product_id', p.id).order('position')).data?.map((r) => r.id), { timeout: 30_000 }).toEqual([third, second, first])
 })
 
 test('Fotos: bei 10 Fotos sind „Kamera öffnen“ und „Dateien auswählen“ ausgegraut mit „Maximum erreicht“', async ({ page }) => {
@@ -602,7 +668,7 @@ test('Editor: Bereiche wie „Shop bearbeiten“, Preis speichern, „Änderunge
   await signIn(page, s.email)
   await page.getByRole('main').getByRole('listitem').filter({ hasText: 'Becher Editor' }).getByRole('link').first().click()
   await expect(heading(page, 'Produkt bearbeiten')).toBeVisible({ timeout: 60_000 })
-  for (const area of ['Fotos', 'Name und Beschreibung', 'Kategorie', 'Material', 'Preis und Bestand', 'Versand', 'Sichtbarkeit']) {
+  for (const area of ['Fotos', 'Name und Beschreibung', 'Kategorie', 'Material', 'Preis und Bestand', 'Tags', 'Versand', 'Sichtbarkeit']) {
     await expect(page.getByRole('link', { name: new RegExp(`^${area}`) })).toBeVisible()
   }
   await page.getByRole('link', { name: /^Preis und Bestand/ }).click()
@@ -620,6 +686,24 @@ test('Editor: Bereiche wie „Shop bearbeiten“, Preis speichern, „Änderunge
   await page.getByLabel('Produktname').fill('')
   await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
   expect((await productRow(p.id)).name).toBe('Becher Editor')
+})
+
+test('Tags: im Editor speichern und entfernen; die Datenbank lehnt mehr als 10, doppelte, zu lange und „#“ ab', async ({ page }) => {
+  test.setTimeout(180_000)
+  const s = await makeSeller('tags')
+  const p = await seedProduct(s, 'Becher Tags')
+  for (const tags of [Array.from({ length: 11 }, (_, i) => `Tag ${i}`), ['Regional', 'regional'], ['x'.repeat(25)], ['#Ostsee'], ['']]) {
+    expect((await s.api.save(p.id, 'tags', { tags }, p)).ok).toBe(false)
+  }
+  await signIn(page, s.email, `${LIST}/${p.id}/tags`)
+  await expectStep(page, 'Welche Tags passen zu deinem Produkt?')
+  await page.getByLabel('Tag eingeben').fill('ostsee')
+  await page.getByLabel('Tag eingeben').press('Enter')
+  await page.getByRole('button', { name: 'Regional hinzufügen' }).click()
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect.poll(async () => (await productRow(p.id)).tags, { timeout: 30_000 }).toEqual(['Ostsee', 'Regional'])
+  await page.goto(`${SHOP}${LIST}/${p.id}`)
+  await expect(page.getByText('#Ostsee #Regional')).toBeVisible({ timeout: 60_000 })
 })
 
 test('Editor: eine veraltete Fassung speichern zeigt „inzwischen geändert“', async ({ page }) => {
@@ -647,7 +731,7 @@ test('Editor: ein Entwurf öffnet „Produkt einstellen“ an der ersten offenen
 
 // --- Liste: Bestand, Ausblenden, Duplizieren, Löschen ---------------------------------------------
 
-test('Liste: Bestand mit − / + und Zahlenfeld; bei 0 „Ausverkauft“; „Heute“ zeigt „Ausverkauft“', async ({ page }) => {
+test('Liste: Bestand im Zahlenfeld (auch per Mausrad); bei 0 „Ausverkauft“; „Heute“ zeigt „Ausverkauft“', async ({ page }) => {
   test.setTimeout(180_000)
   const s = await makeSeller('bestand')
   const p = await seedProduct(s, 'Becher Bestand', { stock: 1 })
@@ -655,9 +739,10 @@ test('Liste: Bestand mit − / + und Zahlenfeld; bei 0 „Ausverkauft“; „Heu
   await signIn(page, s.email)
   const row = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Becher Bestand' })
   await expect(row).toContainText('Online', { timeout: 60_000 })
-  await row.getByRole('button', { name: 'Einen mehr' }).click()
-  await expect.poll(async () => (await productRow(p.id)).stock, { timeout: 30_000 }).toBe(2)
   const field = row.getByLabel('Bestand', { exact: true })
+  await field.fill('2')
+  await field.press('Enter')
+  await expect.poll(async () => (await productRow(p.id)).stock, { timeout: 30_000 }).toBe(2)
   await field.fill('0')
   await field.press('Enter')
   await expect.poll(async () => (await productRow(p.id)).stock, { timeout: 30_000 }).toBe(0)
@@ -687,6 +772,53 @@ test('Liste: Ausblenden und Einblenden; Bild-Adresse nur für sichtbare Produkte
   await row.getByRole('button', { name: 'Aktionen für Becher Sichtbar' }).click()
   await page.getByRole('menuitem', { name: 'Einblenden' }).click()
   await expect(row).toContainText('Online', { timeout: 30_000 })
+})
+
+test('Liste: Auswahl (auch mit Umschalt) → Preis +10 % auf ,90 mit Vorschau, Rückgängig; Ausblenden überspringt Entwürfe; Löschen fragt nach', async ({ page }) => {
+  test.setTimeout(240_000)
+  const s = await makeSeller('auswahl')
+  const a = await seedProduct(s, 'Becher Auswahl A', { priceCents: 2490 })
+  const b = await seedProduct(s, 'Becher Auswahl B', { priceCents: 1000 })
+  const c = await seedProduct(s, 'Becher Auswahl C', { priceCents: 3000, draft: true })
+  await publishShop(s)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signIn(page, s.email)
+  const main = page.getByRole('main')
+  await expect(main.getByRole('listitem').filter({ hasText: 'Becher Auswahl A' })).toBeVisible({ timeout: 60_000 })
+  // Shift-click ticks the rows in between
+  const names = await main.getByRole('listitem').allInnerTexts()
+  const first = names.findIndex((t) => t.includes('Becher Auswahl'))
+  const last = names.findLastIndex((t) => t.includes('Becher Auswahl'))
+  const nameAt = (i: number) => names[i].split('\n').find((l) => l.startsWith('Becher Auswahl'))!
+  await main.getByRole('checkbox', { name: `${nameAt(first)} auswählen` }).click()
+  await main.getByRole('checkbox', { name: `${nameAt(last)} auswählen` }).click({ modifiers: ['Shift'] })
+  const panel = page.getByRole('complementary', { name: 'Auswahl bearbeiten' })
+  await expect(panel.getByRole('heading', { name: '3 Produkte bearbeiten' })).toBeVisible()
+
+  await panel.getByRole('button', { name: /^Online oder ausgeblendet/ }).click()
+  await panel.getByRole('button', { name: /^Ausblenden/ }).click()
+  await expect(panel.getByLabel('Vorschau')).toContainText('Entwurf: erst fertig einstellen')
+  await panel.getByRole('button', { name: 'Ausblenden', exact: true }).last().click()
+  await expect(page.locator('[data-sonner-toast]')).toContainText('2 Produkte geändert · 1 übersprungen', { timeout: 30_000 })
+  expect((await productRow(a.id)).status).toBe('ausgeblendet')
+  expect((await productRow(c.id)).status).toBe('entwurf')
+  await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Rückgängig' }).click()
+  await expect.poll(async () => (await productRow(a.id)).status, { timeout: 30_000 }).toBe('online')
+
+  await panel.getByRole('button', { name: /^Preis/ }).click()
+  await panel.getByRole('radio', { name: 'Prozent' }).click()
+  await panel.getByLabel('Um wie viel Prozent?').fill('10')
+  await panel.getByRole('radio', { name: 'Auf ,90' }).click()
+  await expect(panel.getByLabel('Vorschau')).toContainText('26,90 €')
+  await panel.getByRole('button', { name: '3 Preise ändern' }).click()
+  await expect.poll(async () => [(await productRow(a.id)).price_cents, (await productRow(b.id)).price_cents, (await productRow(c.id)).price_cents], { timeout: 30_000 }).toEqual([2690, 1090, 3290])
+  await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Rückgängig' }).click()
+  await expect.poll(async () => [(await productRow(a.id)).price_cents, (await productRow(b.id)).price_cents], { timeout: 30_000 }).toEqual([2490, 1000])
+
+  await panel.getByRole('button', { name: '3 Produkte löschen' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen' }).click()
+  await expect.poll(async () => (await productsOf(s)).length, { timeout: 30_000 }).toBe(0)
+  await expect(panel).toBeHidden()
 })
 
 test('Liste: Duplizieren legt Entwurf „Kopie von …“ mit Fotos und Bestand 1 an und öffnet ihn; Löschen fragt nach', async ({ page }) => {

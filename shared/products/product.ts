@@ -15,6 +15,9 @@ export const NAME_MAX = 80
 export const DESCRIPTION_MIN = 30
 export const DESCRIPTION_MAX = 2000
 export const MATERIAL_MAX = 60
+/** Tags (founder's prototype 2026-12-30): at most this many, each at most TAG_MAX characters */
+export const TAGS_MAX = 10
+export const TAG_MAX = 24
 export const PRICE_MIN_CENTS = 50
 export const PRICE_MAX_CENTS = 1_000_000
 export const STOCK_MIN = 0
@@ -122,6 +125,8 @@ export interface Product {
   description: string
   category: string | null
   material: string
+  /** Up to TAGS_MAX words that help customers find the product */
+  tags: string[]
   priceCents: number | null
   stock: number | null
   /** null = not asked (category without the question) or not answered yet */
@@ -227,6 +232,7 @@ export type StepSlug =
   | 'lebensmittel'
   | 'fuellmenge'
   | 'material'
+  | 'tags'
   | 'preis'
   | 'versand'
   | 'ueberpruefen'
@@ -250,6 +256,7 @@ const ALL_STEPS: FlowStep[] = [
   { slug: 'fuellmenge', section: 'produktdaten', optional: true },
   { slug: 'material', section: 'produktdaten', optional: true },
   { slug: 'preis', section: 'produktdaten' },
+  { slug: 'tags', section: 'produktdaten', optional: true },
   { slug: 'versand', section: 'versand' },
   { slug: 'ueberpruefen', section: 'ueberpruefen' },
   { slug: 'fertig', section: null },
@@ -392,3 +399,47 @@ export function productTotals(products: Pick<Product, 'status' | 'stock'>[]): Pr
 /** A product whose shipping data is missing while the shop ships (list and "Heute"). */
 export const needsShippingData = (p: Pick<Product, 'status' | 'weightG' | 'sizeCm'>, shop: Pick<ProductShop, 'shipEnabled'>) =>
   shop.shipEnabled && p.status !== 'entwurf' && (!p.weightG || !p.sizeCm)
+
+// --- Tags --------------------------------------------------------------------------------------------
+
+/** "#handgemacht  " → "Handgemacht" (no "#", single spaces, first letter capital); null when not allowed. */
+export function tagText(raw: string): string | null {
+  const text = raw.replace(/^#+/, '').replace(/\s+/g, ' ').trim()
+  if (!text || text.length > TAG_MAX || /[#,<>\p{Cc}]/u.test(text)) return null
+  return text[0].toLocaleUpperCase('de-DE') + text.slice(1)
+}
+
+const sameTag = (a: string, b: string) => a.toLocaleLowerCase('de-DE') === b.toLocaleLowerCase('de-DE')
+export const hasTag = (tags: readonly string[], tag: string) => tags.some((t) => sameTag(t, tag))
+
+const CATEGORY_TAGS: Record<string, string[]> = {
+  keramik: ['Keramik', 'Töpferei', 'Steinzeug'],
+  holz: ['Holz', 'Holzhandwerk', 'Möbel'],
+  textil: ['Textil', 'Mode', 'Strick'],
+  schmuck: ['Schmuck', 'Goldschmiede'],
+  leder: ['Leder', 'Lederwaren'],
+  glas: ['Glas', 'Glaskunst'],
+  papier: ['Papier', 'Druck', 'Buchbinderei'],
+  kunst: ['Kunst', 'Malerei', 'Unikat'],
+  naturkosmetik: ['Naturkosmetik', 'Seife', 'Kerze'],
+  wohnen: ['Wohnen', 'Deko'],
+  spielzeug: ['Spielzeug', 'Für Kinder'],
+  lebensmittel: ['Feinkost', 'Lebensmittel'],
+  getraenke: ['Getränk', 'Genuss'],
+}
+const GENERAL_TAGS = ['Handgemacht', 'Regional', 'Nachhaltig', 'Ostholstein', 'Geschenkidee']
+
+/** Suggestions (prototype "Vorschläge"): the category's words, general ones and the material, without those already chosen. */
+export function suggestedTags(category: string | null, material: string, chosen: readonly string[]): string[] {
+  const words = [
+    ...(category ? (CATEGORY_TAGS[category] ?? [categoryName(category)].filter(Boolean)) : []),
+    ...GENERAL_TAGS,
+    ...material.split(/[,/&]|\bund\b/).map((w) => w.trim()),
+  ]
+  const out: string[] = []
+  for (const w of words) {
+    const tag = tagText(w)
+    if (tag && !hasTag(chosen, tag) && !hasTag(out, tag)) out.push(tag)
+  }
+  return out.slice(0, 10)
+}

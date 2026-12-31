@@ -1,6 +1,6 @@
 # PROJ-10: Produktverwaltung
 
-## Status: In Review
+## Status: In Progress
 **Created:** 2026-12-28
 **Last Updated:** 2026-12-29
 
@@ -30,9 +30,10 @@ Verkäufer:innen stellen Produkte in einem **mehrstufigen Ablauf** ein, nach Vor
 - Altersbestätigung im Checkout und Altersprüfung bei Versand/Abholung → **PROJ-15/16** (PROJ-10 liefert nur die Kennzeichnung)
 - Admin-Ansicht und Ausblenden fremder Produkte durch Admins (z. B. bei Verstoß gegen die Kriterien) → eigenes Admin-Feature (siehe Open Questions)
 - Anfertigung auf Bestellung, Personalisierung, „unbegrenzt verfügbar“ (PRD-Non-Goal)
-- Mehrere Kategorien pro Produkt, Unterkategorien, freie Schlagwörter
+- Mehrere Kategorien pro Produkt, Unterkategorien (freie Schlagwörter gibt es seit 2026-12-30 als „Tags“, siehe ACs)
+- Suche nach Tags für Kund:innen → **PROJ-13** (PROJ-10 speichert und zeigt die Tags nur)
 - Rabatte, Streichpreise, Sonderangebote
-- Massen-Import (z. B. aus CSV oder anderen Shops), Massen-Bearbeitung mehrerer Produkte
+- Massen-Import (z. B. aus CSV oder anderen Shops); Name, Beschreibung, Fotos, Kategorie und Versand mehrerer Produkte auf einmal ändern (die Sammelbearbeitung seit 2026-12-30 deckt Preis, Bestand, Sichtbarkeit, Tags und Löschen ab)
 - Videos, 3D-Ansichten
 - Eigene Artikelnummern (SKU) und Barcodes → bei Bedarf mit PROJ-11 bzw. PROJ-34
 - Bestandsabgleich mit der Kasse → **PROJ-34**
@@ -50,6 +51,7 @@ Verkäufer:innen stellen Produkte in einem **mehrstufigen Ablauf** ein, nach Vor
 | Produktdaten | Angaben zu Lebensmitteln (nur Lebensmittel/Getränke) bzw. Füllmenge (Kosmetik) | siehe ACs |
 | Produktdaten | Woraus besteht dein Produkt? (Material) | nein, „Überspringen“ |
 | Produktdaten | Was kostet dein Produkt? (Preis + Bestand) | ja |
+| Produktdaten | Welche Tags passen zu deinem Produkt? (bis 10 Tags) | nein, „Überspringen“ |
 | Versand | Wie wird es verschickt? (nur wenn der Laden Versand anbietet) | ja, wenn gezeigt |
 | Überprüfen | Alles bereit zum Veröffentlichen? (Checkliste, Vorschau) | – |
 | – | Fertig | – |
@@ -90,8 +92,13 @@ Verkäufer:innen stellen Produkte in einem **mehrstufigen Ablauf** ein, nach Vor
 - [ ] Angenommen Seite „Woraus besteht dein Produkt?“, dann ist das Material freiwillig (bis 60 Zeichen), mit Beispiel „Steinzeug, Eiche oder Merinowolle“ und „Überspringen“
 - [ ] Angenommen Seite „Was kostet dein Produkt?“, dann ist der Preis Pflicht (0,50–10.000,00 €, Komma oder Punkt, 2 Nachkommastellen) und der Bestand Pflicht (ganze Zahl 0–9.999, Standard 1); Preise verstehen sich als Endpreis inkl. USt.
 
+- [ ] Angenommen Seite „Welche Tags passen zu deinem Produkt?“, dann kann die Verkäufer:in bis zu 10 Tags vergeben (je 1–24 Zeichen, ohne „#“, Komma und spitze Klammern): eintippen und mit Enter oder Komma hinzufügen, Rücktaste entfernt den letzten, „×“ entfernt einen; der erste Buchstabe wird groß, ein führendes „#“ entfällt; Zähler „X von 10 Tags“; die Seite ist freiwillig („Überspringen“)
+- [ ] Angenommen ein Tag gibt es schon (Groß-/Kleinschreibung egal) oder es sind schon 10, wenn ein weiterer hinzugefügt wird, dann erscheint unten der Hinweis „Diesen Tag gibt es schon.“ bzw. „Maximal 10 Tags pro Produkt.“
+- [ ] Angenommen die Tags-Seite ist offen, dann stehen unter „Vorschläge“ passende Tags zum Antippen (Wörter der Kategorie, Handgemacht, Regional, Nachhaltig, Ostholstein, Geschenkidee und das Material), ohne die schon gewählten
+
 ### Versand
-- [ ] Angenommen der Laden bietet Versand an (PROJ-8), dann folgt die Seite „Wie wird es verschickt?“ mit Gewicht in g und Maßen L × B × H in cm, jeweils **verpackt** (alle Pflicht, ganze Zahlen > 0)
+- [ ] Angenommen der Laden bietet Versand an (PROJ-8), dann folgt die Seite „Wie wird es verschickt?“ mit dem Knopf „Maße und DHL-Größe wählen“ (beim ersten Mal öffnet er sich von selbst): kurze Anleitung „So misst du dein Paket“, dann je eine Seite für Länge, Breite, Höhe (1–120 cm) und Gewicht (0,1–31,5 kg) mit Drehrad (Ziehen, Scrollen, Klicken, Pfeiltasten oder Zahl eintippen, abschaltbarer Klickton) und einem Paket, das mitwächst; alles **verpackt** gemessen, alles Pflicht
+- [ ] Angenommen die Maße sind gewählt, dann zeigt die letzte Seite die empfohlene (günstigste passende) DHL-Größe mit Preis, weitere passende Größen und unter „Passt nicht“ die übrigen mit Grund; „Zerbrechlich“ rechnet 4 cm Polster je Maß dazu; nach „Fertig“ steht auf der Seite die Zusammenfassung (z. B. „30 × 20 × 10 cm · 0,5 kg“, Stufe, Preis) mit „Ändern“
 - [ ] Angenommen Gewicht und Maße sind eingegeben, dann zeigt die Seite sofort die passende DHL-Stufe mit aktuellem DHL-Preis (z. B. „Päckchen M · 5,19 € – das zahlen Kund:innen für den Versand“), nach den Regeln von PROJ-8 (Warensendung nur, wenn im Laden eingeschaltet, das Produkt hineinpasst und nicht alkoholisch ist; Alkohol mindestens Päckchen S)
 - [ ] Angenommen das Produkt ist größer oder schwerer als die größte DHL-Stufe (31,5 kg bzw. Höchstmaße), dann erscheint „Zu groß für den Versand mit DHL. Das Produkt ist nur zur Abholung bestellbar.“, und „Weiter“ bleibt möglich, wenn der Laden auch Abholung anbietet, sonst nicht
 - [ ] Angenommen der Laden bietet nur Abholung an, dann entfällt die Seite und der Abschnitt „Versand“
@@ -112,6 +119,22 @@ Verkäufer:innen stellen Produkte in einem **mehrstufigen Ablauf** ein, nach Vor
 - [ ] Angenommen ein Produkt ist online, wenn „Ausblenden“ gewählt wird, dann sehen Kund:innen es nicht mehr, der Status ist „Ausgeblendet“, und „Einblenden“ macht es wieder sichtbar
 - [ ] Angenommen „Duplizieren“ wird gewählt, dann entsteht ein **Entwurf** „Kopie von …“ mit allen Angaben und Fotos außer dem Bestand (auf 1 gesetzt), und der Editor des neuen Entwurfs öffnet sich
 - [ ] Angenommen „Löschen“ wird gewählt, dann fragt LOKALY „Produkt löschen? Das lässt sich nicht rückgängig machen.“; nach Bestätigung verschwindet es aus Liste und Laden
+
+### Auswahl und Sammelbearbeitung (Ergänzung 2026-12-30, nach Airbnb „Inserate bearbeiten“)
+- [ ] Angenommen die Liste ist länger als der Bildschirm, wenn die Verkäufer:in scrollt, dann bleiben „Deine Produkte“, die Filter-Chips und die Spaltenüberschriften oben stehen; die Überschriften schließen links und rechts bündig mit Titel und Knöpfen ab
+- [ ] Angenommen die Verkäufer:in fährt am Computer über eine Zeile, dann erscheint links ein Auswahlkästchen; ein Rechtsklick auf die Zeile öffnet dasselbe Menü wie „…“
+- [ ] Angenommen sie nutzt Handy oder Tablet, wenn sie eine Zeile nach links wischt, dann erscheinen dahinter „Ausblenden“ bzw. „Einblenden“, „Duplizieren“ und „Löschen“ (bei Entwürfen ohne Ausblenden); nur eine Zeile ist offen, Tippen daneben schließt sie
+- [ ] Angenommen sie wischt eine Zeile nach rechts, dann wird das Produkt ausgewählt bzw. abgewählt; zusätzlich gibt es neben den Filter-Chips den Knopf „Auswählen“ (danach „Fertig“), mit dem alle Zeilen Kästchen bekommen und ein Tippen auf eine Zeile sie auswählt statt sie zu öffnen; auch „…“ → „Auswählen“ ist möglich
+- [ ] Angenommen ein Produkt ist angekreuzt, wenn sie mit gedrückter Umschalttaste ein weiteres ankreuzt, dann werden alle Zeilen dazwischen mit angekreuzt; die Überschrift zeigt „N ausgewählt“ und ein Kästchen für „Alle angezeigten auswählen“; Esc hebt die Auswahl auf
+- [ ] Angenommen Produkte sind ausgewählt, dann erscheint am Computer rechts „N Produkte bearbeiten“ (am Handy und Tablet eine Leiste „N ausgewählt · Bearbeiten“, die dasselbe als Blatt öffnet) mit Preis, Bestand, „Online oder ausgeblendet“, Tags und „N Produkte löschen“; jeder Eintrag zeigt den gemeinsamen Wert oder „Verschieden“
+- [ ] Angenommen „Preis“, dann kann sie einen neuen Preis setzen oder um Prozent bzw. Betrag erhöhen oder senken, wahlweise auf ,90 oder volle Euro gerundet; Grenzen 0,50 € bis 10.000 €
+- [ ] Angenommen „Bestand“, dann kann sie den Bestand auf eine Anzahl setzen (auch „Als ausverkauft markieren (0)“) oder Stück dazu bzw. weg nehmen, nie unter 0; Entwürfe werden übersprungen
+- [ ] Angenommen „Online oder ausgeblendet“, dann kann sie die Auswahl online zeigen oder ausblenden; Entwürfe und Produkte, die schon so sind, werden übersprungen
+- [ ] Angenommen „Tags“, dann kann sie Tags hinzufügen und vorhandene entfernen (mit Anzahl der Produkte je Tag); Produkte, die dann mehr als 10 Tags hätten, werden übersprungen
+- [ ] Angenommen eine Änderung ist eingestellt, dann zeigt eine Vorschau je Produkt alt → neu bzw. den Grund fürs Überspringen, und der Knopf nennt die Zahl („3 Preise ändern“); ohne Änderung ist er grau
+- [ ] Angenommen die Änderung ist gespeichert, dann meldet LOKALY „N Produkte geändert · M übersprungen“ mit „Rückgängig“, das die vorherigen Werte wiederherstellt
+- [ ] Angenommen „N Produkte löschen“, dann fragt LOKALY nach (Namen der Produkte, „nicht rückgängig“) und löscht nach Bestätigung alle ausgewählten
+- [ ] Angenommen die Verkäufer:in öffnet das Zahnrad „Spalten anpassen“, dann kann sie bis zu 5 Spalten wählen (Kategorie, Preis, Bestand, Status, Material, Tags, Versand, Geändert); die Wahl bleibt auf dem Gerät gespeichert
 
 ### Bestand und Kennzeichnungen für Kund:innen (Daten für PROJ-12/14)
 - [ ] Angenommen der Bestand eines Online-Produkts ist 0, dann gilt es als „Ausverkauft“: Kund:innen sehen es weiter, können es aber nicht in den Warenkorb legen; auf „Heute“ erscheint für die Verkäufer:in der Hinweis „X Produkte ausverkauft“ mit Sprung zur Liste
@@ -175,6 +198,12 @@ Verkäufer:innen stellen Produkte in einem **mehrstufigen Ablauf** ein, nach Vor
 | Beschreibung Pflicht, 30–2.000 Zeichen | Kern von LOKALY: wer hat es wie gemacht; Platz für Pflegehinweise und Maße | 2026-12-28 |
 | Entwürfe im Konto (geräteübergreifend), Preis 0,50–10.000 €, Bestand 0–9.999 | Weitermachen auf jedem Gerät; Mindestbetrag für Kartenzahlung, Obergrenze gegen Tippfehler | 2026-12-28 |
 | Höchstens 500 Produkte pro Laden (gelöschte zählen nicht) | Schutz vor Missbrauch, weit über dem Bedarf eines kleinen Ladens; leicht erhöhbar | 2026-12-29 |
+| Design nach dem neuen HTML-Prototyp „Produkt einstellen“ (dunkle, einklappbare Seitenleiste, Frage links und Antwort rechts, Fortschritt in Abschnitten, Drehräder für die Maße, neigbare Vorschaukarte), Größen aber nach Airbnb-Maß (Überschriften 26–32 px, Text 15–16 px) | Gründerentscheidung 2026-12-30: der Prototyp sieht gut aus und hat interaktive Funktionen, die nicht fehlen dürfen; die ersten Größen wirkten zu groß („Riesenbaby“) | 2026-12-30 |
+| Produktliste wie die Inseratsliste von Airbnb: oben Aufgaben-Karten, „Deine Produkte“ mit Suche, Ansicht Liste/Kacheln und „+“, Filter-Chips nach Status, Tabelle bzw. Kacheln | Gründerentscheidung 2026-12-30 (Screenshot der Airbnb-Inserate) | 2026-12-30 |
+| Tags jetzt (bis 10 je Produkt, freiwillig), Varianten bleiben in PROJ-11 | Gründerentscheidung 2026-12-30: Tags helfen später bei der Suche (PROJ-13); die Varianten-Seiten des Prototyps kommen mit PROJ-11 im gleichen Design | 2026-12-30 |
+| Bei den DHL-Größen wählt LOKALY immer die günstigste passende; andere passende werden nur gezeigt | Kund:innen zahlen am wenigsten, und die Stufe bleibt berechnet statt gespeichert (Technische Entscheidung oben); der Prototyp-Schalter „Sendungsverfolgung“ kommt mit den Versandmarken (PROJ-50) | 2026-12-30 |
+| Sammelbearbeitung wie Airbnb („N Inserate bearbeiten“) für Preis, Bestand, Online/Ausblenden, Tags und Löschen, mit Vorschau und „Rückgängig“; dazu Spalten wählbar (Zahnrad) und Umschalt-Klick | Gründerwunsch 2026-12-30: häufige Änderungen sollen schneller gehen; Vorschau und Rückgängig verhindern teure Versehen bei vielen Produkten auf einmal | 2026-12-30 |
+| Was bei einem Produkt nicht passt (Entwurf, schon ausgeblendet, kein Preis, über 10 Tags), wird übersprungen und genannt, nie erzwungen | Eine Sammeländerung darf kein Produkt in einen ungültigen Zustand bringen | 2026-12-30 |
 | Verlangt eine neue Kategorie (oder „Enthält Alkohol“) bei einem veröffentlichten Produkt neue Pflichtangaben, wird es wieder Entwurf und „Produkt einstellen“ öffnet an der fehlenden Stelle | Kund:innen sehen nie ein Lebensmittel ohne Zutaten, Allergene oder Alkoholgehalt; im Editor gäbe es den passenden Bereich sonst erst nach dem Speichern | 2026-12-29 |
 
 ### Technical Decisions
@@ -194,6 +223,9 @@ Verkäufer:innen stellen Produkte in einem **mehrstufigen Ablauf** ein, nach Vor
 | Beim Löschen eines Produkts werden seine Fotoeinträge entfernt; die tägliche Aufräumarbeit löscht die Dateien nach einem Tag | Keine Fotos von gelöschten Produkten in der Ablage; Bestellungen (PROJ-15) speichern ihr eigenes Bild bzw. ihre Angaben | 2026-12-29 |
 | Produktzahlen (online, ausverkauft, ohne Versandangaben) kommen mit dem Laden-Lesen (`shop_editor_state`) | „Heute“, „Shop bearbeiten“ und die App bekommen sie ohne zusätzliche Abfrage | 2026-12-29 |
 | App: „Produkt einstellen“ liegt als Vollbild über den Reitern, der Editor im Reiter „Produkte“ | Ein Ablauf mit „Zurück“/„Weiter“ unten verträgt keine Reiterleiste darunter; der Editor gehört wie „Laden“ in seinen Reiter | 2026-12-29 |
+| Tags als Liste von Texten am Produkt (Spalte `tags`), gespeichert über die Seite „tags“ von `product_save`; geprüft in Web, App und Datenbank (höchstens 10, 1–24 Zeichen, keine doppelten, kein „#“) | Kein eigenes Verzeichnis nötig, solange Tags frei sind; die Prüfung in der Datenbank verhindert Umgehen (wie alle Produktregeln) | 2026-12-30 |
+| Gewicht im Versand-Assistenten in 0,1-kg-Schritten (gespeichert weiter in g, vorhandene Werte werden auf die nächste 0,1 kg aufgerundet) | Drehrad wie im Prototyp; Aufrunden wählt nie eine zu kleine DHL-Stufe | 2026-12-30 |
+| Sammelbearbeitung als eine Server-Aktion (`bulkEditProducts`): sie liest die Produkte frisch, rechnet die Regel je Produkt (gemeinsame Rechenregeln `shared/products/bulk.ts`) und ruft die vorhandenen Datenbank-Funktionen auf; „Rückgängig“ schickt die gemerkten alten Werte zurück | Keine neue Datenbank-Funktion und keine RLS-Änderung; Prozent-Änderungen rechnen vom aktuellen Preis, nicht von einem veralteten Stand im Browser; die Seite wird nur einmal neu geladen | 2026-12-30 |
 | App: `expo-camera` wird erst beim Öffnen der Kamera geladen, mit Ausweich auf die Handy-Kamera | Eine ältere App-Version ohne das neue Kamera-Modul stürzt so nicht ab | 2026-12-29 |
 
 ---
@@ -333,6 +365,34 @@ Ergänzungen an Vorhandenem
 - Pflichtpunkt „Erstes Produkt einstellen“ und die Hinweise auf „Heute“ (ausverkauft, Versandangaben fehlen, keine sichtbaren Produkte) werden in **/backend** gebaut: Sie brauchen Produktzahlen aus der Datenbank und ändern gemeinsamen Code von Web und App (PROJ-52).
 - Im Editor tragen die Bereiche die Fragen-Überschriften aus „Produkt einstellen“ (z. B. „Wie heißt dein Produkt?“), damit beides gleich aussieht und nur einmal gepflegt wird.
 - App (Expo) folgt nach /backend.
+
+## Implementation Notes (Redesign nach Prototyp, Web) – 2026-12-30
+
+**Gebaut:**
+- **Produktliste** wie die Airbnb-Inseratsliste: graues Band mit Aufgaben-Karten („Produkt fertig einstellen“, „Versandangaben ergänzen“), „Deine Produkte“ mit Zahlen, runde Knöpfe Suche (klappt zum Suchfeld auf), Ansicht Liste/Kacheln (gemerkt auf dem Gerät) und „+“, Filter-Chips nach Status, Tabelle mit Spalten Produkt · Kategorie · Preis · Bestand · Status bzw. Kacheln; Bestand auch per Mausrad.
+- **Rahmen „Produkt einstellen“**: dunkle Seitenleiste am Computer (eingeklappt nur Kacheln, ausgeklappt mit Namen und Zusammenfassung; erledigte Abschnitte zeigen Titelbild bzw. Kategorie-Symbol), Seite als abgerundete weiße Fläche; oben runder „Zurück“-Knopf, Abschnitt mit „Schritt X von Y“, „Speichern und beenden“; unten Fortschritt in Segmenten, „Tipps erhalten“ auf der Fotoseite, „Weiter“ mit Ladepunkten; kurze Hinweise über shadcn Sonner.
+- **Seiten** zweispaltig (Frage links, Antwort rechts; am Handy und im Editor untereinander): Start mit neigbarer Karte, Fotos mit „Zwischenablage“, Galerie mit großem Titelbild und „Platz N“ beim Ziehen, Name groß mit aufklappender Beschreibung, Kategorie-Kacheln, großes Preisfeld, Bestand mit Mausrad und „+N“-Blase, neue Seite **Tags**, Versand-Assistent (`flow/shipping-wizard.tsx`) mit Drehrädern, 3D-Paket und DHL-Ergebnis, Überprüfen mit Checkliste und neigbarer Karte.
+- **Tags im Backend**: Migration `20261230100000_product_tags.sql` (Spalte, Speichern, Ausgabe, Duplizieren, öffentliche Produktdaten), angewendet auf die Testdatenbank; RLS unverändert. Editor-Bereich „Tags“ (Web und App), einfache Tags-Seite in der App (volles Design folgt mit dem App-Umbau).
+- Bewegungen ohne Farbe (nur Bewegung und Deckkraft), keine Inline-Styles in JSX (Winkel und Paketmaße über CSS-Variablen am Element).
+
+**Abweichungen:** DHL-Größe nicht frei wählbar (siehe Decision Log); Schalter „Sendungsverfolgung und Haftung“ des Prototyps entfällt bis PROJ-50; Gerätenamen der Vorschau bleiben „Computer, Tablet, Handy“.
+
+**Ergänzung Liste (2026-12-30, Nachmittag):**
+- Kopfbereich „Deine Produkte“ mit Filter-Chips (jetzt immer sichtbar) und Spaltenüberschriften klebt unter der Kopfleiste; Chips mit leichtem Glas-Effekt; Aufgaben-Leiste schmal wie Airbnbs „Weiter erkunden“.
+- Auswahl mit Kästchen (Hover, Umschalt-Klick, „Alle angezeigten“, Esc, am Handy über „Auswählen“), Seitenleiste `bulk-panel.tsx` (Computer rechts fest, darunter als Blatt), Vorschau alt → neu, Hinweis mit „Rückgängig“ (Sonner).
+- Spalten über das Zahnrad (bis 5, gespeichert auf dem Gerät); bei offener Seitenleiste bzw. schmalem Bildschirm bleiben die wichtigsten (Status, Bestand, Preis …). Tablet: Preis · Bestand · Status.
+- Handy/Tablet: Zeile nach links wischen öffnet die Aktionen, nach rechts wählt sie aus (`use-row-swipe.ts`, nur Fingerbewegungen, senkrechtes Scrollen bleibt); Knopf „Auswählen“/„Fertig“ bei den Filter-Chips; am Computer Rechtsklick = Menü „…“.
+- Behoben: doppeltes Bestandsfeld je Zeile; seitliches Scrollen bei 768 px; Drehrad übernahm beim schnellen Tippen Zwischenwerte.
+
+**Ergänzung (2026-12-31):**
+- Ausprobierte Umbauten des Ablaufs (Live-Vorschau, Karten-Reise) wieder verworfen; Ablauf steht wieder genau nach dem HTML-Prototyp des Gründers (Maße und Schriftgrößen aus dessen CSS übernommen), Vorschau erst in „Überprüfen“.
+- Fotos ziehen: ein Foto wird auf ein anderes gezogen; erst beim Loslassen tauschen die beiden die Plätze (und damit ggf. die Rolle Titelbild) und gleiten weich dorthin. Während des Ziehens bleibt alles an seinem Platz, das Ziel zeigt „Tauschen“ bzw. „Als Titelbild tauschen“. Eigener E2E-Test.
+- Fortschrittsbalken: starten leer, füllen sich weich nacheinander (kein voller Balken beim Laden, keine Ecken-Reste).
+- Liste: Bestand ohne Plus/Minus, nur Zahlenfeld (Tippen, Mausrad).
+- Aufgaben-Leiste: Hintergrund #f7f7f7, nur noch eine Meldung „Produkt fertig einstellen“ zum zuletzt bearbeiteten Entwurf; „Versandangaben ergänzen“ steht nicht mehr oben (Markierung in der Liste bleibt).
+- PROJ-10-Tests in Chrome: 31/31 bestanden.
+
+**Offen:** Sammelbearbeitung in der App; App im neuen Design; erneute QA (`/qa PROJ-10`).
 
 ## Implementation Notes (Backend) – 2026-12-29
 

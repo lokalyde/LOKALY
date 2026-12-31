@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_RATES, type ShippingRates, type ShippingTier } from '../shop-editor/shipping'
 import {
+  hasTag,
+  suggestedTags,
+  tagText,
   basePriceText,
   copyName,
   flowSteps,
@@ -32,6 +35,7 @@ const complete: Product = {
   description: 'Handgedrehter Becher aus Steinzeug, glasiert in Blau.',
   category: 'keramik',
   material: 'Steinzeug',
+  tags: [],
   priceCents: 2490,
   stock: 3,
   alcohol: null,
@@ -105,7 +109,7 @@ describe('pages of "Produkt einstellen"', () => {
   it('moves forward and back along the pages', () => {
     expect(nextStep('kategorie', 'keramik', shop)).toBe('material')
     expect(nextStep('kategorie', 'getraenke', shop)).toBe('alkohol')
-    expect(nextStep('preis', 'keramik', { shipEnabled: false })).toBe('ueberpruefen')
+    expect(nextStep('tags', 'keramik', { shipEnabled: false })).toBe('ueberpruefen')
     expect(previousStep('fotos', null, shop)).toBe('start')
     expect(nextStep('fertig', null, shop)).toBeNull()
   })
@@ -171,5 +175,27 @@ describe('list', () => {
   it('names copies within the length limit', () => {
     expect(copyName('Becher')).toBe('Kopie von Becher')
     expect(copyName('x'.repeat(80))).toHaveLength(80)
+  })
+})
+
+describe('tags (prototype 2026-12-30)', () => {
+  it('cleans a typed tag: no "#", single spaces, first letter capital', () => {
+    expect(tagText('#handgemacht')).toBe('Handgemacht')
+    expect(tagText('  ostsee   strand ')).toBe('Ostsee strand')
+    expect(tagText('')).toBeNull()
+    expect(tagText('a,b')).toBeNull()
+    expect(tagText('x'.repeat(25))).toBeNull()
+  })
+  it('suggests category words, general words and the material, without chosen ones', () => {
+    const s = suggestedTags('keramik', 'Steinzeug und Glasur', ['Regional'])
+    expect(s).toContain('Keramik')
+    expect(s).toContain('Glasur')
+    expect(s).not.toContain('Regional')
+    expect(new Set(s.map((t) => t.toLowerCase())).size).toBe(s.length)
+    expect(s.length).toBeLessThanOrEqual(10)
+  })
+  it('places the optional page "tags" after the price', () => {
+    expect(nextStep('preis', 'keramik', shop)).toBe('tags')
+    expect(hasTag(['Ostsee'], 'ostsee')).toBe(true)
   })
 })

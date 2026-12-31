@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import localFont from 'next/font/local'
 import { ConfigError } from '@/components/config-error'
+import { SmoothScroll } from '@/components/smooth-scroll'
 import { checkPublicEnv } from '@/lib/env'
 import './globals.css'
 
@@ -39,6 +40,7 @@ export default function RootLayout({
   return (
     <html lang="de" className={lokalySans.variable}>
       <body className="font-sans antialiased">
+        <SmoothScroll />
         {/* Shop (lokaly.de) and admin panel (admin.lokaly.de) each add their own frame: see (site)/layout.tsx and admin/layout.tsx */}
         {config.ok ? (
           children

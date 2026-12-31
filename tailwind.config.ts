@@ -116,6 +116,11 @@ const config: Config = {
   				to: { opacity: '1', transform: 'none' }
   			},
   			// PROJ-5: next / previous step of a multi-step form slides in from the side
+  			// PROJ-10: a photo picked up to swap lifts a little and tilts
+  			lift: {
+  				from: { transform: 'none' },
+  				to: { transform: 'scale(1.04) rotate(2deg)' }
+  			},
   			'step-forward': {
   				from: { opacity: '0', transform: 'translateX(24px)' },
   				to: { opacity: '1', transform: 'none' }
@@ -123,6 +128,23 @@ const config: Config = {
   			'step-back': {
   				from: { opacity: '0', transform: 'translateX(-24px)' },
   				to: { opacity: '1', transform: 'none' }
+  			},
+  			// PROJ-10 (prototype 2026-12-30): "+3" floats up from the stock field
+  			'float-up': {
+  				'0%': { opacity: '0', transform: 'translate(-50%, 4px) scale(0.9)' },
+  				'20%': { opacity: '1', transform: 'translate(-50%, -6px) scale(1)' },
+  				'100%': { opacity: '0', transform: 'translate(-50%, -34px) scale(1)' }
+  			},
+  			// PROJ-10: a choice that does not fit shakes briefly
+  			'nope': {
+  				'0%, 100%': { transform: 'none' },
+  				'20%, 60%': { transform: 'translateX(-6px)' },
+  				'40%, 80%': { transform: 'translateX(6px)' }
+  			},
+  			// PROJ-10: the box on the shipping intro turns slowly
+  			'box-turn': {
+  				from: { transform: 'rotateX(-24deg) rotateY(0deg)' },
+  				to: { transform: 'rotateX(-24deg) rotateY(360deg)' }
   			},
   			// PROJ-7: cards of a newly chosen tab in "Shop bearbeiten" (founder's prototype)
   			'tab-in': {
@@ -214,8 +236,12 @@ const config: Config = {
   			'collapsible-down': 'collapsible-down 0.25s cubic-bezier(0.2, 0, 0, 1)',
   			'collapsible-up': 'collapsible-up 0.2s cubic-bezier(0.4, 0, 1, 1)',
   			'dot-pulse': 'dot-pulse 1s ease-in-out infinite both',
+  			lift: 'lift 0.25s cubic-bezier(0.34, 1.4, 0.5, 1) both',
   			'step-forward': 'step-forward 0.35s cubic-bezier(0.2, 0, 0, 1) both',
   			'step-back': 'step-back 0.35s cubic-bezier(0.2, 0, 0, 1) both',
+  			'float-up': 'float-up 0.9s cubic-bezier(0.2, 0, 0, 1) both',
+  			'nope': 'nope 0.4s ease-in-out both',
+  			'box-turn': 'box-turn 14s linear infinite',
   			'tab-in': 'tab-in 0.25s cubic-bezier(0.2, 0, 0, 1) both',
   			'pill-give': 'pill-give 0.5s cubic-bezier(0.3, 0, 0.3, 1) both',
   			'card-in': 'card-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both',

@@ -22,9 +22,9 @@ export default async function ProductFlowLayout({ children }: { children: React.
   if (loaded.kind === 'gesperrt') redirect(PRODUCTS_PATH)
   const { appEnv } = getPublicEnv()
   return (
-    <>
+    <div className="flex h-dvh flex-col">
       <EnvironmentBanner appEnv={appEnv} />
       <FlowProvider shop={productShopOf(loaded.shop)}>{children}</FlowProvider>
-    </>
+    </div>
   )
 }

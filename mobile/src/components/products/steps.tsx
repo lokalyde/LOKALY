@@ -26,6 +26,10 @@ import {
   parsePrice,
   PHOTOS_MAX,
   preselectedCategory,
+  suggestedTags,
+  tagText,
+  hasTag,
+  TAGS_MAX,
   productShipping,
   STOCK_DEFAULT,
   STOCK_MAX,
@@ -79,6 +83,8 @@ export function StepContent({ slug, ...props }: StepProps & { slug: StepSlug }) 
       return <MaterialStep {...props} />
     case 'preis':
       return <PriceStep {...props} />
+    case 'tags':
+      return <TagsStep {...props} />
     case 'versand':
       return <ShippingStep {...props} />
     case 'ueberpruefen':
@@ -659,6 +665,46 @@ function MaterialStep({ product, register, complete }: StepProps) {
     <View>
       <Heading title="Woraus besteht dein Produkt?">Zum Beispiel Steinzeug, Eiche oder Merinowolle. Freiwillig, aber hilfreich für Kund:innen.</Heading>
       <TextField label="Material" value={material} onChange={setMaterial} maxLength={MATERIAL_MAX} problem={problems.material} />
+    </View>
+  )
+}
+
+/** Tags (simple version; the prototype design follows with the app port). */
+function TagsStep({ product, register, complete }: StepProps) {
+  const [tags, setTags] = React.useState<string[]>(product?.tags ?? [])
+  const [draft, setDraft] = React.useState('')
+  const [note, setNote] = React.useState<string | null>(null)
+  const problems = useProblems('tags', { tags })
+  useSubmit(register, complete, { tags }, problems, { hasAnswer: tags.length > 0 })
+  function add(raw: string) {
+    const tag = tagText(raw)
+    setDraft('')
+    if (!tag) return
+    if (hasTag(tags, tag)) return setNote('Diesen Tag gibt es schon.')
+    if (tags.length >= TAGS_MAX) return setNote(`Maximal ${TAGS_MAX} Tags pro Produkt.`)
+    setNote(null)
+    setTags([...tags, tag])
+  }
+  return (
+    <View className="gap-4">
+      <Heading title="Welche Tags passen zu deinem Produkt?">Tags helfen Käufer:innen, dein Produkt zu finden. Du kannst bis zu {TAGS_MAX} Tags vergeben.</Heading>
+      <View className="flex-row flex-wrap gap-2">
+        {tags.map((t) => (
+          <Pressable key={t} onPress={() => setTags(tags.filter((x) => x !== t))} accessibilityRole="button" accessibilityLabel={`${t} entfernen`} className="rounded-full bg-ink px-3 py-1.5">
+            <Text className="text-sm font-medium text-snow">#{t} ×</Text>
+          </Pressable>
+        ))}
+      </View>
+      <TextField label="Tag eingeben" value={draft} onChange={(v) => (v.endsWith(',') ? add(v.slice(0, -1)) : setDraft(v))} onSubmitEditing={() => add(draft)} returnKeyType="done" maxLength={30} />
+      {note && <Text className="text-sm text-pebble">{note}</Text>}
+      <Text className="text-sm text-pebble">{tags.length} von {TAGS_MAX} Tags</Text>
+      <View className="flex-row flex-wrap gap-2">
+        {suggestedTags(product?.category ?? null, product?.material ?? '', tags).map((t) => (
+          <Pressable key={t} onPress={() => add(t)} accessibilityRole="button" accessibilityLabel={`${t} hinzufügen`} className="rounded-full border border-linen px-3 py-1.5">
+            <Text className="text-sm text-ink">＋ {t}</Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { useStickyBelowHeader } from '@/hooks/use-sticky-below-header'
 import Image from 'next/image'
 import { usePathname, useSelectedLayoutSegments } from 'next/navigation'
 import {
@@ -475,26 +476,7 @@ function MiniPublish({ shop }: { shop: Shop }) {
   )
 }
 
-/**
- * Phone: the page itself scrolls under the sticky header (test banner + bar), whose height varies,
- * so the tab bar docks right below it. Computer: the left column scrolls, there `lg:!top-0` wins.
- */
-function useStickyBelowHeader() {
-  const ref = React.useRef<HTMLDivElement>(null)
-  React.useEffect(() => {
-    const header = document.querySelector<HTMLElement>('[data-sticky-header]')
-    const el = ref.current
-    if (!header || !el) return
-    const update = () => {
-      el.style.top = `${header.getBoundingClientRect().height}px`
-    }
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(header)
-    return () => observer.disconnect()
-  }, [])
-  return ref
-}
+/* Phone: the tab bar docks below the sticky header. Computer: the left column scrolls, there `lg:!top-0` wins. */
 
 const cardClass = (active: boolean) =>
   cn(

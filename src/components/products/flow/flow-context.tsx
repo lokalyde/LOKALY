@@ -2,6 +2,8 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import { Toaster } from '@/components/ui/sonner'
 import type { Product, ProductShop, StepSlug } from '@shared/products/product'
 import { flowSteps } from '@shared/products/product'
 import { editorHref, stepHref } from '../paths'
@@ -28,6 +30,8 @@ interface FlowValue {
   setLocked: (locked: boolean) => void
   /** True in the product editor: the same pages, but each saved on its own */
   editing: boolean
+  /** Short note at the bottom of the screen (prototype "toast", shadcn Sonner), gone after a few seconds */
+  notify: (text: string) => void
 }
 
 const FlowContext = React.createContext<FlowValue | null>(null)
@@ -51,6 +55,11 @@ export function FlowProvider({ shop, editing = false, children }: { shop: Produc
 
   const reset = React.useCallback(() => setProductState(null), [])
 
+  const notify = React.useCallback((text: string) => {
+    toast.dismiss()
+    toast(text, { duration: 3200 })
+  }, [])
+
   const uploads = usePhotoUploads({ product, onProduct: setProduct, onLocked: () => setLocked(true) })
 
   const go = React.useCallback(
@@ -70,8 +79,16 @@ export function FlowProvider({ shop, editing = false, children }: { shop: Produc
   )
 
   const value = React.useMemo(
-    () => ({ shop, product, setProduct, reset, uploads, direction, go, locked, setLocked, editing }),
-    [shop, product, setProduct, reset, uploads, direction, go, locked, editing],
+    () => ({ shop, product, setProduct, reset, uploads, direction, go, locked, setLocked, editing, notify }),
+    [shop, product, setProduct, reset, uploads, direction, go, locked, editing, notify],
   )
-  return <FlowContext.Provider value={value}>{children}</FlowContext.Provider>
+  return (
+    <FlowContext.Provider value={value}>
+      {children}
+      <Toaster
+        position="bottom-center"
+        toastOptions={{ classNames: { toast: 'group-[.toaster]:rounded-xl group-[.toaster]:border-0 group-[.toaster]:bg-ink group-[.toaster]:text-sm group-[.toaster]:text-snow' } }}
+      />
+    </FlowContext.Provider>
+  )
 }

@@ -2,7 +2,7 @@ import { asksAlcohol, asksCosmeticQuantity, needsFoodInfo, type Product, type Pr
 
 /** PROJ-10: The areas of the product editor (website pages on the server and in the browser, and the app). */
 
-export type EditorArea = 'fotos' | 'name' | 'kategorie' | 'alkohol' | 'lebensmittel' | 'fuellmenge' | 'material' | 'preis' | 'versand' | 'sichtbarkeit'
+export type EditorArea = 'fotos' | 'name' | 'kategorie' | 'alkohol' | 'lebensmittel' | 'fuellmenge' | 'material' | 'preis' | 'tags' | 'versand' | 'sichtbarkeit'
 
 export const AREA_TITLE: Record<EditorArea, string> = {
   fotos: 'Fotos',
@@ -13,6 +13,7 @@ export const AREA_TITLE: Record<EditorArea, string> = {
   fuellmenge: 'Füllmenge',
   material: 'Material',
   preis: 'Preis und Bestand',
+  tags: 'Tags',
   versand: 'Versand',
   sichtbarkeit: 'Sichtbarkeit',
 }
@@ -27,6 +28,7 @@ export const AREA_STEP: Partial<Record<EditorArea, StepSlug>> = {
   fuellmenge: 'fuellmenge',
   material: 'material',
   preis: 'preis',
+  tags: 'tags',
   versand: 'versand',
 }
 
@@ -42,6 +44,7 @@ export function editorAreas(product: Pick<Product, 'category'>, shop: Pick<Produ
     ...(asksCosmeticQuantity(c) ? (['fuellmenge'] as const) : []),
     ...(!needsFoodInfo(c) ? (['material'] as const) : []),
     'preis',
+    'tags',
     ...(shop.shipEnabled ? (['versand'] as const) : []),
     'sichtbarkeit',
   ]

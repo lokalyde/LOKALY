@@ -66,11 +66,13 @@ export function usePhotoPicker({
 }
 
 /** The two buttons, big (flow page "Fotos hinzufügen") or small (above the grid). */
-export function PickerButtons({ picker, disabled, size = 'big' }: { picker: PhotoPicker; disabled?: boolean; size?: 'big' | 'small' }) {
-  const big = size === 'big'
+/** size "stack": one below the other, full width, the second outlined (prototype photo page). */
+export function PickerButtons({ picker, disabled, size = 'big' }: { picker: PhotoPicker; disabled?: boolean; size?: 'big' | 'small' | 'stack' }) {
+  const big = size !== 'small'
+  const stack = size === 'stack'
   return (
-    <div className={cn('flex gap-3', big ? 'flex-col sm:flex-row' : 'flex-wrap')}>
-      <Button type="button" onClick={picker.openCamera} disabled={disabled} className={cn('rounded-lg font-semibold', big ? 'h-12 px-6 text-base' : 'h-10 px-4 text-sm')}>
+    <div className={cn('flex gap-3', stack ? 'flex-col' : big ? 'flex-col sm:flex-row' : 'flex-wrap')}>
+      <Button type="button" onClick={picker.openCamera} disabled={disabled} className={cn('rounded-lg font-semibold', big ? 'h-12 px-6 text-base' : 'h-10 px-4 text-sm', stack && 'w-full')}>
         <Camera className="h-5 w-5" aria-hidden="true" /> Kamera öffnen
       </Button>
       <Button
@@ -78,7 +80,12 @@ export function PickerButtons({ picker, disabled, size = 'big' }: { picker: Phot
         variant="secondary"
         onClick={picker.openFiles}
         disabled={disabled}
-        className={cn('rounded-lg bg-paper font-semibold text-ink hover:bg-linen', big ? 'h-12 px-6 text-base' : 'h-10 px-4 text-sm')}
+        className={cn(
+          'rounded-lg font-semibold text-ink',
+          stack ? 'h-12 w-full border border-ink bg-snow hover:bg-paper' : 'bg-paper hover:bg-linen',
+          big ? 'px-6 text-base' : 'h-10 px-4 text-sm',
+          big && !stack && 'h-12',
+        )}
       >
         <Images className="h-5 w-5" aria-hidden="true" /> Dateien auswählen
       </Button>

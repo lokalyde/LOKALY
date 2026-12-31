@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, Minus, Plus, ShoppingBag, Sparkles } from 'lucide-react'
+import { Check, Minus, Package, Plus, ShoppingBag, Sparkles, X } from 'lucide-react'
 import {
   AGE_LABEL,
   ALCOHOL_MAX,
@@ -17,7 +17,9 @@ import {
   INGREDIENTS_MAX,
   MATERIAL_MAX,
   missingForPublish,
+  hasTag,
   NAME_MAX,
+  NAME_MIN,
   NO_ALLERGENS_LABEL,
   NO_PRICE_TEXT,
   needsFoodInfo,
@@ -28,22 +30,24 @@ import {
   productShipping,
   STOCK_DEFAULT,
   STOCK_MAX,
+  suggestedTags,
+  tagText,
+  TAGS_MAX,
   tierText,
   TOO_BIG_NO_PICKUP_TEXT,
   TOO_BIG_TEXT,
   UNITS,
   type Product,
-  type ProductShop,
   type Quantity,
   type StepSlug,
   type Unit,
 } from '@shared/products/product'
 import { stepProblems, type SavingStep } from '@shared/products/schemas'
 import { euroInput, formatEuro } from '@shared/shop-editor/shipping'
-import { CharCount, StepHeading } from '@/components/seller-application/fields'
+import { CharCount } from '@/components/seller-application/fields'
+import { FadeImage } from '@/components/fade-image'
 import { listIcon } from '@/components/seller-application/icons'
 import { floatingInput, floatingLabel } from '@/components/auth/styles'
-import { FadeImage } from '@/components/fade-image'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -56,8 +60,11 @@ import { PRODUCTS_PATH, stepHref } from '../paths'
 import { PhotoGrid } from '../photo-grid'
 import { PickerButtons, usePhotoPicker } from '../photo-picker'
 import { PreviewDialog } from '../product-preview'
+import { useWheelCount } from '../product-list'
 import { useFlow } from './flow-context'
 import { FORM_ID, type StepProps } from './flow'
+import { ParcelCube, parcelText, ShippingWizard, type Parcel } from './shipping-wizard'
+import { ProductHeading, Split, TiltCard, useAutoGrow, useBubble } from './ui'
 
 /** PROJ-10: The pages of "Produkt einstellen". Each page is a form; "Weiter" submits it. */
 export function FlowStepContent({ slug, ...props }: StepProps & { slug: StepSlug }) {
@@ -82,6 +89,8 @@ export function FlowStepContent({ slug, ...props }: StepProps & { slug: StepSlug
       return <MaterialStep {...props} />
     case 'preis':
       return <PriceStep {...props} />
+    case 'tags':
+      return <TagsStep {...props} />
     case 'versand':
       return <ShippingStep {...props} />
     case 'ueberpruefen':
@@ -160,23 +169,23 @@ function StartStep({ complete }: StepProps) {
     <form
       id={FORM_ID}
       onSubmit={(e) => (e.preventDefault(), void complete(null))}
-      className="grid items-center gap-10 pt-4 md:grid-cols-[1.1fr_1fr] md:pt-16"
+      className="mx-auto flex w-full max-w-[1040px] flex-col-reverse items-center justify-center gap-10 md:flex-row md:justify-between md:gap-[clamp(40px,9vw,130px)]"
     >
-      <div className="space-y-4">
-        <h1 tabIndex={-1} className="text-[34px] font-medium leading-[1.1] tracking-[-0.03em] text-ink outline-none md:text-[48px]">
+      <div className="w-full max-w-[420px] text-left">
+        <h1 tabIndex={-1} className="text-[clamp(40px,5vw,62px)] font-semibold leading-[1.08] tracking-[-0.04em] text-ink outline-none [text-wrap:balance]">
           Stelle dein Produkt ein
         </h1>
-        <p className="max-w-[440px] text-lg leading-normal text-pebble">
-          Mit Fotos, Produktdaten und Versand ist dein Produkt in wenigen Schritten auf LOKALY. Fotos kannst du direkt mit der Kamera aufnehmen.
+        <p className="mt-[26px] max-w-[400px] text-lg leading-[1.35] text-pebble">
+          Mit Fotos, Produktdaten und Versand ist dein Produkt in wenigen Schritten auf LOKALY sichtbar. Fotos kannst du direkt mit der Kamera aufnehmen.
         </p>
       </div>
-      <div className="mx-auto flex aspect-[4/5] w-full max-w-[320px] flex-col items-center justify-center gap-4 rounded-3xl bg-paper p-8 text-center" aria-hidden="true">
-        <span className="flex h-24 w-24 items-center justify-center rounded-full bg-snow shadow-sm">
-          <ShoppingBag className="h-10 w-10 text-tealy" strokeWidth={1.25} />
-        </span>
-        <span className="text-lg font-medium text-ink">Neues Produkt</span>
-        <span className="text-sm text-pebble">Lokal gemacht, regional verkauft</span>
-      </div>
+      <TiltCard lean={5} className="h-[288px] w-[236px] shrink-0 md:h-[372px] md:w-[300px]">
+        <div className="flex h-full w-full flex-col items-center justify-center gap-4 rounded-2xl bg-snow px-4 text-center shadow-[0_6px_20px_rgba(0,0,0,0.15)]">
+          <ShoppingBag className="h-20 w-20 text-ink md:h-24 md:w-24" strokeWidth={1} aria-hidden="true" />
+          <span className="text-base font-semibold text-ink md:text-[22px]">Neues Produkt</span>
+          <span className="-mt-2 text-base text-pebble md:text-xl">Lokal gefertigt, regional verkauft</span>
+        </div>
+      </TiltCard>
     </form>
   )
 }
@@ -217,58 +226,68 @@ function PhotosStep({ product, complete, setReady }: StepProps) {
   const closedWithPhotos = product && count > 0 && !picker.cameraOpen
 
   return (
-    <form id={FORM_ID} onSubmit={(e) => (e.preventDefault(), void complete(null))}>
-      <StepHeading title="Füge Fotos deines Produkts hinzu">Nimm Fotos mit der Kamera auf oder wähle Dateien aus. Das erste Foto wird dein Titelbild.</StepHeading>
-      <div
-        onDragOver={(e) => {
-          e.preventDefault()
-          setOver(true)
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault()
-          setOver(false)
-          uploads.start(Array.from(e.dataTransfer.files), 'dateien')
-        }}
-        className={cn(
-          'flex flex-col items-center justify-center gap-6 rounded-2xl border border-dashed px-6 py-12 text-center transition-colors',
-          over ? 'border-ink bg-paper' : 'border-mist',
-        )}
-      >
-        <PickerButtons picker={picker} disabled={full} />
-        <p className="hidden text-sm text-pebble md:block">oder Fotos hierher ziehen</p>
-        <p className="text-sm font-medium text-ink" aria-live="polite">
+    <form
+      id={FORM_ID}
+      onSubmit={(e) => (e.preventDefault(), void complete(null))}
+      onDragOver={(e) => {
+        e.preventDefault()
+        setOver(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        setOver(false)
+        uploads.start(Array.from(e.dataTransfer.files), 'dateien')
+      }}
+    >
+      <Split title="Füge Fotos deines Produkts hinzu" text="Nimm Fotos mit der Kamera auf oder wähle Dateien aus. Das erste Foto wird dein Titelbild.">
+        <PickerButtons picker={picker} disabled={full} size="stack" />
+        <p className="mt-3 text-center text-sm font-medium text-ink" aria-live="polite">
           {Math.min(PHOTOS_MAX - uploads.room, PHOTOS_MAX)} von {PHOTOS_MAX} Fotos{full ? ' · Maximum erreicht' : ''}
         </p>
-      </div>
-      {uploads.note && (
-        <p role="alert" className="mt-4 text-sm font-medium text-destructive motion-safe:animate-fade-in">
-          {uploads.note}
-        </p>
-      )}
-      {uploads.open.length > 0 && (
-        <div className="mt-6">
-          <PhotoGrid
-            images={product?.images ?? []}
-            pending={uploads.open}
-            canAdd={false}
-            onAdd={() => undefined}
-            onReorder={() => undefined}
-            onRemove={() => undefined}
-            onRetry={uploads.retry}
-            onDiscard={uploads.discard}
-          />
+        <div
+          className={cn(
+            'mt-6 rounded-2xl border border-dashed p-4 transition-[border-color,background-color] [transition-duration:200ms]',
+            over ? 'border-ink bg-paper' : 'border-mist',
+          )}
+        >
+          <p className="text-[13px] font-semibold text-ink">Zwischenablage</p>
+          {uploads.open.length > 0 ? (
+            <div className="mt-3">
+              <PhotoGrid
+                images={product?.images ?? []}
+                pending={uploads.open}
+                canAdd={false}
+                onAdd={() => undefined}
+                onReorder={() => undefined}
+                onRemove={() => undefined}
+                onRetry={uploads.retry}
+                onDiscard={uploads.discard}
+              />
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-pebble">
+              Mit der Kamera aufgenommene Fotos landen automatisch hier.<span className="hidden md:inline"> Oder Fotos hierher ziehen.</span>
+            </p>
+          )}
         </div>
-      )}
+        {uploads.note && (
+          <p role="alert" className="mt-4 text-sm font-medium text-destructive motion-safe:animate-fade-in">
+            {uploads.note}
+          </p>
+        )}
+        <p className="mt-4 text-xs text-pebble">JPG, PNG, WebP oder HEIC, je bis 15 MB.</p>
+      </Split>
       {closedWithPhotos && <p className="sr-only">Fotos hochgeladen</p>}
-      <p className="mt-6 text-xs text-pebble">JPG, PNG, WebP oder HEIC, je bis 15 MB. Tipp: Fotos bei Tageslicht und vor ruhigem Hintergrund wirken am besten.</p>
       {picker.element}
     </form>
   )
 }
 
 function GalleryStep({ product, complete, setReady }: StepProps) {
-  const { uploads, go, setProduct } = useFlow()
+  const { uploads, go, setProduct, editing } = useFlow()
   const [busyId, setBusyId] = React.useState<string | null>(null)
   const [problem, setProblem] = React.useState<string | null>(null)
   const [announce, setAnnounce] = React.useState('')
@@ -305,14 +324,15 @@ function GalleryStep({ product, complete, setReady }: StepProps) {
   }
 
   return (
-    <form id={FORM_ID} onSubmit={(e) => (e.preventDefault(), void complete(null))}>
-      <StepHeading title="Deine Fotos">
-        {images.length} von {PHOTOS_MAX} Fotos. Ziehe die Fotos, um die Reihenfolge zu ändern. Das erste Foto ist dein Titelbild.
-      </StepHeading>
-      <div className="mb-6">
-        <PickerButtons picker={picker} disabled={full} size="small" />
+    <form id={FORM_ID} onSubmit={(e) => (e.preventDefault(), void complete(null))} className={cn(!editing && 'mx-auto w-full max-w-[860px]')}>
+      <div className="mb-[18px] flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <ProductHeading title="Deine Fotos" text={`${images.length} von ${PHOTOS_MAX} Fotos. Ziehe ein Foto auf ein anderes, um die beiden zu tauschen. Das erste Foto ist dein Titelbild.`} />
+        <div className="shrink-0">
+          <PickerButtons picker={picker} disabled={full} size="small" />
+        </div>
       </div>
       <PhotoGrid
+        hero={!editing}
         images={images}
         pending={uploads.open}
         busyId={busyId}
@@ -339,9 +359,15 @@ function GalleryStep({ product, complete, setReady }: StepProps) {
 // --- Product data ------------------------------------------------------------------------------
 
 function NameStep({ product, complete, setReady }: StepProps) {
+  const { editing } = useFlow()
   const [values, setValues] = React.useState({ name: product?.name ?? '', description: product?.description ?? '' })
   const [tried, setTried] = React.useState(false)
   const problems = useReady('name', values, setReady)
+  const title = useAutoGrow(values.name)
+  const description = React.useRef<HTMLTextAreaElement>(null)
+  // The description opens as soon as the name is long enough (prototype: revealed below the title).
+  const [opened, setOpened] = React.useState(editing || values.description.length > 0)
+  if (!opened && values.name.trim().length >= NAME_MIN) setOpened(true)
   return (
     <form
       id={FORM_ID}
@@ -350,42 +376,66 @@ function NameStep({ product, complete, setReady }: StepProps) {
         e.preventDefault()
         setTried(true)
         if (!Object.keys(problems).length) void complete(values)
+        else if (!problems.name) description.current?.focus()
       }}
-      className="space-y-4"
     >
-      <StepHeading title="Wie heißt dein Produkt?">Ein klarer Name und eine kurze Beschreibung helfen Kund:innen, dein Produkt zu verstehen.</StepHeading>
-      <Floating
-        label="Produktname"
-        value={values.name}
-        onChange={(name) => setValues((v) => ({ ...v, name }))}
-        maxLength={NAME_MAX}
-        problem={problems.name}
-        shown={tried || values.name.length > 0}
-        autoFocus
-      />
-      <div className="space-y-1.5">
-        <label htmlFor="produkt-beschreibung" className="sr-only">
-          Beschreibung
-        </label>
+      <Split title="Wie heißt dein Produkt?" text="Ein klarer Name und eine kurze Beschreibung helfen Kund:innen, dein Produkt zu verstehen.">
         <Textarea
-          id="produkt-beschreibung"
-          value={values.description}
-          onChange={(e) => setValues((v) => ({ ...v, description: e.target.value }))}
-          maxLength={DESCRIPTION_MAX}
-          placeholder="Beschreibe dein Produkt: Wie entsteht es und was macht es besonders?"
-          className={textArea}
+          ref={title}
+          aria-label="Produktname"
+          rows={1}
+          value={values.name}
+          onChange={(e) => setValues((v) => ({ ...v, name: e.target.value.replace(/\n/g, ' ') }))}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return
+            e.preventDefault()
+            if (opened) description.current?.focus()
+          }}
+          maxLength={NAME_MAX}
+          placeholder="Produktname"
+          aria-invalid={!!(problems.name && (tried || values.name.length > 0))}
+          autoFocus
+          className="min-h-0 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 text-[22px] font-semibold leading-[1.25] tracking-[-0.02em] text-ink shadow-none placeholder:text-mist focus-visible:ring-0 focus-visible:ring-offset-0 md:text-[26px]"
         />
-        <div className="flex items-start justify-between gap-4">
-          <span>{tried && <Problem text={problems.description} />}</span>
-          <CharCount value={values.description} min={DESCRIPTION_MIN} max={DESCRIPTION_MAX} />
+        <div className="mt-2 flex items-start justify-between gap-4">
+          <span>{(tried || values.name.length > 0) && <Problem text={problems.name} />}</span>
+          <CharCount value={values.name} max={NAME_MAX} />
         </div>
-      </div>
+        <div
+          inert={!opened}
+          className={cn(
+            'grid transition-[grid-template-rows,opacity] [transition-duration:450ms] [transition-timing-function:cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none',
+            opened ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+          )}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="mt-5 border-t border-linen pt-4">
+              <label htmlFor="produkt-beschreibung" className="sr-only">
+                Beschreibung
+              </label>
+              <Textarea
+                ref={description}
+                id="produkt-beschreibung"
+                value={values.description}
+                onChange={(e) => setValues((v) => ({ ...v, description: e.target.value }))}
+                maxLength={DESCRIPTION_MAX}
+                placeholder="Beschreibe dein Produkt: Wie entsteht es und was macht es besonders?"
+                className="min-h-[160px] resize-none rounded-none border-0 bg-transparent p-0 text-base leading-relaxed text-[#444] shadow-none placeholder:text-mist focus-visible:ring-0 focus-visible:ring-offset-0 md:text-[17px]"
+              />
+              <div className="mt-2 flex items-start justify-between gap-4">
+                <span>{tried && <Problem text={problems.description} />}</span>
+                <CharCount value={values.description} min={DESCRIPTION_MIN} max={DESCRIPTION_MAX} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </Split>
     </form>
   )
 }
 
 const tile =
-  'relative h-auto min-h-[104px] flex-col items-start justify-between gap-3 whitespace-normal rounded-xl border border-linen bg-snow p-4 text-left text-[15px] font-medium text-ink shadow-none transition-[border-color,box-shadow,background-color] duration-150 hover:border-ink hover:bg-snow hover:text-ink data-[state=on]:border-ink data-[state=on]:bg-paper data-[state=on]:text-ink data-[state=on]:shadow-[inset_0_0_0_1px_#222222]'
+  'relative h-auto min-h-[92px] flex-col [&_svg]:size-7 items-start justify-between gap-3 whitespace-normal rounded-xl border border-linen bg-snow p-4 text-left text-[15px] font-medium text-ink shadow-none transition-[border-color,box-shadow,background-color,transform] [transition-duration:150ms] hover:border-ink hover:bg-snow hover:text-ink active:scale-[0.98] data-[state=on]:border-ink data-[state=on]:bg-paper data-[state=on]:text-ink data-[state=on]:shadow-[inset_0_0_0_1px_#222222]'
 
 function CategoryStep({ product, complete, setReady }: StepProps) {
   const { shop } = useFlow()
@@ -407,50 +457,51 @@ function CategoryStep({ product, complete, setReady }: StepProps) {
         void complete({ category })
       }}
     >
-      <StepHeading title="In welche Kategorie gehört dein Produkt?">Danach finden Kund:innen es in der Suche. Wähle die passendste.</StepHeading>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Kategorie">
-        {CATEGORIES.map((c) => {
-          const Icon = listIcon(c.icon)
-          const on = category === c.slug
-          return (
-            <Toggle
-              key={c.slug}
-              pressed={on}
-              onPressedChange={() => {
-                setCategory(c.slug)
-                setConfirm(false)
-              }}
-              role="radio"
-              aria-checked={on}
-              className={tile}
-            >
-              <Icon className="h-7 w-7" strokeWidth={1.25} aria-hidden="true" />
-              <span className="leading-snug">{c.name}</span>
-              {on && (
-                <span className="absolute right-3 top-3 inline-flex rounded-full bg-ink p-1 text-snow motion-safe:animate-fade-in">
-                  <Check className="h-3 w-3" aria-label="gewählt" />
-                </span>
-              )}
-            </Toggle>
-          )
-        })}
-      </div>
-      {confirm && (
-        <div role="alert" className="mt-6 space-y-3 rounded-xl bg-paper p-4 text-[15px] text-ink motion-safe:animate-fade-in">
-          <p>
-            In der neuen Kategorie entfallen deine Angaben zu Lebensmitteln und Alkohol. Mit <strong>Weiter</strong> übernimmst du die neue Kategorie.
-          </p>
+      <Split long title="In welche Kategorie gehört dein Produkt?" text="Danach finden Kund:innen es in der Suche. Wähle die passendste.">
+        <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Kategorie">
+          {CATEGORIES.map((c, i) => {
+            const Icon = listIcon(c.icon)
+            const on = category === c.slug
+            return (
+              <Toggle
+                key={c.slug}
+                pressed={on}
+                onPressedChange={() => {
+                  setCategory(c.slug)
+                  setConfirm(false)
+                }}
+                role="radio"
+                aria-checked={on}
+                className={cn(tile, CATEGORIES.length % 2 === 1 && i === CATEGORIES.length - 1 && 'col-span-2')}
+              >
+                <Icon className="h-7 w-7" strokeWidth={1.25} aria-hidden="true" />
+                <span className="leading-snug">{c.name}</span>
+                {on && (
+                  <span className="absolute right-3 top-3 inline-flex rounded-full bg-ink p-1 text-snow motion-safe:animate-fade-in">
+                    <Check className="!size-3" aria-label="gewählt" />
+                  </span>
+                )}
+              </Toggle>
+            )
+          })}
         </div>
-      )}
+        {confirm && (
+          <div role="alert" className="mt-6 space-y-3 rounded-xl bg-paper p-4 text-[15px] text-ink motion-safe:animate-fade-in">
+            <p>
+              In der neuen Kategorie entfallen deine Angaben zu Lebensmitteln und Alkohol. Mit <strong>Weiter</strong> übernimmst du die neue Kategorie.
+            </p>
+          </div>
+        )}
+      </Split>
     </form>
   )
 }
 
 function ChoiceTiles({ value, onChange, options, label }: { value: boolean | null; onChange: (v: boolean) => void; options: [string, boolean][]; label: string }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={label}>
+    <div className="grid gap-3" role="radiogroup" aria-label={label}>
       {options.map(([text, v]) => (
-        <Toggle key={text} pressed={value === v} onPressedChange={() => onChange(v)} role="radio" aria-checked={value === v} className={cn(tile, 'min-h-[72px] justify-center')}>
+        <Toggle key={text} pressed={value === v} onPressedChange={() => onChange(v)} role="radio" aria-checked={value === v} className={cn(tile, 'min-h-[64px] justify-center text-base')}>
           {text}
         </Toggle>
       ))}
@@ -463,18 +514,17 @@ function AlcoholStep({ product, complete, setReady }: StepProps) {
   React.useEffect(() => setReady(alcohol !== null), [alcohol, setReady])
   return (
     <form id={FORM_ID} onSubmit={(e) => (e.preventDefault(), alcohol !== null && void complete({ alcohol }))}>
-      <StepHeading title="Enthält dein Produkt Alkohol?">
-        Zum Beispiel Wein, Likör, Bier oder Pralinen mit Alkohol. Dann bekommt es den Hinweis „{AGE_LABEL}“, und beim Kauf wird das Alter geprüft.
-      </StepHeading>
-      <ChoiceTiles
-        label="Enthält Alkohol"
-        value={alcohol}
-        onChange={setAlcohol}
-        options={[
-          ['Nein', false],
-          ['Ja, enthält Alkohol', true],
-        ]}
-      />
+      <Split title="Enthält dein Produkt Alkohol?" text={`Zum Beispiel Wein, Likör, Bier oder Pralinen mit Alkohol. Dann bekommt es den Hinweis „${AGE_LABEL}“, und beim Kauf wird das Alter geprüft.`}>
+        <ChoiceTiles
+          label="Enthält Alkohol"
+          value={alcohol}
+          onChange={setAlcohol}
+          options={[
+            ['Nein', false],
+            ['Ja, enthält Alkohol', true],
+          ]}
+        />
+      </Split>
     </form>
   )
 }
@@ -550,9 +600,9 @@ function FoodStep({ product, complete, setReady }: StepProps) {
         setTried(true)
         if (!Object.keys(problems).length) void complete(values)
       }}
-      className="space-y-8"
     >
-      <StepHeading title="Angaben zu Lebensmitteln">Diese Angaben schreibt das Gesetz für Lebensmittel und Getränke vor. Kund:innen sehen sie auf der Produktseite.</StepHeading>
+      <Split long title="Angaben zu Lebensmitteln" text="Diese Angaben schreibt das Gesetz für Lebensmittel und Getränke vor. Kund:innen sehen sie auf der Produktseite.">
+      <div className="space-y-8">
       <section className="space-y-2">
         <h2 className="text-lg font-medium text-ink">Füllmenge</h2>
         <QuantityInput
@@ -584,7 +634,7 @@ function FoodStep({ product, complete, setReady }: StepProps) {
       <section className="space-y-3">
         <h2 className="text-lg font-medium text-ink">Allergene</h2>
         <p className="text-sm text-pebble">Kreuze an, was enthalten ist.</p>
-        <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
           {ALLERGENS.map((a) => (
             <label key={a.slug} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-[15px] text-ink hover:bg-paper">
               <Checkbox checked={allergens.includes(a.slug)} onCheckedChange={() => toggle(a.slug)} />
@@ -622,6 +672,8 @@ function FoodStep({ product, complete, setReady }: StepProps) {
           </p>
         </section>
       )}
+      </div>
+      </Split>
     </form>
   )
 }
@@ -634,8 +686,9 @@ function CosmeticQuantityStep({ product, complete, setReady, setHasAnswer }: Ste
   React.useEffect(() => setHasAnswer(amount.trim().length > 0), [amount, setHasAnswer])
   const priceBase = basePriceText(product?.priceCents ?? null, quantity && Number.isFinite(quantity.amount) ? quantity : null)
   return (
-    <form id={FORM_ID} noValidate onSubmit={(e) => (e.preventDefault(), !Object.keys(problems).length && void complete({ quantity }))} className="space-y-2">
-      <StepHeading title="Wie viel ist drin?">Bei Cremes, Ölen oder Seifen nach Gewicht oder Inhalt bitte angeben. Daraus berechnen wir den Grundpreis.</StepHeading>
+    <form id={FORM_ID} noValidate onSubmit={(e) => (e.preventDefault(), !Object.keys(problems).length && void complete({ quantity }))}>
+      <Split title="Wie viel ist drin?" text="Bei Cremes, Ölen oder Seifen nach Gewicht oder Inhalt bitte angeben. Daraus berechnen wir den Grundpreis.">
+      <div className="space-y-2">
       <QuantityInput
         amount={amount}
         unit={unit}
@@ -647,9 +700,14 @@ function CosmeticQuantityStep({ product, complete, setReady, setHasAnswer }: Ste
         shown={amount.length > 0}
       />
       {priceBase && <p className="text-sm text-pebble">Grundpreis: {priceBase}</p>}
+      </div>
+      </Split>
     </form>
   )
 }
+
+const bigLine =
+  'h-auto rounded-none border-0 border-b-2 border-linen bg-transparent px-0 pb-3 pt-1 font-semibold tracking-[-0.03em] text-ink shadow-none transition-[border-color] placeholder:text-mist focus-visible:border-ink focus-visible:ring-0 focus-visible:ring-offset-0'
 
 function MaterialStep({ product, complete, setReady, setHasAnswer }: StepProps) {
   const [material, setMaterial] = React.useState(product?.material ?? '')
@@ -657,23 +715,52 @@ function MaterialStep({ product, complete, setReady, setHasAnswer }: StepProps) 
   React.useEffect(() => setHasAnswer(material.trim().length > 0), [material, setHasAnswer])
   return (
     <form id={FORM_ID} noValidate onSubmit={(e) => (e.preventDefault(), !Object.keys(problems).length && void complete({ material }))}>
-      <StepHeading title="Woraus besteht dein Produkt?">Zum Beispiel Steinzeug, Eiche oder Merinowolle. Freiwillig, aber hilfreich für Kund:innen.</StepHeading>
-      <Floating label="Material" value={material} onChange={setMaterial} maxLength={MATERIAL_MAX} problem={problems.material} shown autoFocus />
+      <Split title="Woraus besteht dein Produkt?" text="Zum Beispiel Steinzeug, Eiche oder Merinowolle. Freiwillig, aber hilfreich für Kund:innen.">
+        <Input
+          aria-label="Material"
+          value={material}
+          onChange={(e) => setMaterial(e.target.value)}
+          maxLength={MATERIAL_MAX}
+          placeholder="z. B. Steinzeug"
+          autoFocus
+          className={cn(bigLine, 'text-[20px] md:text-[22px]')}
+        />
+        <div className="mt-2 flex items-start justify-between gap-4">
+          <Problem text={problems.material} />
+          <CharCount value={material} max={MATERIAL_MAX} />
+        </div>
+      </Split>
     </form>
   )
 }
 
-/** Number with − and + (stock). */
+/**
+ * Number with − and + (stock). On computers the mouse wheel changes it too (Shift = 10);
+ * a small "+3" floats up (prototype).
+ */
 export function StockStepper({ value, onChange, label = 'Bestand (Stück)', disabled }: { value: string; onChange: (value: string) => void; label?: string; disabled?: boolean }) {
   const n = Number.parseInt(value, 10)
   const set = (next: number) => onChange(String(Math.min(STOCK_MAX, Math.max(0, next))))
   const id = React.useId()
+  const box = React.useRef<HTMLDivElement>(null)
+  const bubble = useBubble()
+  useWheelCount(box, !!disabled, (step) => {
+    const from = Number.isNaN(n) ? 0 : n
+    const to = Math.min(STOCK_MAX, Math.max(0, from + step))
+    if (to === from) return
+    set(to)
+    bubble.show(to - from)
+  })
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg border border-mist px-5 py-3">
-      <label htmlFor={id} className="text-base text-ink">
-        {label}
-      </label>
-      <div className="flex items-center gap-2">
+    <div ref={box} className="flex items-center justify-between gap-4 rounded-xl border border-mist px-4 py-2.5 transition-colors hover:border-ink">
+      <span className="min-w-0">
+        <label htmlFor={id} className="block text-[15px] font-medium text-ink">
+          {label}
+        </label>
+        <span className="hidden text-xs text-pebble [@media(hover:hover)]:block">Zum Ändern scrollen</span>
+      </span>
+      <div className="relative flex items-center gap-2">
+        {bubble.element}
         <Button type="button" variant="outline" size="icon" disabled={disabled || !(n > 0)} onClick={() => set((Number.isNaN(n) ? 0 : n) - 1)} aria-label="Einen weniger" className="h-9 w-9 rounded-full border-mist">
           <Minus className="h-4 w-4" />
         </Button>
@@ -683,7 +770,7 @@ export function StockStepper({ value, onChange, label = 'Bestand (Stück)', disa
           onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 4))}
           inputMode="numeric"
           disabled={disabled}
-          className="h-10 w-20 rounded-lg border-mist text-center text-base tabular-nums md:text-base"
+          className="h-9 w-16 rounded-lg border-mist text-center text-[15px] font-semibold tabular-nums md:text-[15px]"
         />
         <Button type="button" variant="outline" size="icon" disabled={disabled || n >= STOCK_MAX} onClick={() => set((Number.isNaN(n) ? 0 : n) + 1)} aria-label="Einen mehr" className="h-9 w-9 rounded-full border-mist">
           <Plus className="h-4 w-4" />
@@ -710,108 +797,180 @@ function PriceStep({ product, complete, setReady }: StepProps) {
         setTried(true)
         if (!Object.keys(problems).length) void complete(values)
       }}
-      className="space-y-4"
     >
-      <StepHeading title="Was kostet dein Produkt?">Der Preis ist der Endpreis inklusive Umsatzsteuer.</StepHeading>
-      <Floating label="Preis" value={price} onChange={setPrice} inputMode="decimal" suffix="€" problem={problems.priceCents} shown={tried || price.length > 0} autoFocus />
-      {base && <p className="text-sm text-pebble">Grundpreis: {base}</p>}
-      <StockStepper value={stock} onChange={setStock} />
-      {(tried || stock === '') && <Problem text={problems.stock} />}
+      <Split title="Was kostet dein Produkt?" text="Der Preis ist der Endpreis inklusive Umsatzsteuer.">
+        <div className="flex items-baseline gap-2 border-b-2 border-ink pb-1 focus-within:border-ink">
+          <Input
+            aria-label="Preis"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            inputMode="decimal"
+            placeholder="0,00"
+            autoFocus
+            aria-invalid={!!(problems.priceCents && (tried || price.length > 0))}
+            className="h-auto min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-[44px] font-semibold leading-none tracking-[-0.03em] text-ink shadow-none tabular-nums placeholder:text-mist focus-visible:ring-0 focus-visible:ring-offset-0 md:text-[56px]"
+          />
+          <span className="text-[26px] font-semibold text-pebble md:text-[30px]" aria-hidden="true">
+            €
+          </span>
+        </div>
+        <div className="mt-2 min-h-5">
+          {(tried || price.length > 0) && <Problem text={problems.priceCents} />}
+          {base && <p className="text-sm text-pebble">Grundpreis: {base}</p>}
+        </div>
+        <div className="mt-6">
+          <StockStepper value={stock} onChange={setStock} />
+          {(tried || stock === '') && <Problem text={problems.stock} />}
+        </div>
+      </Split>
+    </form>
+  )
+}
+
+function TagsStep({ product, complete, setReady, setHasAnswer }: StepProps) {
+  const { notify } = useFlow()
+  const [tags, setTags] = React.useState<string[]>(product?.tags ?? [])
+  const [draft, setDraft] = React.useState('')
+  const input = React.useRef<HTMLInputElement>(null)
+  const pending = tagText(draft)
+  const values = { tags: pending && !hasTag(tags, pending) && tags.length < TAGS_MAX ? [...tags, pending] : tags }
+  const problems = useReady('tags', values, setReady)
+  React.useEffect(() => setHasAnswer(values.tags.length > 0), [values.tags.length, setHasAnswer])
+  const suggestions = suggestedTags(product?.category ?? null, product?.material ?? '', tags)
+
+  function add(raw: string) {
+    const tag = tagText(raw)
+    setDraft('')
+    if (!tag) return raw.trim() && notify('Bitte ohne #, Komma und spitze Klammern, höchstens 24 Zeichen.')
+    if (hasTag(tags, tag)) return notify('Diesen Tag gibt es schon.')
+    if (tags.length >= TAGS_MAX) return notify(`Maximal ${TAGS_MAX} Tags pro Produkt.`)
+    setTags((list) => [...list, tag])
+  }
+
+  return (
+    <form id={FORM_ID} noValidate onSubmit={(e) => (e.preventDefault(), !Object.keys(problems).length && void complete(values))}>
+      <Split title="Welche Tags passen zu deinem Produkt?" text={`Tags helfen Käufer:innen, dein Produkt zu finden. Du kannst bis zu ${TAGS_MAX} Tags vergeben.`}>
+        <div
+          onClick={() => input.current?.focus()}
+          className="flex min-h-[56px] cursor-text flex-wrap items-center gap-1.5 rounded-xl border border-mist p-2.5 transition-colors focus-within:border-ink focus-within:shadow-[inset_0_0_0_1px_#222222]"
+        >
+          {tags.map((t) => (
+            <span key={t} className="inline-flex items-center gap-1 rounded-full bg-ink py-0.5 pl-2.5 pr-0.5 text-[13px] font-medium text-snow motion-safe:animate-fade-in">
+              #{t}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setTags((list) => list.filter((x) => x !== t))
+                }}
+                aria-label={`${t} entfernen`}
+                className="grid h-6 w-6 place-items-center rounded-full transition-colors hover:bg-snow/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-snow"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+          <Input
+            ref={input}
+            aria-label="Tag eingeben"
+            value={draft}
+            onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value.slice(0, -1)) : setDraft(e.target.value))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && draft.trim()) {
+                e.preventDefault()
+                add(draft)
+              } else if (e.key === 'Backspace' && !draft && tags.length) {
+                setTags((list) => list.slice(0, -1))
+              }
+            }}
+            maxLength={30}
+            placeholder={tags.length ? '' : 'Tag eingeben, mit Enter hinzufügen'}
+            className="h-8 min-w-[160px] flex-1 border-0 bg-transparent px-1 text-[15px] shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 md:text-[15px]"
+          />
+        </div>
+        <p className="mt-2 text-sm text-pebble" aria-live="polite">
+          {tags.length} von {TAGS_MAX} Tags
+        </p>
+        {suggestions.length > 0 && tags.length < TAGS_MAX && (
+          <div className="mt-6">
+            <h2 className="text-sm font-semibold text-ink">Vorschläge</h2>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {suggestions.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => add(t)}
+                  aria-label={`${t} hinzufügen`}
+                  className="h-8 rounded-full border border-linen px-3 text-[13px] text-ink transition-[border-color,transform] hover:border-ink active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  ＋ {t}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </Split>
     </form>
   )
 }
 
 // --- Shipping --------------------------------------------------------------------------------------
 
-export function ShippingFields({
-  shop,
-  product,
-  values,
-  onChange,
-  tried,
-  problems,
-}: {
-  shop: ProductShop
-  product: Product
-  values: { weight: string; l: string; b: string; h: string }
-  onChange: (values: { weight: string; l: string; b: string; h: string }) => void
-  tried: boolean
-  problems: Record<string, string>
-}) {
-  const num = (v: string) => (v === '' ? null : Number(v))
-  const sizes = [num(values.l), num(values.b), num(values.h)]
-  const result = productShipping(
-    { weightG: num(values.weight), sizeCm: sizes.every((s): s is number => s !== null) ? (sizes as [number, number, number]) : null, alcohol: product.alcohol },
-    shop,
-  )
-  const digits = (v: string) => v.replace(/\D/g, '').slice(0, 6)
-  return (
-    <div className="space-y-4">
-      <Floating label="Gewicht (verpackt)" value={values.weight} onChange={(weight) => onChange({ ...values, weight: digits(weight) })} inputMode="numeric" suffix="g" problem={problems.weightG} shown={tried} />
-      <fieldset className="space-y-1.5">
-        <legend className="mb-2 text-sm text-pebble">Maße des Pakets in cm (verpackt)</legend>
-        <div className="grid grid-cols-3 gap-3">
-          <Floating label="Länge" value={values.l} onChange={(l) => onChange({ ...values, l: digits(l) })} inputMode="numeric" suffix="cm" />
-          <Floating label="Breite" value={values.b} onChange={(b) => onChange({ ...values, b: digits(b) })} inputMode="numeric" suffix="cm" />
-          <Floating label="Höhe" value={values.h} onChange={(h) => onChange({ ...values, h: digits(h) })} inputMode="numeric" suffix="cm" />
-        </div>
-        {tried && <Problem text={problems['sizeCm.0'] ?? problems['sizeCm.1'] ?? problems['sizeCm.2'] ?? problems.sizeCm} />}
-      </fieldset>
-      <div aria-live="polite">
-        {result.kind === 'stufe' && (
-          <div className="rounded-xl bg-paper px-4 py-3.5 motion-safe:animate-fade-in">
-            <p className="text-base font-medium text-ink">{tierText(result.tier)}</p>
-            <p className="text-sm text-pebble">Das zahlen Kund:innen für den Versand.</p>
-          </div>
-        )}
-        {result.kind === 'ohne-preis' && <p className="rounded-xl bg-paper px-4 py-3.5 text-sm text-pebble">{NO_PRICE_TEXT}</p>}
-        {result.kind === 'zu-gross' && (
-          <p className="rounded-xl bg-paper px-4 py-3.5 text-[15px] font-medium text-ink" role="alert">
-            {shop.pickupEnabled ? TOO_BIG_TEXT : TOO_BIG_NO_PICKUP_TEXT}
-          </p>
-        )}
-      </div>
-    </div>
-  )
-}
-
-export function shippingValues(product: Product | null) {
-  return {
-    weight: product?.weightG ? String(product.weightG) : '',
-    l: product?.sizeCm ? String(product.sizeCm[0]) : '',
-    b: product?.sizeCm ? String(product.sizeCm[1]) : '',
-    h: product?.sizeCm ? String(product.sizeCm[2]) : '',
-  }
-}
-
-export function shippingInput(values: { weight: string; l: string; b: string; h: string }) {
-  const n = (v: string) => (v === '' ? Number.NaN : Number(v))
-  return { weightG: n(values.weight), sizeCm: [n(values.l), n(values.b), n(values.h)] as [number, number, number] }
-}
+const parcelOf = (product: Product | null): Parcel | null =>
+  product?.weightG && product.sizeCm ? { weightG: product.weightG, sizeCm: product.sizeCm } : null
 
 function ShippingStep({ product, complete, setReady }: StepProps) {
-  const { shop } = useFlow()
-  const [values, setValues] = React.useState(() => shippingValues(product))
-  const [tried, setTried] = React.useState(false)
-  const input = shippingInput(values)
-  const problems = stepProblems('versand', input)
-  const tooBig = productShipping({ weightG: input.weightG, sizeCm: input.sizeCm, alcohol: product?.alcohol ?? null }, shop).kind === 'zu-gross'
-  const ready = Object.keys(problems).length === 0 && !(tooBig && !shop.pickupEnabled)
+  const { shop, editing } = useFlow()
+  const [parcel, setParcel] = React.useState<Parcel | null>(() => parcelOf(product))
+  const [open, setOpen] = React.useState(false)
+  const result = parcel ? productShipping({ weightG: parcel.weightG, sizeCm: parcel.sizeCm, alcohol: product?.alcohol ?? null }, shop) : null
+  const tooBig = result?.kind === 'zu-gross'
+  const ready = !!parcel && !(tooBig && !shop.pickupEnabled)
   React.useEffect(() => setReady(ready), [ready, setReady])
+
+  // The first time, the questions open by themselves (prototype).
+  const asked = React.useRef(false)
+  React.useEffect(() => {
+    if (asked.current || editing || parcelOf(product)) return
+    asked.current = true
+    const t = setTimeout(() => setOpen(true), 400)
+    return () => clearTimeout(t)
+  }, [editing, product])
+
   if (!product) return null
   return (
-      <form
-        id={FORM_ID}
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault()
-          setTried(true)
-          if (ready) void complete(input)
-        }}
-      >
-        <StepHeading title="Wie wird es verschickt?">Gib Gewicht und Größe so an, wie das Paket verpackt ist. Daraus ergibt sich die DHL-Versandgröße.</StepHeading>
-        <ShippingFields shop={shop} product={product} values={values} onChange={setValues} tried={tried} problems={problems} />
-      </form>
+    <form id={FORM_ID} noValidate onSubmit={(e) => (e.preventDefault(), ready && parcel && void complete(parcel))}>
+      <Split title="Wie wird es verschickt?" text="Gib Maße und Gewicht des fertig verpackten Pakets an. Daraus ergibt sich die DHL-Versandgröße.">
+        {parcel ? (
+          <div className="overflow-hidden rounded-2xl border border-linen motion-safe:animate-fade-in">
+            <ParcelCube cm={parcel.sizeCm} size={84} className="h-[130px] bg-paper" />
+            <div className="space-y-3 p-4" aria-live="polite">
+              <p className="text-base font-semibold tabular-nums text-ink">{parcelText(parcel)}</p>
+              {result?.kind === 'stufe' && (
+                <div>
+                  <p className="text-base font-medium text-ink">{tierText(result.tier)}</p>
+                  <p className="text-sm text-pebble">Das zahlen Kund:innen für den Versand.</p>
+                </div>
+              )}
+              {result?.kind === 'ohne-preis' && <p className="text-sm text-pebble">{NO_PRICE_TEXT}</p>}
+              {tooBig && (
+                <p className="text-[15px] font-medium text-ink" role="alert">
+                  {shop.pickupEnabled ? TOO_BIG_TEXT : TOO_BIG_NO_PICKUP_TEXT}
+                </p>
+              )}
+              <Button type="button" variant="outline" onClick={() => setOpen(true)} className="h-10 rounded-lg border-ink px-4 font-semibold">
+                Ändern
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button type="button" onClick={() => setOpen(true)} className="h-12 w-full rounded-lg text-[15px] font-semibold">
+            <Package className="h-5 w-5" aria-hidden="true" /> Maße und DHL-Größe wählen
+          </Button>
+        )}
+      </Split>
+      <ShippingWizard open={open} onOpenChange={setOpen} product={product} shop={shop} initial={parcel} onDone={setParcel} />
+    </form>
   )
 }
 
@@ -840,6 +999,7 @@ function ReviewStep({ product, complete, setReady }: StepProps) {
       step: 'preis',
     },
     { ok: product.stock !== null, text: `Bestand: ${product.stock ?? 'fehlt'}`, step: 'preis' },
+    { ok: true, text: product.tags.length ? `Tags: ${product.tags.map((t) => `#${t}`).join(' ')}` : 'Tags: keine (freiwillig)', step: 'tags' },
     ...(shop.shipEnabled
       ? [
           {
@@ -859,19 +1019,19 @@ function ReviewStep({ product, complete, setReady }: StepProps) {
   ]
 
   return (
-    <form id={FORM_ID} onSubmit={(e) => (e.preventDefault(), missing.length === 0 && void complete(null))} className="grid gap-10 md:grid-cols-[1fr_320px]">
+    <form id={FORM_ID} onSubmit={(e) => (e.preventDefault(), missing.length === 0 && void complete(null))} className="mx-auto grid w-full max-w-[1040px] items-center gap-10 md:grid-cols-[minmax(0,1fr)_300px] md:gap-[clamp(40px,9vw,130px)]">
       <div>
-        <StepHeading title="Alles bereit zum Veröffentlichen?">Prüfe die Angaben. Mit einem Klick auf einen Punkt kannst du ihn ändern.</StepHeading>
-        <ul className="divide-y divide-linen border-y border-linen">
+        <ProductHeading title="Alles bereit zum Veröffentlichen?" text="Prüfe die Angaben. Mit einem Klick auf einen Punkt kannst du ihn ändern." className="mb-4" />
+        <ul>
           {rows.map((row) => (
             <li key={row.text}>
               <button
                 type="button"
                 onClick={() => go(row.step, 'ueberpruefen')}
-                className="flex w-full items-center gap-3 py-3.5 text-left text-[15px] transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-[15px] transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full', row.ok ? 'bg-ink text-snow' : 'bg-destructive text-snow')}>
-                  {row.ok ? <Check className="h-3.5 w-3.5" aria-label="erledigt" /> : <span className="text-xs font-bold" aria-label="fehlt">!</span>}
+                <span className={cn('flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px]', row.ok ? 'border-tealy bg-tealy text-snow' : 'border-destructive text-destructive')}>
+                  {row.ok ? <Check className="h-3 w-3" strokeWidth={3} aria-label="erledigt" /> : <span className="sr-only">fehlt:</span>}
                 </span>
                 <span className={cn('min-w-0 flex-1 truncate', row.ok ? 'text-ink' : 'font-medium text-destructive')}>{row.text}</span>
                 {!row.ok && <span className="text-sm font-medium text-destructive">fehlt</span>}
@@ -879,31 +1039,33 @@ function ReviewStep({ product, complete, setReady }: StepProps) {
             </li>
           ))}
         </ul>
-        <Button type="button" variant="outline" onClick={() => setPreview(true)} className="mt-6 h-11 rounded-lg border-ink px-5 text-base font-semibold">
+        <Button type="button" variant="outline" onClick={() => setPreview(true)} className="mt-6 h-10 rounded-lg border-[#b0b0b0] px-[18px] text-sm font-medium">
           Vorschau ansehen
         </Button>
-        <p className="mt-2 text-sm text-pebble">So sieht deine Produktseite auf Computer, Tablet und Handy aus.</p>
+        <p className="mt-2 text-sm text-pebble">Prüfe deine Produktseite auf Computer, Tablet und Handy.</p>
       </div>
-      <ProductCard product={product} />
+      <div className="flex justify-center md:sticky md:top-0 md:py-6">
+        <TiltCard lean={5} className="w-[260px] md:w-[300px]">
+          <ProductCard product={product} />
+        </TiltCard>
+      </div>
       <PreviewDialog open={preview} onOpenChange={setPreview} product={product} shop={shop} />
     </form>
   )
 }
 
-/** The small card with title photo, name, category and price (review, list). */
+/** The product as a card (prototype "Dein Produkt"): white frame around the photo, name, category, price. */
 export function ProductCard({ product }: { product: Product }) {
   const cover = product.images[0]
   return (
-    <div className="self-start overflow-hidden rounded-2xl border border-linen bg-snow shadow-[0_6px_20px_rgba(0,0,0,0.08)]">
-      <div className="relative aspect-square bg-paper">
-        {cover && <FadeImage src={cover.url} alt="" fill unoptimized sizes="320px" className="object-cover" />}
-        {product.alcohol && <span className="absolute left-3 top-3 rounded-full bg-ink px-2.5 py-1 text-xs font-semibold text-snow">{AGE_LABEL}</span>}
+    <div className="flex flex-col gap-1.5 rounded-2xl bg-snow px-3.5 pb-5 pt-3.5 text-left shadow-[0_6px_20px_rgba(0,0,0,0.15)]">
+      <div className="relative mb-2 aspect-square overflow-hidden rounded-xl bg-paper">
+        {cover && <FadeImage src={cover.url} alt="" fill unoptimized sizes="300px" className="object-cover" />}
+        {product.alcohol && <span className="absolute left-2.5 top-2.5 rounded-full bg-snow px-2.5 py-1 text-xs font-semibold text-ink">{AGE_LABEL}</span>}
       </div>
-      <div className="space-y-1 p-4">
-        <p className="truncate text-base font-medium text-ink">{product.name || 'Dein Produkt'}</p>
-        <p className="truncate text-sm text-pebble">{categoryName(product.category)}</p>
-        {product.priceCents !== null && <p className="text-base font-semibold text-ink">{formatEuro(product.priceCents)}</p>}
-      </div>
+      <p className="truncate text-base font-semibold text-ink">{product.name || 'Dein Produkt'}</p>
+      {product.category && <p className="-mt-1 truncate text-sm text-pebble">{categoryName(product.category)}</p>}
+      {product.priceCents !== null && <p className="text-base font-semibold text-ink">{formatEuro(product.priceCents)}</p>}
     </div>
   )
 }
@@ -917,10 +1079,10 @@ function DoneStep({ product }: StepProps) {
     : 'Sichtbar wird es, sobald dein Laden veröffentlicht ist. Wie geht es weiter?'
   return (
     <div className="mx-auto max-w-[520px] pt-8 text-center md:pt-20">
-      <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-paper text-tealy">
-        <Sparkles className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
+      <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-paper text-ink motion-safe:animate-icon-pop">
+        <Sparkles className="h-7 w-7" strokeWidth={1.4} aria-hidden="true" />
       </span>
-      <h1 tabIndex={-1} className="mt-6 text-[30px] font-medium leading-tight tracking-[-0.02em] text-ink outline-none md:text-[36px]">
+      <h1 tabIndex={-1} className="mt-5 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink outline-none md:text-[32px]">
         {heading}
       </h1>
       <p className="mt-3 text-lg text-pebble">{text}</p>

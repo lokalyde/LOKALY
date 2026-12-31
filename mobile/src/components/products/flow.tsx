@@ -12,7 +12,7 @@ import { leaveFlow, useFlow } from './flow-context'
 import type { StepProps, StepReport } from './step'
 import { StepContent } from './steps'
 
-const OPTIONAL: StepSlug[] = ['material', 'fuellmenge']
+const OPTIONAL: StepSlug[] = ['material', 'fuellmenge', 'tags']
 
 /** Collects what the step on screen reports (values, ready, what its button does). */
 export function useStepHost(form = 0) {

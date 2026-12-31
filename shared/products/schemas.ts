@@ -10,6 +10,8 @@ import {
   INGREDIENTS_MAX,
   INGREDIENTS_MIN,
   MATERIAL_MAX,
+  TAG_MAX,
+  TAGS_MAX,
   NAME_MAX,
   NAME_MIN,
   PRICE_MAX_CENTS,
@@ -102,6 +104,13 @@ export const materialSchema = z.object({
   material: z.string().trim().max(MATERIAL_MAX, `Bitte fasse dich kürzer: höchstens ${MATERIAL_MAX} Zeichen.`),
 })
 
+export const tagsSchema = z.object({
+  tags: z
+    .array(z.string().trim().min(1, 'Bitte gib einen Tag ein.').max(TAG_MAX, `Ein Tag hat höchstens ${TAG_MAX} Zeichen.`).regex(/^[^#,<>\p{Cc}]+$/u, 'Bitte ohne #, Komma und spitze Klammern.'))
+    .max(TAGS_MAX, `Maximal ${TAGS_MAX} Tags pro Produkt.`)
+    .refine((tags) => new Set(tags.map((t) => t.toLocaleLowerCase('de-DE'))).size === tags.length, 'Diesen Tag gibt es schon.'),
+})
+
 const euroText = (cents: number) => (cents / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 })
 
 export const priceSchema = z.object({
@@ -137,6 +146,7 @@ export const stepSchemas = {
   lebensmittel: foodSchema,
   fuellmenge: cosmeticQuantitySchema,
   material: materialSchema,
+  tags: tagsSchema,
   preis: priceSchema,
   versand: shippingSchema,
 } satisfies Partial<Record<StepSlug, z.ZodType>>

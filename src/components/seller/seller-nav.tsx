@@ -36,33 +36,90 @@ function activeTab(path: string): SellerTab {
   return 'heute'
 }
 
-/** PROJ-52: Heute · Produkte · Laden · Erlebnisse · Nachrichten in the middle of the top bar (computer, tablet). 14 px (2026-12-23); tighter like the Airbnb host bar (2026-12-25). */
+/** Where the active line was last drawn, so it can glide from there even if the bar is drawn anew. */
+let lastLine: { x: number; w: number } | null = null
+
+/**
+ * PROJ-52: Heute · Produkte · Laden · Erlebnisse · Nachrichten in the middle of the top bar
+ * (computer, tablet). 14 px (2026-12-23); tighter like the Airbnb host bar (2026-12-25).
+ * 2026-12-31: no grey hover background, the word only turns #222; a single line marks the active
+ * point and glides from point to point when switching.
+ */
 export function SellerTopNav() {
-  const active = activeTab(usePathname())
+  const path = usePathname()
+  const active = activeTab(path)
+  // The line glides off at the click, not only once the new page has loaded
+  const [chosen, setChosen] = React.useState<{ tab: SellerTab; from: string } | null>(null)
+  const shown = chosen && chosen.from === path ? chosen.tab : active
+  const list = React.useRef<HTMLUListElement>(null)
+  const line = React.useRef<HTMLSpanElement>(null)
+
+  React.useLayoutEffect(() => {
+    const ul = list.current
+    const bar = line.current
+    if (!ul || !bar) return
+    const place = (animate: boolean) => {
+      const link = ul.querySelector<HTMLElement>(`[data-tab="${shown}"]`)
+      if (!link) return
+      const x = link.offsetLeft + 12
+      const w = link.offsetWidth - 24
+      if (!animate) bar.style.transition = 'none'
+      bar.style.setProperty('--line-x', `${x}px`)
+      bar.style.setProperty('--line-w', `${w}px`)
+      bar.style.opacity = '1'
+      if (!animate) {
+        void bar.getBoundingClientRect()
+        bar.style.transition = ''
+      }
+      lastLine = { x, w }
+    }
+    if (lastLine) {
+      // Start where it was, then glide to the new point
+      bar.style.transition = 'none'
+      bar.style.setProperty('--line-x', `${lastLine.x}px`)
+      bar.style.setProperty('--line-w', `${lastLine.w}px`)
+      bar.style.opacity = '1'
+      void bar.getBoundingClientRect()
+      bar.style.transition = ''
+      place(true)
+    } else place(false)
+    // Only a real size change (fonts, window) jumps the line; the observer's first call is not one
+    let width = ul.offsetWidth
+    const observer = new ResizeObserver(() => {
+      if (ul.offsetWidth === width) return
+      width = ul.offsetWidth
+      place(false)
+    })
+    observer.observe(ul)
+    return () => observer.disconnect()
+  }, [shown])
+
   return (
     <nav aria-label="Verkaufs-Bereich" className="hidden lg:block">
-      <ul className="flex items-center gap-1">
+      <ul ref={list} className="relative flex items-center gap-1">
         {SELLER_TABS.map((tab) => (
           <li key={tab.id}>
             <Link
               href={HREF[tab.id]}
+              data-tab={tab.id}
               aria-current={active === tab.id ? 'page' : undefined}
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) setChosen({ tab: tab.id, from: path })
+              }}
               className={cn(
-                'relative block rounded-full px-3 py-2.5 text-sm font-medium transition-colors hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                active === tab.id ? 'text-ink' : 'text-pebble hover:text-ink',
+                'block rounded-full px-3 py-2.5 text-sm font-medium transition-colors [transition-duration:200ms] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                shown === tab.id ? 'text-ink' : 'text-pebble hover:text-ink',
               )}
             >
               {tab.label}
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'absolute inset-x-3 bottom-1.5 h-0.5 rounded-full bg-ink transition-transform duration-200 motion-reduce:transition-none',
-                  active === tab.id ? 'scale-x-100' : 'scale-x-0',
-                )}
-              />
             </Link>
           </li>
         ))}
+        <span
+          ref={line}
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-1.5 left-0 h-0.5 w-[var(--line-w,0px)] translate-x-[var(--line-x,0px)] bg-ink opacity-0 transition-[transform,width] [transition-duration:450ms] [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        />
       </ul>
     </nav>
   )

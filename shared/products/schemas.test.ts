@@ -61,3 +61,13 @@ describe('photos', () => {
     expect(productPhotoProblem({ type: 'image/png', size: 16 * 1024 * 1024, name: 'a.png' })).toMatch(/15 MB/)
   })
 })
+
+describe('tags', () => {
+  it('allows up to 10 different tags and refuses doubles, "#" and more than 10', () => {
+    expect(stepProblems('tags', { tags: [] })).toEqual({})
+    expect(stepProblems('tags', { tags: ['Ostsee', 'Regional'] })).toEqual({})
+    expect(stepProblems('tags', { tags: ['Ostsee', 'ostsee'] })).not.toEqual({})
+    expect(stepProblems('tags', { tags: ['#Ostsee'] })).not.toEqual({})
+    expect(stepProblems('tags', { tags: Array.from({ length: 11 }, (_, i) => `T${i}`) })).not.toEqual({})
+  })
+})
