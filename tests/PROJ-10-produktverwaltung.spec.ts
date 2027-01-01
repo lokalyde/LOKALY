@@ -218,6 +218,13 @@ async function passTags(page: Page, tags: string[] = []) {
   await page.getByRole('button', { name: tags.length ? 'Weiter' : 'Überspringen', exact: true }).click()
 }
 
+/** PROJ-11: page „Gibt es dein Produkt in mehreren Ausführungen?“ — answers „Nein, nur eine Ausführung“. */
+async function passNoVariants(page: Page) {
+  await expectStep(page, 'Gibt es dein Produkt in mehreren Ausführungen?')
+  await page.getByRole('radio', { name: 'Nein, nur eine Ausführung' }).click()
+  await next(page).click()
+}
+
 /**
  * "Maße und DHL-Größe wählen": the questions open by themselves the first time. Each wheel is a
  * spin button that takes typed numbers (prototype wheels).
@@ -303,9 +310,9 @@ test('Ablauf: Fotos → Name → Kategorie → Material → Preis → Versand mi
   if (!isMobile) {
     // Sections on the left (computers); "Versand" because the shop ships
     const nav = page.getByRole('navigation', { name: 'Abschnitte' })
-    await expect(nav.getByRole('listitem')).toHaveText([/Fotos/, /Produktdaten/, /Versand/, /Überprüfen/])
+    await expect(nav.getByRole('listitem')).toHaveText([/Fotos/, /Produktdaten/, /Varianten/, /Versand/, /Überprüfen/])
   } else {
-    await expect(page.getByText(/Fotos · Schritt 1 von 4/)).toBeVisible()
+    await expect(page.getByText(/Fotos · Schritt 1 von 5/)).toBeVisible()
   }
   await next(page).click()
 
@@ -346,6 +353,7 @@ test('Ablauf: Fotos → Name → Kategorie → Material → Preis → Versand mi
   await page.getByRole('button', { name: 'Ostholstein hinzufügen' }).click()
   await expect(page.getByText('2 von 10 Tags')).toBeVisible()
   await next(page).click()
+  await passNoVariants(page)
 
   await expectStep(page, 'Wie wird es verschickt?')
   await setParcel(page, { l: 20, b: 15, h: 10, kg: '0,6' })
@@ -458,6 +466,7 @@ test('Getränk mit Alkohol: Alkohol-Frage, Lebensmittel-Angaben, Grundpreis, „
   await expect(page.getByText('Grundpreis: 29,00 €/l')).toBeVisible()
   await next(page).click()
   await passTags(page)
+  await passNoVariants(page)
 
   await expectStep(page, 'Alles bereit zum Veröffentlichen?')
   await expect(page.getByText('Enthält Alkohol (Ab 18)')).toBeVisible()
@@ -547,10 +556,11 @@ test('Versand: Laden nur mit Abholung – kein Abschnitt und keine Seite „Vers
   const p = await seedProduct(s, 'Becher Abholung', { draft: true })
   await signIn(page, s.email, `${LIST}/einstellen/preis?id=${p.id}`)
   await expectStep(page, 'Was kostet dein Produkt?')
-  if (isMobile) await expect(page.getByText(/Produktdaten · Schritt 2 von 3/)).toBeVisible()
-  else await expect(page.getByRole('navigation', { name: 'Abschnitte' }).getByRole('listitem')).toHaveText([/Fotos/, /Produktdaten/, /Überprüfen/])
+  if (isMobile) await expect(page.getByText(/Produktdaten · Schritt 2 von 4/)).toBeVisible()
+  else await expect(page.getByRole('navigation', { name: 'Abschnitte' }).getByRole('listitem')).toHaveText([/Fotos/, /Produktdaten/, /Varianten/, /Überprüfen/])
   await next(page).click()
   await passTags(page)
+  await passNoVariants(page)
   await expectStep(page, 'Alles bereit zum Veröffentlichen?')
   await expect(page.getByText(/^Versand:/)).toHaveCount(0)
 })

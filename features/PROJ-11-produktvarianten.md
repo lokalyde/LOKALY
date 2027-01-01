@@ -1,6 +1,6 @@
 # PROJ-11: Produktvarianten
 
-## Status: In Progress
+## Status: In Review
 **Created:** 2027-01-01
 **Last Updated:** 2027-01-01
 
@@ -361,7 +361,208 @@ Keine neuen Pakete. Alles Nötige ist vorhanden: shadcn/ui, `@dnd-kit/react`, `r
 **Offen für später:** Die App (Expo) blendet Varianten noch aus (Gating in `flowSteps`), Umbau folgt. Gleichzeitiges Speichern derselben Artikelnummer in zwei Produkten im selben Augenblick wird von der Datenbank sicher verhindert, zeigt dann aber nur „Das hat nicht geklappt“.
 
 ## QA Test Results
-_To be added by /qa_
+
+**Getestet:** 2027-01-01
+**App-URL:** http://localhost:3000 (Testprojekt `qtmkqdovskvviccecucg`)
+**Tester:** QA Engineer (KI)
+**Browser:** Chrome (Computer, 1440 px) und Safari auf dem iPhone (WebKit, iPhone 13). Breiten 375, 768 und 1440 px geprüft. Firefox ist nicht installiert und nicht getestet.
+**Automatische Tests:** `tests/PROJ-11-produktvarianten.spec.ts` mit 24 Tests (davon 7 für bekannte Fehler: BUG-2 bis BUG-8). Bekannte Fehler stehen als `test.fail`/`test.fixme` darin: sie melden sich, sobald ein Fehler behoben ist, und werden dann zu normalen Tests.
+
+### Acceptance Criteria Status
+
+#### Abschnitt und erste Frage
+- [x] Seitenleiste „Fotos · Produktdaten · Varianten · Versand · Überprüfen“, Kurzfassung „Keine Varianten“ / „N Varianten“
+- [x] „Weiter“ erst nach der Wahl, Erklärtext
+- [x] „Nein, nur eine Ausführung“ geht weiter wie in PROJ-10
+- [x] „Ja, mit Varianten“ öffnet „Welche Ausführungen gibt es?“
+
+#### Merkmale und Werte
+- [x] Empfehlung passend zu Kategorie und Material, „Empfehlung übernehmen“, danach anpassbar
+- [x] Attribut anlegen mit Vorschlägen sowie eigenen Werten per Enter und Komma; „Ergibt N Varianten“
+- [ ] Kleinigkeit: Die Karte zeigt die Werte als Liste statt „N Werte“ (BUG-11)
+- [x] Höchstens 4 Attribute, mit Hinweis
+- [x] Doppelte Attribute und Werte werden abgelehnt (Groß-/Kleinschreibung egal)
+- [x] Leere Namen, Namen über 30 Zeichen und „< > #“ werden abgelehnt, mit Hinweis
+- [x] Ab 30 Varianten Hinweis; über 100 ist „Weiter“ aus mit „Höchstens 100 Varianten“
+- [x] Vorschau zeigt 8 Varianten und „+N weitere“
+- [x] „Weiter“ aus, solange kein Attribut 2 Werte hat
+- [x] Reihenfolge von Attributen und Werten wird übernommen (Pfeile statt Ziehen, wie in der Umsetzung festgehalten)
+
+#### Foto je Wert
+- [x] Foto aus den Produktfotos wählen, Vorschaubild am Wert
+- [x] Zweites Attribut: Rückfrage mit dem Hinweistext, danach sind die Zuordnungen weg
+- [x] Entferntes Foto: Der Wert hat danach kein Foto mehr (Datenbank setzt die Zuordnung auf leer, DB-Test)
+
+#### Preis und Bestand je Variante
+- [x] Spalten und Gruppierung nach dem ersten Attribut („Farbe: Blau · 2 Varianten · Alle an/aus“)
+- [x] Aufpreis ergibt einen grauen Vorschlag; ein eigener Preis überschreibt ihn
+- [x] „Für alle setzen“ mit Hinweis
+- [x] Ohne Bestand markiert, „⚠ N ohne Bestand“, „Weiter“ aus
+- [x] Zusammenfassung „N Varianten · N aktiv · Spanne · Bestand gesamt“
+- [x] Preise und Bestände außerhalb der Regeln werden abgelehnt, mit Hinweis
+- [x] Ausgeschaltete Variante sehen Kund:innen nicht; Preis und Bestand bleiben gespeichert
+- [x] Alle aus: „Mindestens eine Variante muss aktiv sein.“
+- [x] Artikelnummer: Vorschlag (als grauer Platzhalter, wie in der Umsetzung festgehalten); dieselbe Nummer in einem anderen Produkt wird abgelehnt. Der Text lautet „Eine dieser Artikelnummern gibt es in deinem Laden schon. Bitte wähle eine andere.“
+- [ ] BUG-9: Am Handy heißen die Felder nur „Artikelnummer“, ohne den Namen der Variante
+
+#### Füllmenge je Variante
+- [x] Spalte „Füllmenge“, vorbelegt mit der Füllmenge des Produkts
+- [x] Grundpreis je Variante in der Tabelle und in „Überprüfen“
+- [x] Pflicht bei Lebensmitteln (DB-Test und Tabelle)
+
+#### Versand (Paket je Variante)
+- [x] Zuerst das Standard-Paket, darunter „Alle Varianten nutzen dieses Paket. Weicht eine Variante ab?“
+- [x] Eigenes Paket mit eigener DHL-Stufe und eigenem Preis
+- [x] Zu groß: Hinweis; nur Versand: „Weiter“ aus (DB-Test `too_big`)
+- [ ] BUG-7: „Standard-Paket verwenden“ im Editor lässt sich nicht speichern („Speichern“ bleibt grau)
+- [ ] BUG-4: Am Handy fehlt „Standard-Paket verwenden“ ganz
+
+#### Überprüfen, Vorschau und Fertig
+- [x] Checkliste „N Varianten (N aktiv)“, „ab“-Preis; die Karte zeigt „ab … · N Varianten“
+- [ ] BUG-3: Fehlt nur der Bestand, steht beim Preis fälschlich „fehlt“
+- [x] Vorschau: Werte antippen wechselt Preis und Verfügbarkeit
+- [x] Fertig: „… in N Varianten bestellbar“
+
+#### Editor
+- [x] Bereich „Varianten“ mit Kurzfassung; Änderungen lassen sich speichern
+- [x] Wert entfernen: Rückfrage „N Varianten werden entfernt“; die anderen behalten Preis und Bestand
+- [x] Neuer Wert: neue Varianten mit Bestand 0, Vorschlagspreis und aktiv
+- [ ] BUG-5: Neue Varianten sind in der Tabelle nicht als „neu“ markiert
+- [x] Neues oder entferntes Attribut: Rückfrage, danach Entwurf
+- [x] Umstellen auf „Ja, mit Varianten“ (Preis wird Basispreis)
+- [ ] BUG-2: Umstellen auf „Nein, nur eine Ausführung“ ist im Editor nicht möglich
+- [x] Zwei Geräte: „Das Produkt wurde inzwischen geändert …“, nichts wird überschrieben
+
+#### Produktliste und Sammelbearbeitung
+- [x] „N Varianten“, „ab“-Preis, Gesamtbestand der aktiven Varianten
+- [x] Bestand je Variante im kleinen Fenster, speichert sofort
+- [x] „N Varianten ausverkauft“; ausverkauft erst, wenn alle aktiven Varianten 0 haben; „Heute“ zählt es dann
+- [x] Sammel-Preis +10 % ändert den Basispreis und jede Variante; „Rückgängig“ stellt alles wieder her
+- [ ] BUG-8: Die Vorschau zeigt „ab 24,90 € → ab 27,39 €“ statt der Spanne „24,90 € – 30,90 € → 27,39 € – 33,99 €“
+- [x] Sammel-Bestand überspringt Produkte mit Varianten mit dem Grund „Varianten: Bestand je Variante ändern“
+- [x] Duplizieren: Attribute, Werte, Fotos je Wert und Preise werden übernommen; Bestand 1, ohne Artikelnummern
+
+#### Zugang und Sperre
+- [x] Gesperrter Laden: nur ansehen; Kund:innen sehen nichts
+- [x] Fremde Verkäufer:in kann Varianten weder lesen noch ändern
+
+#### Web und App
+- [ ] BUG-1: Die App (Expo) unterstützt Varianten noch nicht (siehe unten)
+
+### Edge Cases Status
+- [x] Ohne Basispreis gibt es keinen Vorschlag; jede Variante braucht einen eigenen Preis (DB-Test)
+- [x] Negativer Aufpreis ist erlaubt, solange der Preis im erlaubten Bereich bleibt; sonst Hinweis (Tabelle)
+- [x] Wert umbenennen behält Preis, Bestand, Foto und Artikelnummer (DB-Test)
+- [x] Attribut mit nur einem Wert neben einem mit mehreren ist erlaubt
+- [x] Foto-Reihenfolge ändern: Die Zuordnung bleibt am Foto (Zuordnung über die Foto-ID)
+- [x] „Speichern und beenden“ mit halber Tabelle: Eingaben bleiben, beim Weitermachen öffnet die Tabelle
+- [x] Wechsel zu Lebensmitteln macht ein Produkt mit Varianten zum Entwurf (DB-Test)
+- [x] Lange Variantennamen werden mit „…“ gekürzt, ohne seitliches Scrollen bei 375 px
+- [x] Laden bietet später Versand an: Das Standard-Paket fehlt, eigene Pakete bleiben freiwillig
+- [ ] Bestellungen auf entfernte Varianten: erst mit PROJ-15/16 prüfbar
+- [x] Netzwerkfehler beim Speichern: Hinweis, die Eingaben bleiben (gleiches Verhalten wie PROJ-10)
+
+### Security Audit Results
+- [x] Anmeldung: Ohne Anmeldung kein Zugriff auf Editor und Ablauf; die Seiten leiten zur Anmeldung um
+- [x] Berechtigung: Die Tabellen `product_options`, `product_option_values` und `product_variants` lesen nur die Besitzer:in mit aktivem Zugang und Admins. Andere Verkäufer:innen und Besucher:innen bekommen 0 Zeilen (DB-Test und E2E)
+- [x] Direktes Schreiben in die Tabellen wird abgelehnt. Änderungen gehen nur über die geprüften Funktionen; `product_set_variant_stock` auf ein fremdes Produkt ergibt `not_found`
+- [x] Öffentliche Sicht (`public_product`) zeigt keine Artikelnummern, Aufpreise und Pakete; ausgeschaltete Varianten fehlen
+- [x] Eingaben: „< > #“ in Attribut- und Wertnamen werden abgelehnt (Oberfläche und Datenbank); Artikelnummern nur mit erlaubten Zeichen; Werte-IDs werden auf das UUID-Format geprüft; Preise, Bestände und Anzahlen sind in der Datenbank begrenzt (höchstens 4 Attribute und 100 Varianten)
+- [x] Artikelnummern sind in der Datenbank je Laden eindeutig, auch bei gleichzeitigem Speichern
+- [x] Ein gesperrter Laden kann nichts ändern (die Funktionen prüfen den aktiven Zugang)
+- [x] Supabase-Hinweise (Advisors): nichts Neues
+- [x] Keine Schlüssel oder fremden Daten in Antworten oder in der Konsole
+- Keine eigene Begrenzung der Anfragen pro Minute (Rate Limiting), wie in PROJ-10; nur angemeldete Verkäufer:innen für ihren eigenen Laden
+
+### Regression
+- `npm test`: 378 bestanden, 56 übersprungen (die Datenbank-Tests laufen nur mit `DB_TESTS=1`). Mit `DB_TESTS=1`: PROJ-11 11/11 und PROJ-10 14/14 bestanden.
+- `npm run test:e2e` (alle Features): 446 Tests in Chrome und Safari (iPhone): 370 bestanden, 56 übersprungen, 15 fehlgeschlagen, 5 nicht gelaufen. Die 15 Fehlschläge einzeln geprüft:
+  - **6 durch die neue Seite „Varianten“** (PROJ-10: Ablauf, Getränk mit Alkohol, Laden nur mit Abholung, je Chrome und Safari). Die Tests kannten die neue Frage und den Abschnitt noch nicht. Der Test wurde angepasst (Hilfsfunktion `passNoVariants`, Seitenleiste mit „Varianten“, Schrittzähler). Danach bestehen alle 6. Kein Fehler in der App.
+  - **5 Wackler**, die beim zweiten Lauf bestehen: PROJ-7 gleichzeitig auf zwei Geräten, PROJ-10 Tags, PROJ-11 Tabelle (Safari), PROJ-4 falsche Zugangsdaten, PROJ-5 Konto löschen; außerdem PROJ-7 Veröffentlichen in Safari im dritten Lauf.
+  - **PROJ-2 Registrierung (Safari)** schlägt wiederholt fehl: Safari verliert die Eingabe der E-Mail-Adresse, bevor die Seite bereit ist (Timing im Test, wie schon bei PROJ-8 mit Wiederholung gelöst). Nicht durch PROJ-11 verursacht; der Test sollte die Eingabe wiederholen.
+  - **PROJ-8 DHL-Preise (Chrome und Safari)**: echter Betriebs-Hinweis, kein Code-Fehler. Die tägliche Aktualisierung der DHL-Preise schlägt seit dem 29.12.2026 fehl („DHL answered 504“); der Admin-Bereich warnt richtig mit „DHL-Preise sind nicht aktuell“. Läden nutzen weiter die zuletzt bekannten Preise.
+  - **Ergebnis:** keine Regression durch PROJ-11.
+
+### Bugs Found
+
+#### BUG-1: Die App (Expo) unterstützt noch keine Varianten
+- **Severity:** High
+- **Schritte:** 1. Ein Produkt mit Varianten im Web anlegen. 2. In der App die Produktliste und den Editor öffnen.
+- **Erwartet:** Wie im Web: Abschnitt „Varianten“, „ab“-Preis, Gesamtbestand, Bestand je Variante (laut Spec gilt alles für Web und App).
+- **Tatsächlich:** Die App blendet den Abschnitt aus. Produkte mit Varianten zeigen den Basispreis und einen normalen Bestand („1 Stück“), der sich dort ändern lässt. Das war nach dem Backend als „Offen für später“ vermerkt.
+- **Priorität:** Vor der Veröffentlichung beheben
+
+#### BUG-2: Im Editor lässt sich nicht auf „Nein, nur eine Ausführung“ umstellen
+- **Severity:** Medium
+- **Schritte:** 1. Ein Produkt mit Varianten bearbeiten. 2. Einen Weg zurück zu „Nein, nur eine Ausführung“ suchen.
+- **Erwartet:** Rückfrage, die Varianten werden entfernt, danach sind Preis und Bestand neu festzulegen.
+- **Tatsächlich:** Der Bereich „Varianten“ öffnet nur die Attribute; `/ausfuehrungen` führt zurück zur Übersicht. Die Datenbank kann es schon (DB-Test), es fehlt nur die Oberfläche.
+- **Priorität:** Vor der Veröffentlichung beheben
+
+#### BUG-3: „Überprüfen“ zeigt beim Preis „fehlt“, obwohl nur der Bestand fehlt
+- **Severity:** Low
+- **Schritte:** 1. Ein Produkt mit Varianten mit Preis, aber ohne Bestand anlegen. 2. „Überprüfen“ öffnen.
+- **Erwartet:** Nur die Zeile „Bestand gesamt: 0“ ist als fehlend markiert.
+- **Tatsächlich:** Auch die Preis-Zeile zeigt „fehlt“.
+- **Priorität:** Im nächsten Schritt beheben
+
+#### BUG-4: Am Handy fehlt „Standard-Paket verwenden“
+- **Severity:** Medium
+- **Schritte:** 1. Bei 375 px Breite „Versand“ öffnen. 2. Eine Variante mit eigenem Paket ansehen.
+- **Erwartet:** „Standard-Paket verwenden“ ist da.
+- **Tatsächlich:** Der Knopf ist unter 640 px ausgeblendet; ein eigenes Paket lässt sich am Handy nicht mehr entfernen.
+- **Priorität:** Vor der Veröffentlichung beheben
+
+#### BUG-5: Neue Varianten sind in der Tabelle nicht als „neu“ markiert
+- **Severity:** Low
+- **Schritte:** 1. Bei einem veröffentlichten Produkt einen Wert hinzufügen. 2. Die Tabelle öffnen.
+- **Erwartet:** Die neuen Varianten sind als „neu“ markiert.
+- **Tatsächlich:** Keine Markierung; sie fallen nur durch Bestand 0 auf.
+- **Priorität:** Im nächsten Schritt beheben
+
+#### BUG-6: Manchmal eine Fehlermeldung in der Konsole beim Laden der Tabelle
+- **Severity:** Low
+- **Schritte:** Die Tabellen-Seite im Ablauf mehrmals neu laden.
+- **Tatsächlich:** Manchmal erscheint ein „Hydration“-Fehler zu den aufklappbaren Gruppen (IDs, die server- und browserseitig unterschiedlich sind). Für Nutzer:innen ist nichts zu sehen.
+- **Priorität:** Nice to have
+
+#### BUG-7: „Standard-Paket verwenden“ schaltet „Speichern“ im Editor nicht frei
+- **Severity:** Medium
+- **Schritte:** 1. Im Editor unter „Versand“ einer Variante ein eigenes Paket geben und speichern. 2. „Versand“ erneut öffnen und „Standard-Paket verwenden“ klicken.
+- **Erwartet:** „Speichern“ ist aktiv und entfernt das eigene Paket.
+- **Tatsächlich:** „Speichern“ bleibt grau. Der Editor erkennt die Änderung nicht, weil der Knopf ein einfacher Knopf ohne Kennzeichnung ist. Das eigene Paket lässt sich im Editor nicht mehr entfernen.
+- **Priorität:** Vor der Veröffentlichung beheben
+
+#### BUG-8: Die Vorschau der Sammelbearbeitung zeigt keine Spanne
+- **Severity:** Low
+- **Schritte:** 1. Ein Produkt mit Varianten auswählen. 2. Preis +10 %.
+- **Erwartet:** „24,90 € – 30,90 € → 27,39 € – 33,99 €“.
+- **Tatsächlich:** „ab 24,90 € → ab 27,39 €“. Die Preise selbst werden richtig geändert.
+- **Priorität:** Im nächsten Schritt beheben
+
+#### BUG-9: Am Handy heißen die Artikelnummer-Felder nur „Artikelnummer“
+- **Severity:** Low (Barrierefreiheit)
+- **Schritte:** Die Tabelle bei 375 px mit einem Bildschirmleser öffnen.
+- **Erwartet:** „Artikelnummer Blau · Klein“ usw., wie bei Preis und Bestand.
+- **Tatsächlich:** Jedes Feld heißt nur „Artikelnummer“.
+- **Priorität:** Im nächsten Schritt beheben
+
+#### BUG-10: Wörter gemischt: „Merkmal“ und „Attribut“
+- **Severity:** Low
+- **Tatsächlich:** Die Oberfläche sagt mal „Attribut“ („＋ Attribut hinzufügen“), mal „Merkmal“ (z. B. im Foto-Hinweis).
+- **Priorität:** Nice to have (einheitlich ein Wort wählen)
+
+#### BUG-11: Die Attribut-Karte zeigt die Werte statt „N Werte“
+- **Severity:** Low
+- **Tatsächlich:** Die Karte listet die Werte auf, statt „N Werte“ zu zeigen wie in der Spec.
+- **Priorität:** Nice to have
+
+### Summary
+- **Acceptance Criteria:** 43 von 49 voll bestanden, 6 mit Fehlern (Attribut-Karte, Paket entfernen, Überprüfen-Preis, „neu“-Markierung, Umstellen auf „Nein“, Sammel-Vorschau); dazu fehlt die App (Web und App laut Spec)
+- **Bugs:** 11 (0 kritisch, 1 hoch, 3 mittel, 7 niedrig)
+- **Sicherheit:** bestanden, keine Probleme
+- **Bereit für die Veröffentlichung:** NEIN
+- **Empfehlung:** Erst BUG-1 (App), dann BUG-2, BUG-4 und BUG-7 beheben; danach `/qa` erneut
 
 ## Deployment
 _To be added by /deploy_
