@@ -27,8 +27,8 @@
 | PROJ-8 | Versand- und Abholoptionen pro Shop | Händler legt fest: Versand, Abholung oder beides, inkl. Versandkosten | P0 | PROJ-7 | Deployed | [Spec](PROJ-8-versand-und-abholung.md) | 2026-12-07 |
 | PROJ-9 | Auszahlungen einrichten (Stripe Connect) | Verkäufer:in richtet Auszahlungen eingebettet in LOKALY ein (Identität, Firma, IBAN); Veröffentlichen erst danach; Guthaben, Auszahlungen, Rhythmus | P0 | PROJ-5, PROJ-6, PROJ-7 | Deployed | [Spec](PROJ-9-auszahlungen-einrichten.md) | 2026-12-07 |
 | PROJ-10 | Produktverwaltung | Produkte mit Fotos (auch per Handykamera), Preis, Beschreibung, Kategorie, Bestand; Kennzeichnung alkoholischer Getränke (Altersprüfung) | P0 | PROJ-7, PROJ-8, PROJ-52 | Deployed | [Spec](PROJ-10-produktverwaltung.md) | 2026-12-07 |
-| PROJ-11 | Produktvarianten | Merkmale wie Farbe/Größe mit eigenem Preis, Bestand, Foto je Wert und Paket je Variante | P0 | PROJ-10 | In Progress | [Spec](PROJ-11-produktvarianten.md) | 2026-12-07 |
-| PROJ-12 | Öffentliche Produkt- und Händlerseiten | Produktdetail- und Ladenseiten für Kunden, nur freigegebene Händler | P0 | PROJ-6, PROJ-10 | Roadmap | – | 2026-12-07 |
+| PROJ-11 | Produktvarianten | Merkmale wie Farbe/Größe mit eigenem Preis, Bestand, Foto je Wert und Paket je Variante | P0 | PROJ-10 | In Review | [Spec](PROJ-11-produktvarianten.md) | 2026-12-07 |
+| PROJ-12 | Öffentliche Produktseite | Produktdetailseite für Kund:innen (Fotos, Preis, Varianten wählen, Verfügbarkeit, Versand/Abholung, Verkäufer:in), nur veröffentlichte Läden; Web und App | P0 | PROJ-6, PROJ-10, PROJ-11 | Planned | [Spec](PROJ-12-oeffentliche-produktseite.md) | 2026-12-07 |
 | PROJ-13 | Startseite, Suche, Kategorien und Filter | Suche nach Produkten/Händlern, Filter Ort, Abholung möglich, Preis | P0 | PROJ-12 | Roadmap | – | 2026-12-07 |
 | PROJ-14 | Warenkorb | Produkte/Varianten sammeln, Liefer-/Abholwahl pro Händler | P0 | PROJ-8, PROJ-11 | Roadmap | – | 2026-12-07 |
 | PROJ-15 | Checkout und Zahlung | Gast oder Konto, Zahlung über Stripe Connect; Altersbestätigung bei Alkohol | P0 | PROJ-9, PROJ-14 | Roadmap | – | 2026-12-07 |
@@ -73,17 +73,21 @@
 | PROJ-54 | Team-Center | Verkäufer:in lädt Mitarbeiter:innen in den Laden ein; eigene Zugänge mit eingeschränkten Rechten (z. B. Bestellungen bearbeiten, Kasse) | P1 | PROJ-2, PROJ-7 | Roadmap | – | 2026-12-21 |
 | PROJ-55 | Einblicke für Verkäufer:innen | Zahlen zum eigenen Laden: Aufrufe, Bestellungen, Umsatz | P1 | PROJ-12, PROJ-15 | Roadmap | – | 2026-12-21 |
 | PROJ-56 | Pflichtangaben der Verkäufer:innen | Impressum, Steuer-Angaben (z. B. USt-IdNr.), Widerrufsbelehrung und weitere Pflichtangaben im Reiter „Rechtliches“ von „Shop bearbeiten“; nötig vor dem Start | P0 | PROJ-7 | Roadmap | – | 2026-12-22 |
+| PROJ-57 | Öffentliche Ladenseite | Ladenseite für Kund:innen mit Geschichte, Fotos, Über dich, Adresse, Öffnungszeiten, Kontakt und Produkten; nur veröffentlichte Läden; Web und App | P0 | PROJ-7, PROJ-12 | Roadmap | – | 2027-01-01 |
+| PROJ-58 | Nachrichten zwischen Kund:innen und Verkäufer:innen | Kund:innen schreiben Verkäufer:innen von der Produkt- oder Ladenseite aus; Posteingang „Nachrichten“ für beide Seiten, Web und App | P0 | PROJ-2, PROJ-3, PROJ-12 | Roadmap | – | 2027-01-01 |
+| PROJ-59 | Angebotspreis (Streichpreis) | Verkäufer:in setzt einen reduzierten Preis; Produktseite zeigt den alten Preis durchgestrichen (Preisangaben-Regeln beachten) | P0 | PROJ-10, PROJ-12 | Roadmap | – | 2027-01-01 |
+| PROJ-60 | Herstellungsschritte | Verkäufer:in zeigt beim Produkt „So entsteht es“ in Schritten mit Foto und Text; erscheint auf der Produktseite | P0 | PROJ-10, PROJ-12 | Roadmap | – | 2027-01-01 |
 
 <!-- Add features above this line -->
 
 ## Empfohlene Bau-Reihenfolge (P0, bis Mitte Februar 2027)
 1. **Fundament:** PROJ-1 → 2 → 3 → 4
 2. **Händlerseite:** PROJ-5 (+ PROJ-49) → 6 → 7 → 8 → 9 → 10 → 11
-3. **Kundenseite:** PROJ-12 → 13 → 14 → 15 → 29
+3. **Kundenseite:** PROJ-12 → 57 → 13 → 14 → 15 → 29
 4. **Nach dem Kauf:** PROJ-16 → 50 → 17 → 51 → 18 → 19 → 20 → 21
 5. **Inhalte und Betrieb:** PROJ-22 → 23 → 24 → 25 → 26
 6. **Geschenkkarten:** PROJ-45 → 46 → 47 → 48 (Stripe-Aufbau in PROJ-9/15 muss Geschenkkarten bereits berücksichtigen)
 
 Wenn es zeitlich knapp wird, wandern zuerst PROJ-23 (Info-Center) und PROJ-21 (Merkliste) nach P1. PROJ-4, PROJ-19 und PROJ-25 bleiben P0 (nötig für den Betrieb).
 
-## Next Available ID: PROJ-57
+## Next Available ID: PROJ-61

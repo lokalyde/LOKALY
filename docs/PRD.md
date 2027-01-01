@@ -31,6 +31,7 @@ LOKALY ist ein Online-Marktplatz für Ostholstein und Lübeck. Hier verkaufen au
 | P0 (MVP) | Warenkorb und Checkout: Gastbestellung oder Kundenkonto, Zahlung über Stripe Connect (10 % Provision zzgl. USt. auf den Warenwert, alle Stripe-Gebühren inklusive) | Planned |
 | P0 (MVP) | Versand und Abholung: der Händler legt pro Shop fest, was er anbietet | Planned |
 | P0 (MVP) | Bestellverwaltung für Händler und Bestell-E-Mails | Planned |
+| P0 (MVP) | Nachrichten zwischen Kund:innen und Verkäufer:innen (von Produkt- und Ladenseite aus) | Planned |
 | P0 (MVP) | Kundenkonto mit Bestellübersicht, Merkliste und Lieblingshändlern (aktiv beworben, z. B. nach Gastbestellung) | Planned |
 | P0 (MVP) | Click & Collect: Abholung per QR-Code bestätigen | Planned |
 | P0 (MVP) | Info-Center und Hilfe-Center (inkl. Kontaktformular) | Planned |
