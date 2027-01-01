@@ -123,7 +123,7 @@ interface FlowValue {
   editing: boolean
 }
 
-const STEP_ORDER: StepSlug[] = ['start', 'fotos', 'galerie', 'name', 'kategorie', 'alkohol', 'lebensmittel', 'fuellmenge', 'material', 'preis', 'tags', 'versand', 'ueberpruefen', 'fertig']
+const STEP_ORDER: StepSlug[] = ['start', 'fotos', 'galerie', 'name', 'kategorie', 'alkohol', 'lebensmittel', 'fuellmenge', 'material', 'preis', 'tags', 'ausfuehrungen', 'merkmale', 'varianten', 'versand', 'ueberpruefen', 'fertig']
 
 const FlowContext = React.createContext<FlowValue | null>(null)
 

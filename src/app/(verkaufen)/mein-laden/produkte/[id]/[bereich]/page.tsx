@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { editorAreas, isEditorArea } from '@shared/products/areas'
+import { areaAllowed, isEditorArea } from '@shared/products/areas'
 import { ProductEditorArea } from '@/components/products/editor/product-editor'
 import { editorHref } from '@/components/products/paths'
 import { productShopOf } from '@shared/products/state'
@@ -15,6 +15,6 @@ export default async function ProductEditorAreaPage({ params }: { params: Promis
   const { id, bereich } = await params
   const product = await loadEditedProduct(id)
   const shop = await readOwnShop(await createClient())
-  if (!isEditorArea(bereich) || shop.kind !== 'ok' || !editorAreas(product, productShopOf(shop.shop), true).includes(bereich)) redirect(editorHref(id))
+  if (!isEditorArea(bereich) || shop.kind !== 'ok' || !areaAllowed(bereich, product, productShopOf(shop.shop), true)) redirect(editorHref(id))
   return <ProductEditorArea product={product} area={bereich} />
 }

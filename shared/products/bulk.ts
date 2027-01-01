@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { PRICE_MAX_CENTS, PRICE_MIN_CENTS, STOCK_MAX, TAG_MAX, TAGS_MAX, tagText, usesVariants, type Product } from './product'
-import { fromPriceText, priceRange } from './variants'
+import { priceRange, rangeText } from './variants'
 
 /**
  * PROJ-10: Changing several products at once from the list (Airbnb "2 Inserate bearbeiten",
@@ -156,7 +156,7 @@ export function variantPricesAfter(product: Product, rule: PriceRule): { id: str
   return product.variants.map((v) => ({ id: v.id, priceCents: v.priceCents === null ? null : newPrice(v.priceCents, rule) }))
 }
 
-/** "ab 12,00 €" now and after the rule (bulk preview of a product with variants). */
+/** "24,90 € – 30,90 €" now and after the rule (bulk preview of a product with variants, as a range). */
 export function priceTextAfter(product: Product, rule: PriceRule): [string, string] {
   const after = variantPricesAfter(product, rule)
   const next = {
@@ -164,7 +164,7 @@ export function priceTextAfter(product: Product, rule: PriceRule): [string, stri
     priceCents: newPrice(product.priceCents, rule),
     variants: product.variants.map((v, i) => ({ ...v, priceCents: after[i]?.priceCents ?? v.priceCents })),
   }
-  return [fromPriceText(product) ?? 'ohne Preis', priceRange(next) ? (fromPriceText(next) ?? '') : 'ohne Preis']
+  return [rangeText(product) ?? 'ohne Preis', priceRange(next) ? (rangeText(next) ?? '') : 'ohne Preis']
 }
 
 const id = z.string().uuid()

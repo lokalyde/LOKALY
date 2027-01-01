@@ -1,5 +1,5 @@
 import { Redirect, useLocalSearchParams } from 'expo-router'
-import { editorAreas, isEditorArea } from '@shared/products/areas'
+import { areaAllowed, isEditorArea } from '@shared/products/areas'
 import { ProductArea } from '@/components/products/editor'
 import { editorHref, useFlow } from '@/components/products/flow-context'
 import { WithProduct } from '@/components/products/gate'
@@ -13,7 +13,7 @@ export default function ProductAreaScreen() {
       id={id}
       render={(product) => {
         if (!product) return <Redirect href="/produkte" />
-        if (!isEditorArea(bereich) || !editorAreas(product, shop).includes(bereich)) return <Redirect href={editorHref(product.id)} />
+        if (!isEditorArea(bereich) || !areaAllowed(bereich, product, shop, true)) return <Redirect href={editorHref(product.id)} />
         return <ProductArea key={bereich} product={product} area={bereich} />
       }}
     />

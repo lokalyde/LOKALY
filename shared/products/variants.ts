@@ -37,7 +37,7 @@ export const MANY_VARIANTS = 'Das sind viele Varianten. Weniger Werte machen dei
 export const TOO_MANY_VARIANTS = `Höchstens ${VARIANTS_MAX} Varianten`
 export const NEEDS_ACTIVE = 'Mindestens eine Variante muss aktiv sein.'
 export const DUPLICATE_SKU = 'Diese Artikelnummer gibt es in deinem Laden schon.'
-export const PHOTOS_ONE_OPTION = 'Fotos kannst du den Werten eines Merkmals zuordnen, z. B. der Farbe.'
+export const PHOTOS_ONE_OPTION = 'Fotos kannst du den Werten eines Attributs zuordnen, z. B. der Farbe.'
 
 // --- Names ----------------------------------------------------------------------------------------
 

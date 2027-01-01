@@ -177,6 +177,11 @@ test('App: Produkt einstellen, Liste, Bestand, Editor, Duplizieren, Löschen', a
   // Tags are optional (page since 2026-12-30)
   await expect(page.getByText('Welche Tags passen zu deinem Produkt?')).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Überspringen' }).click()
+  // PROJ-11: the question about several versions comes next
+  await expect(page.getByText('Gibt es dein Produkt in mehreren Ausführungen?')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Weiter' })).toBeDisabled()
+  await page.getByRole('radio', { name: 'Nein, nur eine Ausführung' }).click()
+  await page.getByRole('button', { name: 'Weiter' }).click()
   await expect(page.getByText('Alles bereit zum Veröffentlichen?')).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Vorschau ansehen' }).click()
   await expect(page.getByText('In den Warenkorb')).toBeVisible()

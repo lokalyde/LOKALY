@@ -13,6 +13,7 @@ export type EditorArea =
   | 'preis'
   | 'tags'
   | 'varianten'
+  | 'ausfuehrungen'
   | 'variantentabelle'
   | 'versand'
   | 'sichtbarkeit'
@@ -28,6 +29,7 @@ export const AREA_TITLE: Record<EditorArea, string> = {
   preis: 'Preis und Bestand',
   tags: 'Tags',
   varianten: 'Varianten',
+  ausfuehrungen: 'Varianten',
   variantentabelle: 'Preise und Bestand der Varianten',
   versand: 'Versand',
   sichtbarkeit: 'Sichtbarkeit',
@@ -45,6 +47,7 @@ export const AREA_STEP: Partial<Record<EditorArea, StepSlug>> = {
   preis: 'preis',
   tags: 'tags',
   varianten: 'merkmale',
+  ausfuehrungen: 'ausfuehrungen',
   variantentabelle: 'varianten',
   versand: 'versand',
 }
@@ -79,6 +82,15 @@ export function editorAreas(product: Pick<Product, 'category'> & Partial<Pick<Pr
     ...(shop.shipEnabled ? (['versand'] as const) : []),
     'sichtbarkeit',
   ]
+}
+
+/**
+ * PROJ-11: Whether an area can be opened for this product. Besides the listed areas, a product
+ * with variants can open "ausfuehrungen" (the question again) to go back to one version.
+ */
+export function areaAllowed(area: EditorArea, product: Parameters<typeof editorAreas>[0], shop: Pick<ProductShop, 'shipEnabled'>, variants = false): boolean {
+  if (area === 'ausfuehrungen') return variants && usesVariants(product as Pick<Product, 'hasVariants'>)
+  return editorAreas(product, shop, variants).includes(area)
 }
 
 export const isEditorArea = (value: string): value is EditorArea => Object.hasOwn(AREA_TITLE, value)

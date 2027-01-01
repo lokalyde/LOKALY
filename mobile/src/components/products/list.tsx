@@ -13,14 +13,17 @@ import {
   resumeStep,
   shownStatus,
   STATUS_LABEL,
+  productStock,
+  soldOutVariants,
   STOCK_MAX,
+  usesVariants,
   type Product,
   type ProductShop,
   type ShownStatus,
 } from '@shared/products/product'
 import type { ProductResult } from '@shared/products/state'
 import { LOCKED_MESSAGE } from '@shared/shop-editor/shop'
-import { formatEuro } from '@shared/shop-editor/shipping'
+import { fromPriceText, orderedVariants, variantLabel, variantsWord } from '@shared/products/variants'
 import { ErrorAlert } from '@/components/lokaly/error-alert'
 import { Placeholder } from '@/components/lokaly/placeholder'
 import { ActionSheet } from '@/components/shop-editor/image-sections'
@@ -51,7 +54,7 @@ const STATUS_STYLE: Record<ShownStatus, { box: string; text: string }> = {
 /** Drafts continue in "Produkt einstellen" where something is missing; others open the editor. */
 export function openProduct(product: Product, shop: ProductShop | null) {
   if (product.status !== 'entwurf') return router.push(editorHref(product.id))
-  router.push(flowHref(shop ? resumeStep(product, shop) : 'name', product.id))
+  router.push(flowHref(shop ? resumeStep(product, shop, product.hasVariants ?? null) : 'name', product.id))
 }
 
 export function ProductListScreen() {
@@ -84,6 +87,9 @@ export function ProductListScreen() {
 
   const setStock = (p: Product, stock: number) =>
     run(p, () => products.setStock(p.id, stock), `Bestand auf ${stock} gesetzt.`).then((v) => v && cache.put(v))
+  // PROJ-11: the stock of one variant, saved right away
+  const setVariantStock = (p: Product, variantId: string, stock: number) =>
+    run(p, () => products.setVariantStock(p.id, variantId, stock), `Bestand auf ${stock} gesetzt.`).then((v) => v && cache.put(v))
   const setHidden = (p: Product, hidden: boolean) =>
     run(p, () => products.setHidden(p.id, hidden), hidden ? 'Produkt ausgeblendet.' : 'Produkt eingeblendet.').then((v) => v && cache.put(v))
   const duplicate = (p: Product) =>
@@ -158,6 +164,7 @@ export function ProductListScreen() {
             busy={busy === product.id}
             onOpen={() => openProduct(product, shop)}
             onStock={(stock) => void setStock(product, stock)}
+            onVariantStock={(variantId, stock) => void setVariantStock(product, variantId, stock)}
             onMenu={() => setMenu(product)}
           />
         ))}
@@ -241,6 +248,7 @@ function ProductRow({
   busy,
   onOpen,
   onStock,
+  onVariantStock,
   onMenu,
 }: {
   product: Product
@@ -251,8 +259,12 @@ function ProductRow({
   busy: boolean
   onOpen: () => void
   onStock: (stock: number) => void
+  onVariantStock: (variantId: string, stock: number) => void
   onMenu: () => void
 }) {
+  const [open, setOpen] = React.useState(false)
+  const variants = usesVariants(product)
+  const soldOut = soldOutVariants(product)
   const cover = product.images[0]
   const base = basePriceText(product.priceCents, product.quantity)
   const draft = product.status === 'entwurf'
@@ -279,8 +291,8 @@ function ProductRow({
               {product.name || 'Ohne Namen'}
             </Text>
             <Text numberOfLines={1} className="text-sm text-pebble">
-              {product.priceCents !== null ? formatEuro(product.priceCents) : 'Ohne Preis'}
-              {base ? ` · ${base}` : ''}
+              {fromPriceText(product) ?? 'Ohne Preis'}
+              {variants ? ` · ${variantsWord(product.variants.length)}` : base ? ` · ${base}` : ''}
             </Text>
             <View className="flex-row flex-wrap items-center gap-1.5">
               <View className={cn('rounded-full px-2.5 py-0.5', style.box)}>
@@ -313,9 +325,35 @@ function ProductRow({
           {status === 'bereit' && <Text className="text-xs text-pebble">{READY_HINT}</Text>}
         </View>
       )}
-      {!draft && (
+      {!draft && !variants && (
         <View className="pl-[76px]">
           <StockField value={product.stock ?? 0} disabled={locked || busy} onSave={onStock} name={product.name} />
+        </View>
+      )}
+      {!draft && variants && (
+        <View className="gap-2 pl-[76px]">
+          <Pressable
+            onPress={() => setOpen(!open)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            accessibilityLabel={`Bestand je Variante von ${product.name || 'Entwurf'}: ${productStock(product) ?? 0} insgesamt`}
+            className="min-h-10 flex-row items-center gap-2 self-start rounded-md py-1 active:bg-paper"
+          >
+            <Text className="text-sm text-pebble">Bestand</Text>
+            <Text className="text-sm font-semibold text-ink underline">{(productStock(product) ?? 0).toLocaleString('de-DE')} insgesamt</Text>
+            {soldOut > 0 && <Text className="text-xs font-medium text-destructive">{soldOut === 1 ? '1 Variante ausverkauft' : `${soldOut} Varianten ausverkauft`}</Text>}
+          </Pressable>
+          {open &&
+            orderedVariants(product)
+              .filter((v) => v.active)
+              .map((v) => (
+                <View key={v.id} className="gap-1">
+                  <Text numberOfLines={1} className="text-sm font-medium text-ink">
+                    {variantLabel(product.options, v.valueIds)}
+                  </Text>
+                  <StockField value={v.stock ?? 0} disabled={locked || busy} onSave={(stock) => onVariantStock(v.id, stock)} name={`${product.name} ${variantLabel(product.options, v.valueIds)}`} />
+                </View>
+              ))}
         </View>
       )}
     </View>

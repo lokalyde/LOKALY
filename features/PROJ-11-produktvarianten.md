@@ -1,6 +1,6 @@
 # PROJ-11: Produktvarianten
 
-## Status: In Review
+## Status: In Progress
 **Created:** 2027-01-01
 **Last Updated:** 2027-01-01
 
@@ -359,6 +359,30 @@ Keine neuen Pakete. Alles Nötige ist vorhanden: shadcn/ui, `@dnd-kit/react`, `r
 **Tests:** `src/lib/products/variants.db.test.ts` (11 Tests, Testprojekt, `DB_TESTS=1`): Bilden, Tabelle, Preisregeln, Konflikte, Prüfungen in der Datenbank, Artikelnummern, Veröffentlichen und Ausverkauft-Zählung, Änderungen an veröffentlichten Produkten, Abschalten, Pakete, Kopieren, öffentliche Sicht und Zugriff. PROJ-10-Tests (14) laufen weiter. Supabase-Hinweise: nichts Neues.
 
 **Offen für später:** Die App (Expo) blendet Varianten noch aus (Gating in `flowSteps`), Umbau folgt. Gleichzeitiges Speichern derselben Artikelnummer in zwei Produkten im selben Augenblick wird von der Datenbank sicher verhindert, zeigt dann aber nur „Das hat nicht geklappt“.
+
+## Implementation Notes (Fehlerbehebung nach /qa, Web und App) – 2027-01-01
+
+**Web:**
+- BUG-2: Im Editor steht unter „Varianten“ der Link „Auf eine Ausführung umstellen“. Er öffnet den versteckten Bereich `ausfuehrungen` (`areaAllowed` in `shared/products/areas.ts`) mit der bekannten Frage und Rückfrage. Danach wird das Produkt ein Entwurf. Preis und Bestand von vorher bleiben erhalten, „Produkt einstellen“ öffnet an der ersten fehlenden Stelle (sind beide da: „Überprüfen“, wo Preis und Bestand zur Kontrolle stehen).
+- BUG-3: In „Überprüfen“ prüfen Preis und Bestand jeweils nur ihre eigene Angabe.
+- BUG-4 und BUG-7: „Standard-Paket verwenden“ gibt es auch am Handy (kurz „Standard“, für Bildschirmleser „Standard-Paket verwenden“). Der Knopf schaltet „Speichern“ im Editor frei (`data-changes`).
+- BUG-5: Nach dem Speichern neuer Werte merkt sich der Browser für diese Sitzung die neuen Varianten (`flow/new-variants.ts`, sessionStorage). Die Tabelle markiert sie mit „neu“, bis sie gespeichert wird. Ohne Datenbank-Änderung.
+- BUG-6: Der Aufklapp-Bereich „Preise und Bestand schneller festlegen“ hat eine feste ID statt einer erzeugten (die Server und Browser manchmal unterschiedlich vergaben).
+- BUG-8: Die Vorschau der Sammelbearbeitung zeigt die Spanne („24,90 € – 30,90 € → 27,39 € – 33,99 €“).
+- BUG-9: Die Felder am Handy heißen mit der Variante („Artikelnummer Blau · Klein“, ebenso Füllmenge). Das Artikelnummer-Feld nimmt höchstens 40 Zeichen.
+- BUG-10: Einheitlich „Attribut“ in der Oberfläche (Foto-Hinweis).
+- BUG-11: Die Attribut-Karte zeigt „N Werte · …“.
+
+**App (BUG-1):**
+- Abschnitt „Varianten“ im Ablauf und im Editor (`mobile/src/components/products/variant-steps.tsx`): Frage mit Rückfragen, Attribute mit Empfehlung, Schnell-Vorschlägen, Bearbeiten auf der Seite (Name, Vorschläge, eigene Werte mit Fertig oder Komma, Reihenfolge mit Pfeilen), Fotos je Wert aus den Produktfotos, Vorschau „Ergibt N Varianten“; Tabelle als Karten mit Aktiv-Schalter, Preis (Vorschlag grau), Bestand, Füllmenge, Artikelnummer, Aufpreisen und „Für alle setzen“, „neu“-Markierung.
+- Preis-Seite als „Basispreis“ ohne Bestand; Versand mit Standard-Paket und eigenem Paket je Variante; „Überprüfen“, Karte und Fertig-Seite mit Varianten; Vorschau mit wählbaren Werten (Preis, Verfügbarkeit, Foto, Füllmenge).
+- Liste: „ab“-Preis, „N Varianten“, Gesamtbestand; Tippen öffnet den Bestand je aktiver Variante (sofort gespeichert), „N Varianten ausverkauft“.
+- Editor: Bereiche „Varianten“ und „Preise und Bestand der Varianten“, Kurzfassungen wie im Web, „Auf eine Ausführung umstellen“.
+- Wird ein Produkt beim Speichern im Editor zum Entwurf, öffnet die App danach wirklich „Produkt einstellen“ (vorher landete man auf Expo Web nur in der Liste, weil der zweite Sprung zu früh kam).
+- Bausteine der Frage-Seiten liegen jetzt in `mobile/src/components/products/blocks.tsx`.
+- Abweichung App: Attribute und Fotos werden auf der Seite selbst bearbeitet (kein eigenes Fenster), wie die übrigen App-Seiten.
+
+**Tests:** Web `tests/PROJ-11-produktvarianten.spec.ts`: die Tests der behobenen Fehler sind normale Tests. App `tests/app/PROJ-11-produktvarianten.spec.ts` (neu, 2 Abläufe). Stand 2027-01-01: Web 45 bestanden, 3 übersprungen (nur Computer); App 37 von 37 bestanden. Die PROJ-10-Tests (Web und App) beantworten die neue Frage.
 
 ## QA Test Results
 

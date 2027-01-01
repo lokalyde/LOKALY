@@ -46,7 +46,7 @@ import {
   type Unit,
 } from '@shared/products/product'
 import { stepProblems, type SavingStep } from '@shared/products/schemas'
-import { fromPriceText, orderedVariants, rangeText, variantLabel, variantsWord } from '@shared/products/variants'
+import { fromPriceText, orderedVariants, priceInRange, rangeText, variantLabel, variantsWord } from '@shared/products/variants'
 import { euroInput, formatEuro } from '@shared/shop-editor/shipping'
 import { CharCount } from '@/components/seller-application/fields'
 import { FadeImage } from '@/components/fade-image'
@@ -1029,10 +1029,13 @@ function ShippingStep({ product, complete, setReady }: StepProps) {
                     {mine && (
                       <button
                         type="button"
+                        data-changes
+                        aria-label="Standard-Paket verwenden"
                         onClick={() => setOwn((m) => Object.fromEntries(Object.entries(m).filter(([id]) => id !== v.id)))}
-                        className="hidden rounded-md px-1 py-2 text-sm text-pebble underline underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:block"
+                        className="shrink-0 rounded-md px-1 py-2 text-sm text-pebble underline underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        Standard-Paket verwenden
+                        <span className="sm:hidden">Standard</span>
+                        <span className="hidden sm:inline">Standard-Paket verwenden</span>
                       </button>
                     )}
                     <button
@@ -1095,8 +1098,9 @@ function ReviewStep({ product, complete, setReady }: StepProps) {
             text: product.variants.length ? `${variantsWord(product.variants.length)} (${activeVariants(product).length} aktiv)` : 'Varianten fehlen',
             step: (missingSteps.has('merkmale') || !product.variants.length ? 'merkmale' : 'varianten') as StepSlug,
           },
-          { ok: !missingSteps.has('varianten') && rangeText(product) !== null, text: `Preis: ${rangeText(product) ?? 'fehlt'}`, step: 'varianten' as StepSlug },
-          { ok: !missingSteps.has('varianten'), text: `Bestand gesamt: ${productStock(product) ?? 0}`, step: 'varianten' as StepSlug },
+          // Each row on its own: a missing stock does not mark the price (and the other way round)
+          { ok: activeVariants(product).length > 0 && activeVariants(product).every((v) => priceInRange(v.priceCents)), text: `Preis: ${rangeText(product) ?? 'fehlt'}`, step: 'varianten' as StepSlug },
+          { ok: activeVariants(product).length > 0 && activeVariants(product).every((v) => v.stock !== null), text: `Bestand gesamt: ${productStock(product) ?? 0}`, step: 'varianten' as StepSlug },
         ]
       : [
           {

@@ -49,12 +49,12 @@ export function FlowScreen({ slug, initialProduct }: { slug: StepSlug; initialPr
     if (initialProduct) setProduct(initialProduct)
   }, [initialProduct, setProduct])
 
-  const previous = previousStep(slug, product?.category ?? null, shop)
+  const previous = previousStep(slug, product?.category ?? null, shop, product?.hasVariants ?? null)
   const isStart = slug === 'start'
   const isDone = slug === 'fertig'
   const isReview = slug === 'ueberpruefen'
   const optional = OPTIONAL.includes(slug)
-  const position = sectionPosition(slug, shop)
+  const position = sectionPosition(slug, shop, product?.hasVariants ?? null)
 
   async function complete(values: unknown) {
     if (isStart) return go('fotos', slug)
@@ -72,7 +72,7 @@ export function FlowScreen({ slug, initialProduct }: { slug: StepSlug; initialPr
     }
     setProduct(result.value)
     if (exiting.current) return leaveFlow()
-    const next = isReview ? 'fertig' : nextStep(slug, result.value.category, shop)
+    const next = isReview ? 'fertig' : nextStep(slug, result.value.category, shop, result.value.hasVariants ?? null)
     if (next) go(next, slug, result.value.id)
   }
 

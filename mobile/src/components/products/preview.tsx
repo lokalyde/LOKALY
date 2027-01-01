@@ -13,9 +13,11 @@ import {
   NO_ALLERGENS_LABEL,
   productShipping,
   quantityText,
+  usesVariants,
   type Product,
   type ProductShop,
 } from '@shared/products/product'
+import { orderedVariants, variantBasePriceText, variantQuantity } from '@shared/products/variants'
 import { formatEuro } from '@shared/shop-editor/shipping'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
@@ -30,12 +32,31 @@ export function PreviewModal({ open, onClose, product, shop }: { open: boolean; 
   const { width } = useWindowDimensions()
   const [photo, setPhoto] = React.useState(0)
   const [more, setMore] = React.useState(false)
-  const price = product.priceCents !== null ? formatEuro(product.priceCents) : '–'
-  const base = basePriceText(product.priceCents, product.quantity)
-  const availability = availabilityText(product.stock)
+  const photos = React.useRef<React.ComponentRef<typeof ScrollView>>(null)
+  // PROJ-11: the values chosen (one per attribute); price, availability and photo follow the variant
+  const variants = usesVariants(product) ? orderedVariants(product).filter((v) => v.active) : []
+  const [chosen, setChosen] = React.useState<string[]>(() => variants[0]?.valueIds ?? [])
+  const variant = variants.length ? variants.find((v) => v.valueIds.every((id, i) => id === chosen[i])) : undefined
+  const priceCents = variants.length ? (variant?.priceCents ?? null) : product.priceCents
+  const price = priceCents !== null ? formatEuro(priceCents) : '–'
+  const base = variant ? variantBasePriceText(product, variant) : basePriceText(product.priceCents, product.quantity)
+  const availability = variants.length && !variant ? { tone: 'aus' as const, text: 'Diese Variante gibt es nicht' } : availabilityText(variant ? variant.stock : product.stock)
+
+  function choose(optionIndex: number, valueId: string) {
+    const next = [...chosen]
+    next[optionIndex] = valueId
+    setChosen(next)
+    const imageId = product.options[optionIndex].values.find((v) => v.id === valueId)?.imageId
+    const at = imageId ? product.images.findIndex((img) => img.id === imageId) : -1
+    if (at >= 0) {
+      photos.current?.scrollTo({ x: at * width, animated: true })
+      setPhoto(at)
+    }
+  }
   const description = product.description.trim() || 'Noch keine Beschreibung hinterlegt.'
   const long = description.length > 280
-  const shipping = shop.shipEnabled ? productShipping(product, shop) : null
+  const parcel = variant?.weightG && variant.sizeCm ? { weightG: variant.weightG, sizeCm: variant.sizeCm } : {}
+  const shipping = shop.shipEnabled ? productShipping({ ...product, ...parcel }, shop) : null
   const delivery =
     shipping?.kind === 'stufe'
       ? `Versand ${formatEuro(shipping.tier.priceCents)}${shop.pickupEnabled ? ' oder Abholung im Laden' : ''}`
@@ -47,7 +68,8 @@ export function PreviewModal({ open, onClose, product, shop }: { open: boolean; 
     ['Kategorie', categoryName(product.category) || '–'],
     ['Material', product.material.trim() || '–'],
   ]
-  if (product.quantity) details.push(['Füllmenge', quantityText(product.quantity)])
+  const quantity = variant ? variantQuantity(product, variant) : product.quantity
+  if (quantity) details.push(['Füllmenge', quantityText(quantity)])
   if (product.ingredients.trim()) details.push(['Zutaten', product.ingredients.trim()])
   if (product.noAllergens) details.push(['Allergene', NO_ALLERGENS_LABEL])
   else if (product.allergens.length) details.push(['Allergene', product.allergens.map(allergenName).join(', ')])
@@ -67,6 +89,7 @@ export function PreviewModal({ open, onClose, product, shop }: { open: boolean; 
         <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
           <View>
             <ScrollView
+              ref={photos}
               horizontal
               pagingEnabled
               showsHorizontalScrollIndicator={false}
@@ -104,6 +127,34 @@ export function PreviewModal({ open, onClose, product, shop }: { open: boolean; 
               </Text>
               <Text className="text-sm text-pebble">{categoryName(product.category) || 'Kategorie'} · aus lokaler Herstellung</Text>
             </View>
+
+            {variants.length > 0 &&
+              product.options.map((o, oi) => (
+                <View key={o.id} className="gap-2">
+                  <Text className="text-[15px] font-semibold text-ink">
+                    {o.name}: <Text className="text-[15px] font-normal text-pebble">{o.values.find((v) => v.id === chosen[oi])?.name ?? ''}</Text>
+                  </Text>
+                  <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup" accessibilityLabel={o.name}>
+                    {o.values
+                      .filter((v) => variants.some((x) => x.valueIds[oi] === v.id))
+                      .map((v) => {
+                        const on = chosen[oi] === v.id
+                        return (
+                          <Pressable
+                            key={v.id}
+                            onPress={() => choose(oi, v.id)}
+                            accessibilityRole="radio"
+                            accessibilityState={{ checked: on }}
+                            aria-checked={on}
+                            className={cn('min-h-10 justify-center rounded-lg border px-3.5', on ? 'border-2 border-ink' : 'border-linen')}
+                          >
+                            <Text className={cn('text-sm text-ink', on && 'font-semibold')}>{v.name}</Text>
+                          </Pressable>
+                        )
+                      })}
+                  </View>
+                </View>
+              ))}
 
             <View className="gap-3 rounded-xl border border-linen p-5">
               <Text className="text-[22px] font-semibold text-ink">

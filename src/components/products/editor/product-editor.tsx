@@ -46,6 +46,7 @@ import { cn } from '@/lib/utils'
 import { FORM_ID, type StepProps } from '../flow/flow'
 import { useFlow } from '../flow/flow-context'
 import { FlowStepContent } from '../flow/steps'
+import { forgetNewVariants, rememberNewVariants } from '../flow/new-variants'
 import { editorHref, PRODUCTS_PATH, stepHref } from '../paths'
 import { PreviewDialog } from '../product-preview'
 import { areaStep, areaTitle, editorAreas, type EditorArea } from '@shared/products/areas'
@@ -88,6 +89,7 @@ function summary(area: EditorArea, p: Product, shop: ProductShop): string {
       return usesVariants(p) ? `${price} plus Aufpreise` : `${price} · ${p.stock ?? 0} Stück`
     }
     case 'varianten':
+    case 'ausfuehrungen':
       return usesVariants(p) ? `${p.options.map((o) => o.name).join(', ') || 'Noch keine Attribute'} · ${variantsWord(p.variants.length)}` : 'Keine Varianten'
     case 'variantentabelle': {
       const sum = variantSummary(p.variants)
@@ -242,6 +244,9 @@ export function ProductEditorArea({ product: initial, area }: { product: Product
       if (result.product) setProduct(result.product)
       return setError(result.message)
     }
+    // PROJ-11: new variants of a published product are marked „neu“ in the table until it is saved
+    if (step === 'merkmale' && product.status !== 'entwurf') rememberNewVariants(product.id, product.variants, result.value.variants)
+    if (step === 'varianten') forgetNewVariants(product.id)
     setProduct(result.value)
     setDirty(false)
     // A new category or "Enthält Alkohol" can ask for more: the product waits as a draft
@@ -266,9 +271,17 @@ export function ProductEditorArea({ product: initial, area }: { product: Product
         <div onClickCapture={(e) => (e.target as HTMLElement).closest('a') && back(e)}>
           <EditorHeader product={product} shop={shop} back={overview} backLabel="Zurück zur Übersicht des Produkts" />
         </div>
-        <div onInput={() => !instant && setDirty(true)} onChange={() => !instant && setDirty(true)} onClick={(e) => !instant && (e.target as HTMLElement).closest('[role=radio],[role=checkbox],[data-state],button[aria-pressed]') && setDirty(true)}>
+        <div onInput={() => !instant && setDirty(true)} onChange={() => !instant && setDirty(true)} onClick={(e) => !instant && (e.target as HTMLElement).closest('[role=radio],[role=checkbox],[data-state],button[aria-pressed],[data-changes]') && setDirty(true)}>
           {area === 'sichtbarkeit' ? <VisibilityArea product={product} /> : step && <FlowStepContent slug={step} {...props} />}
         </div>
+        {area === 'varianten' && usesVariants(product) && !dirty && (
+          <p className="mt-10 border-t border-linen pt-6 text-[15px] text-pebble motion-safe:animate-fade-in">
+            Gibt es dein Produkt doch nur in einer Ausführung?{' '}
+            <Link href={editorHref(product.id, 'ausfuehrungen')} className="font-semibold text-ink underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              Auf eine Ausführung umstellen
+            </Link>
+          </p>
+        )}
         {error && (
           <Alert variant="destructive" role="alert" className="mt-6 motion-safe:animate-fade-in">
             <AlertDescription>{error}</AlertDescription>

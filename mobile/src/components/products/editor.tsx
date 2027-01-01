@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Eye, EyeOff, Trash2 } from 'lucide-react-nat
 import * as React from 'react'
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AREA_STEP, AREA_TITLE, editorAreas, type EditorArea } from '@shared/products/areas'
+import { areaStep, areaTitle, editorAreas, type EditorArea } from '@shared/products/areas'
 import {
   AGE_LABEL,
   alcoholText,
@@ -23,7 +23,9 @@ import {
   type Product,
   type ProductShop,
   type StepSlug,
+  usesVariants,
 } from '@shared/products/product'
+import { fromPriceText, rangeText, variantsWord, variantSummary } from '@shared/products/variants'
 import { LOCKED_MESSAGE } from '@shared/shop-editor/shop'
 import { formatEuro } from '@shared/shop-editor/shipping'
 import { ErrorAlert } from '@/components/lokaly/error-alert'
@@ -43,6 +45,7 @@ import { Text } from '@/components/ui/text'
 import { online, products, useProductCache } from '@/lib/products'
 import { useStepHost } from './flow'
 import { editorHref, flowHref, useFlow } from './flow-context'
+import { forgetNewVariants, rememberNewVariants } from './new-variants'
 import { PreviewModal } from './preview'
 import type { StepProps } from './step'
 import { StepContent } from './steps'
@@ -53,7 +56,8 @@ import { StepContent } from './steps'
  * reuse the questions of "Produkt einstellen".
  */
 
-const areaOfStep = (step: StepSlug): EditorArea => (step === 'galerie' ? 'fotos' : (step as EditorArea))
+const areaOfStep = (step: StepSlug): EditorArea =>
+  step === 'galerie' ? 'fotos' : step === 'merkmale' || step === 'ausfuehrungen' ? 'varianten' : step === 'varianten' ? 'variantentabelle' : (step as EditorArea)
 
 function summary(area: EditorArea, p: Product, shop: ProductShop): string {
   switch (area) {
@@ -77,8 +81,10 @@ function summary(area: EditorArea, p: Product, shop: ProductShop): string {
       return p.material || 'Keine Angabe'
     case 'tags':
       return p.tags.length ? p.tags.map((t) => `#${t}`).join(' ') : 'Keine Tags'
-    case 'preis':
-      return `${p.priceCents !== null ? formatEuro(p.priceCents) : 'Ohne Preis'} · ${p.stock ?? 0} Stück`
+    case 'preis': {
+      const price = p.priceCents !== null ? formatEuro(p.priceCents) : 'Ohne Preis'
+      return usesVariants(p) ? `${price} plus Aufpreise` : `${price} · ${p.stock ?? 0} Stück`
+    }
     case 'versand': {
       const s = productShipping(p, shop)
       if (s.kind === 'keine-angaben') return 'Gewicht und Maße fehlen'
@@ -88,10 +94,13 @@ function summary(area: EditorArea, p: Product, shop: ProductShop): string {
     }
     case 'sichtbarkeit':
       return STATUS_LABEL[shownStatus(p, shop.published)]
-    // PROJ-11: the app shows variants only after its own update (editorAreas without variants)
     case 'varianten':
-    case 'variantentabelle':
-      return ''
+    case 'ausfuehrungen':
+      return usesVariants(p) ? `${p.options.map((o) => o.name).join(', ') || 'Noch keine Attribute'} · ${variantsWord(p.variants.length)}` : 'Keine Varianten'
+    case 'variantentabelle': {
+      const sum = variantSummary(p.variants)
+      return [rangeText(p) ?? 'Ohne Preis', `${sum.stock} Stück`, `${sum.active} aktiv`, ...(sum.soldOut ? [`${sum.soldOut} ausverkauft`] : [])].join(' · ')
+    }
   }
 }
 
@@ -137,9 +146,10 @@ export function ProductOverview({ product }: { product: Product }) {
         <Text role="heading" className="text-[28px] font-medium leading-tight tracking-tight text-ink">
           Produkt bearbeiten
         </Text>
-        {product.priceCents !== null && (
+        {fromPriceText(product) !== null && (
           <Text className="mt-2 text-base text-pebble">
-            {formatEuro(product.priceCents)} inkl. USt.{base ? ` · ${base}` : ''}
+            {fromPriceText(product)} inkl. USt.{base && !usesVariants(product) ? ` · ${base}` : ''}
+            {usesVariants(product) ? ` · ${variantsWord(product.variants.length)}` : ''}
           </Text>
         )}
         <Button variant="outline" onPress={() => setPreview(true)} className="mt-4 h-10 self-start rounded-full border-linen px-4">
@@ -160,18 +170,18 @@ export function ProductOverview({ product }: { product: Product }) {
         )}
 
         <View className="mt-6 gap-3">
-          {editorAreas(product, shop).map((area) => (
+          {editorAreas(product, shop, true).map((area) => (
             <Pressable
               key={area}
               disabled={locked}
               onPress={() => router.push(editorHref(product.id, area))}
               accessibilityRole="button"
-              accessibilityLabel={`${AREA_TITLE[area]}: ${summary(area, product, shop)}${missingAreas.has(area) ? ', Angabe fehlt' : ''}`}
+              accessibilityLabel={`${areaTitle(area, product)}: ${summary(area, product, shop)}${missingAreas.has(area) ? ', Angabe fehlt' : ''}`}
               className="flex-row items-center gap-4 rounded-xl border border-linen px-5 py-4 active:scale-[0.99] active:border-ink"
             >
               <View className="min-w-0 flex-1">
                 <View className="flex-row items-center gap-2">
-                  <Text className="text-base font-medium text-ink">{AREA_TITLE[area]}</Text>
+                  <Text className="text-base font-medium text-ink">{areaTitle(area, product)}</Text>
                   {missingAreas.has(area) && <View className="h-2 w-2 rounded-full bg-destructive" />}
                 </View>
                 <Text numberOfLines={1} className="mt-0.5 text-sm text-pebble">
@@ -203,7 +213,7 @@ export function ProductArea({ product, area }: { product: Product; area: EditorA
   if (product.updatedAt > form.base.updatedAt && !host.dirty && !busy) setForm({ key: form.key + 1, base: product })
   const [error, setError] = React.useState<string | null>(null)
   const [leave, setLeave] = React.useState<(() => void) | null>(null)
-  const step = AREA_STEP[area]
+  const step = areaStep(area, form.base)
   const instant = area === 'fotos' || area === 'sichtbarkeit'
   const dirty = !instant && host.dirty && !busy
   const disable = usePreventRemove(dirty, ({ repeat }) => setLeave(() => repeat))
@@ -225,12 +235,17 @@ export function ProductArea({ product, area }: { product: Product; area: EditorA
       return setError(result.message)
     }
     disable()
+    // PROJ-11: new variants of a published product are marked „neu“ in the table until it is saved
+    if (step === 'merkmale' && form.base.status !== 'entwurf') rememberNewVariants(product.id, form.base.variants, result.value.variants)
+    if (step === 'varianten') forgetNewVariants(product.id)
     setProduct(result.value)
     // A new category or "Enthält Alkohol" can ask for more: the product waits as a draft
     // until it is complete, and "Produkt einstellen" opens at the missing page.
     if (result.value.status === 'entwurf') {
+      const next = flowHref(resumeStep(result.value, shop, result.value.hasVariants ?? null), result.value.id)
       router.dismissTo('/produkte')
-      router.push(flowHref(resumeStep(result.value, shop), result.value.id))
+      // On the web, dismissTo goes back in the browser history asynchronously: push afterwards
+      setTimeout(() => router.push(next), 0)
       return
     }
     backTo(overview)
@@ -245,6 +260,14 @@ export function ProductArea({ product, area }: { product: Product; area: EditorA
       <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="flex-grow px-5 pb-10 pt-4">
           {area === 'sichtbarkeit' ? <VisibilityArea product={product} /> : step && <StepContent key={instant ? 'fotos' : form.key} slug={step} {...props} />}
+          {area === 'varianten' && usesVariants(product) && !host.dirty && (
+            <View className="mt-10 gap-2 border-t border-linen pt-6">
+              <Text className="text-[15px] text-pebble">Gibt es dein Produkt doch nur in einer Ausführung?</Text>
+              <Pressable onPress={() => router.push(editorHref(product.id, 'ausfuehrungen'))} accessibilityRole="link" className="self-start rounded-md py-2 active:bg-paper">
+                <Text className="text-[15px] font-semibold text-ink underline">Auf eine Ausführung umstellen</Text>
+              </Pressable>
+            </View>
+          )}
           {error && (
             <View className="mt-6">
               <ErrorAlert>{error}</ErrorAlert>

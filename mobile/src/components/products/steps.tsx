@@ -2,11 +2,12 @@ import { Image } from 'expo-image'
 import { router } from 'expo-router'
 import { Check, Minus, Plus, ShoppingBag, Sparkles } from 'lucide-react-native'
 import * as React from 'react'
-import { AccessibilityInfo, Pressable, View, type TextInputProps } from 'react-native'
+import { AccessibilityInfo, Pressable, View } from 'react-native'
 import {
   AGE_LABEL,
   ALCOHOL_MAX,
   ALLERGENS,
+  activeVariants,
   asksAlcohol,
   basePriceText,
   CATEGORIES,
@@ -31,6 +32,8 @@ import {
   hasTag,
   TAGS_MAX,
   productShipping,
+  productStock,
+  usesVariants,
   STOCK_DEFAULT,
   STOCK_MAX,
   tierText,
@@ -44,8 +47,8 @@ import {
   type Unit,
 } from '@shared/products/product'
 import { stepProblems, type SavingStep } from '@shared/products/schemas'
+import { fromPriceText, orderedVariants, priceInRange, rangeText, variantLabel, variantsWord } from '@shared/products/variants'
 import { euroInput, formatEuro } from '@shared/shop-editor/shipping'
-import { bigInput } from '@/components/form/styles'
 import { CharCount, Note } from '@/components/shop-editor/frame'
 import { listIcon } from '@/components/shop-editor/pickers'
 import { Button } from '@/components/ui/button'
@@ -56,6 +59,8 @@ import { Text } from '@/components/ui/text'
 import { online, products } from '@/lib/products'
 import { cn } from '@/lib/utils'
 import { flowHref, leaveFlow, useFlow } from './flow-context'
+import { ChoiceTile, Heading, Problem, TextField } from './blocks'
+import { HasVariantsStep, OptionsStep, VariantsTableStep } from './variant-steps'
 import { PhotoGrid, PickButtons, usePhotoPicker } from './photos'
 import { PreviewModal } from './preview'
 import { useStep, type StepProps } from './step'
@@ -85,6 +90,12 @@ export function StepContent({ slug, ...props }: StepProps & { slug: StepSlug }) 
       return <PriceStep {...props} />
     case 'tags':
       return <TagsStep {...props} />
+    case 'ausfuehrungen':
+      return <HasVariantsStep {...props} />
+    case 'merkmale':
+      return <OptionsStep {...props} />
+    case 'varianten':
+      return <VariantsTableStep {...props} />
     case 'versand':
       return <ShippingStep {...props} />
     case 'ueberpruefen':
@@ -119,72 +130,6 @@ function useSubmit(register: StepProps['register'], complete: StepProps['complet
 
 // --- Building blocks ------------------------------------------------------------------------
 
-function Heading({ title, children }: { title: string; children?: React.ReactNode }) {
-  return (
-    <View className="mb-6 gap-2">
-      <Text role="heading" className="text-[26px] font-medium leading-tight tracking-tight text-ink">
-        {title}
-      </Text>
-      {children ? <Text className="text-base leading-normal text-pebble">{children}</Text> : null}
-    </View>
-  )
-}
-
-function Problem({ text }: { text?: string }) {
-  if (!text) return null
-  return (
-    <Text accessibilityLiveRegion="polite" className="text-sm font-medium text-destructive">
-      {text}
-    </Text>
-  )
-}
-
-/** Label, input (optionally with a unit on the right) and its problem. */
-function TextField({
-  label,
-  value,
-  onChange,
-  problem,
-  shown = true,
-  suffix,
-  className,
-  hideLabel,
-  ...input
-}: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  problem?: string
-  shown?: boolean
-  suffix?: string
-  className?: string
-  hideLabel?: boolean
-} & Omit<TextInputProps, 'value' | 'onChangeText' | 'onChange'>) {
-  const invalid = Boolean(problem && shown)
-  return (
-    <View className={cn('gap-1.5', className)}>
-      {!hideLabel && <Label>{label}</Label>}
-      <View>
-        <Input
-          accessibilityLabel={label}
-          value={value}
-          onChangeText={onChange}
-          aria-invalid={invalid}
-          placeholderTextColor="#6a6a6a"
-          className={cn(bigInput, suffix && 'pr-14', invalid && 'border-destructive')}
-          {...input}
-        />
-        {suffix && (
-          <View pointerEvents="none" className="absolute bottom-0 right-4 top-0 justify-center">
-            <Text className="text-base text-pebble">{suffix}</Text>
-          </View>
-        )}
-      </View>
-      {shown && <Problem text={problem} />}
-    </View>
-  )
-}
-
 function TextArea({ label, value, onChange, maxLength, placeholder, minHeight = 'min-h-[160px]' }: { label: string; value: string; onChange: (v: string) => void; maxLength: number; placeholder: string; minHeight?: string }) {
   return (
     <Input
@@ -215,27 +160,6 @@ function CheckRow({ label, checked, onToggle, boxed }: { label: string; checked:
         {checked && <Icon as={Check} size={14} className="text-snow" />}
       </View>
       <Text className={cn('flex-1 text-[15px] text-ink', boxed && 'font-medium')}>{label}</Text>
-    </Pressable>
-  )
-}
-
-function ChoiceTile({ label, on, onPress, children, className }: { label: string; on: boolean; onPress: () => void; children?: React.ReactNode; className?: string }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: on }}
-      aria-checked={on}
-      accessibilityLabel={label}
-      className={cn('min-h-[72px] justify-between gap-3 rounded-xl border bg-snow p-4 active:scale-[0.98]', on ? 'border-2 border-ink bg-paper' : 'border-linen', className)}
-    >
-      {children}
-      <Text className="text-[15px] font-medium leading-snug text-ink">{label}</Text>
-      {on && (
-        <View className="absolute right-3 top-3 rounded-full bg-ink p-1">
-          <Icon as={Check} size={12} className="text-snow" />
-        </View>
-      )}
     </Pressable>
   )
 }
@@ -712,18 +636,22 @@ function TagsStep({ product, register, complete }: StepProps) {
 function PriceStep({ product, register, complete }: StepProps) {
   const [price, setPrice] = React.useState(euroInput(product?.priceCents ?? null))
   const [stock, setStock] = React.useState(String(product?.stock ?? STOCK_DEFAULT))
+  // PROJ-11: with variants this is the base price; the stock belongs to each variant.
+  const variants = !!product && usesVariants(product)
   const priceCents = parsePrice(price)
-  const values = { priceCents: priceCents ?? Number.NaN, stock: stock === '' ? Number.NaN : Number(stock) }
+  const values = { priceCents: priceCents ?? Number.NaN, stock: variants ? (product?.stock ?? STOCK_DEFAULT) : stock === '' ? Number.NaN : Number(stock) }
   const problems = useProblems('preis', values)
   const tried = useSubmit(register, complete, values, problems)
   const base = basePriceText(Number.isFinite(values.priceCents) ? values.priceCents : null, product?.quantity ?? null)
   return (
     <View className="gap-4">
-      <Heading title="Was kostet dein Produkt?">Der Preis ist der Endpreis inklusive Umsatzsteuer.</Heading>
-      <TextField label="Preis" value={price} onChange={setPrice} keyboardType="decimal-pad" placeholder="z. B. 24,90" suffix="€" problem={problems.priceCents} shown={tried || price.length > 0} />
-      {base && <Text className="text-sm text-pebble">Grundpreis: {base}</Text>}
-      <StockStepper value={stock} onChange={setStock} />
-      {(tried || stock === '') && <Problem text={problems.stock} />}
+      <Heading title={variants ? 'Was ist der Basispreis?' : 'Was kostet dein Produkt?'}>
+        {variants ? 'Aus dem Basispreis und den Aufpreisen ergibt sich der Preis jeder Variante. Preise sind Endpreise inklusive Umsatzsteuer.' : 'Der Preis ist der Endpreis inklusive Umsatzsteuer.'}
+      </Heading>
+      <TextField label={variants ? 'Basispreis' : 'Preis'} value={price} onChange={setPrice} keyboardType="decimal-pad" placeholder="z. B. 24,90" suffix="€" problem={problems.priceCents} shown={tried || price.length > 0} />
+      {base && !variants && <Text className="text-sm text-pebble">Grundpreis: {base}</Text>}
+      {!variants && <StockStepper value={stock} onChange={setStock} />}
+      {!variants && (tried || stock === '') && <Problem text={problems.stock} />}
     </View>
   )
 }
@@ -746,27 +674,56 @@ function shippingInput(values: SizeValues) {
   return { weightG: n(values.weight), sizeCm: [n(values.l), n(values.b), n(values.h)] as [number, number, number] }
 }
 
+type Parcel = { weightG: number; sizeCm: [number, number, number] }
+const parcelOf = (v: SizeValues): Parcel | null => {
+  const input = shippingInput(v)
+  return Number.isFinite(input.weightG) && input.sizeCm.every(Number.isFinite) && input.weightG > 0 && input.sizeCm.every((n) => n > 0) ? input : null
+}
+const parcelText = (p: Parcel) => `${p.sizeCm.join(' × ')} cm · ${(p.weightG / 1000).toLocaleString('de-DE', { maximumFractionDigits: 3 })} kg`
+const digits6 = (v: string) => v.replace(/\D/g, '').slice(0, 6)
+
 function ShippingStep({ product, register, complete }: StepProps) {
   const { shop } = useFlow()
   const [values, setValues] = React.useState(() => shippingValues(product))
   const [tried, setTried] = React.useState(false)
+  // PROJ-11: variants that need their own parcel (all others use the standard parcel)
+  const variants = product && usesVariants(product) ? orderedVariants(product) : []
+  const [own, setOwn] = React.useState<Record<string, Parcel>>(() =>
+    Object.fromEntries(variants.filter((v) => v.weightG !== null && v.sizeCm).map((v) => [v.id, { weightG: v.weightG!, sizeCm: v.sizeCm! }])),
+  )
+  const [openFor, setOpenFor] = React.useState<string | null>(null)
   const input = shippingInput(values)
   const problems = useProblems('versand', input)
-  const result = productShipping({ weightG: Number.isFinite(input.weightG) ? input.weightG : null, sizeCm: input.sizeCm.every(Number.isFinite) ? input.sizeCm : null, alcohol: product?.alcohol ?? null }, shop)
-  const ready = Object.keys(problems).length === 0 && !(result.kind === 'zu-gross' && !shop.pickupEnabled)
+  const alcohol = product?.alcohol ?? null
+  const result = productShipping({ weightG: Number.isFinite(input.weightG) ? input.weightG : null, sizeCm: input.sizeCm.every(Number.isFinite) ? input.sizeCm : null, alcohol }, shop)
+  const ownTooBig = Object.entries(own).some(([id, p]) => variants.find((v) => v.id === id)?.active && productShipping({ ...p, alcohol }, shop).kind === 'zu-gross')
+  const ready = Object.keys(problems).length === 0 && !(result.kind === 'zu-gross' && !shop.pickupEnabled) && !(ownTooBig && !shop.pickupEnabled) && openFor === null
+  const payload = variants.length ? { ...input, variantParcels: Object.entries(own).map(([id, p]) => ({ id, weightG: p.weightG, sizeCm: p.sizeCm })) } : input
   useStep(register, {
-    values: input,
+    values: payload,
     ready,
     submit: () => {
       setTried(true)
-      if (ready) void complete(input)
+      if (ready) void complete(payload)
     },
   })
-  const digits = (v: string) => v.replace(/\D/g, '').slice(0, 6)
+  const digits = digits6
+  const line = (p: Parcel) => {
+    const r = productShipping({ ...p, alcohol }, shop)
+    if (r.kind === 'stufe') return tierText(r.tier)
+    if (r.kind === 'zu-gross') return shop.pickupEnabled ? 'Zu groß für DHL · nur zur Abholung bestellbar' : 'Zu groß für DHL'
+    return NO_PRICE_TEXT
+  }
+  const standard = parcelOf(values)
   if (!product) return null
   return (
     <View className="gap-4">
-      <Heading title="Wie wird es verschickt?">Gib Gewicht und Größe so an, wie das Paket verpackt ist. Daraus ergibt sich die DHL-Versandgröße.</Heading>
+      <Heading title="Wie wird es verschickt?">
+        {variants.length
+          ? 'Gib Gewicht und Größe des fertig verpackten Standard-Pakets an. Braucht eine Variante ein anderes Paket, gibst du es darunter an.'
+          : 'Gib Gewicht und Größe so an, wie das Paket verpackt ist. Daraus ergibt sich die DHL-Versandgröße.'}
+      </Heading>
+      {variants.length > 0 && <Text className="text-xs font-semibold uppercase tracking-wider text-pebble">Standard-Paket</Text>}
       <TextField label="Gewicht (verpackt)" value={values.weight} onChange={(weight) => setValues({ ...values, weight: digits(weight) })} keyboardType="number-pad" suffix="g" problem={problems.weightG} shown={tried} />
       <View className="gap-1.5">
         <Text className="text-sm text-pebble">Maße des Pakets in cm (verpackt)</Text>
@@ -791,6 +748,87 @@ function ShippingStep({ product, register, complete }: StepProps) {
           </View>
         )}
       </View>
+      {variants.length > 0 && standard && (
+        <View className="mt-4 gap-2">
+          <Text role="heading" className="text-base font-semibold text-ink">
+            Alle Varianten nutzen dieses Paket. Weicht eine Variante ab?
+          </Text>
+          <View className="border-t border-linen">
+            {variants.map((v) => {
+              const mine = own[v.id]
+              const label = variantLabel(product.options, v.valueIds)
+              return (
+                <View key={v.id} className={cn('gap-3 border-b border-linen py-3.5', !v.active && 'opacity-50')}>
+                  <View className="flex-row items-center gap-2">
+                    <View className="min-w-0 flex-1">
+                      <Text numberOfLines={1} className="text-[15px] font-medium text-ink">
+                        {label}
+                      </Text>
+                      <Text numberOfLines={2} className="text-sm text-pebble">
+                        {mine ? `Eigenes Paket · ${parcelText(mine)} · ${line(mine)}` : `Standard-Paket · ${line(standard)}`}
+                      </Text>
+                    </View>
+                    {mine && openFor !== v.id && (
+                      <Pressable
+                        onPress={() => setOwn((m) => Object.fromEntries(Object.entries(m).filter(([id]) => id !== v.id)))}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Standard-Paket verwenden für ${label}`}
+                        className="rounded-md px-1 py-2 active:bg-paper"
+                      >
+                        <Text className="text-sm text-pebble underline">Standard</Text>
+                      </Pressable>
+                    )}
+                    {openFor !== v.id && (
+                      <Pressable onPress={() => setOpenFor(v.id)} accessibilityRole="button" accessibilityLabel={`${mine ? 'Paket ändern' : 'Eigenes Paket'} für ${label}`} className="rounded-md px-2 py-2 active:bg-paper">
+                        <Text className="text-sm font-semibold text-ink underline">{mine ? 'Ändern' : 'Eigenes Paket'}</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                  {openFor === v.id && (
+                    <OwnParcel
+                      label={label}
+                      initial={mine ?? standard}
+                      onDone={(p) => {
+                        setOwn((m) => ({ ...m, [v.id]: p }))
+                        setOpenFor(null)
+                      }}
+                      onCancel={() => setOpenFor(null)}
+                    />
+                  )}
+                </View>
+              )
+            })}
+          </View>
+          {ownTooBig && !shop.pickupEnabled && <Problem text={TOO_BIG_NO_PICKUP_TEXT} />}
+        </View>
+      )}
+    </View>
+  )
+}
+
+/** The own parcel of one variant: weight and size, taken over with "Übernehmen". */
+function OwnParcel({ label, initial, onDone, onCancel }: { label: string; initial: Parcel; onDone: (p: Parcel) => void; onCancel: () => void }) {
+  const [v, setV] = React.useState<SizeValues>({ weight: String(initial.weightG), l: String(initial.sizeCm[0]), b: String(initial.sizeCm[1]), h: String(initial.sizeCm[2]) })
+  const problems = useProblems('versand', shippingInput(v))
+  const parcel = parcelOf(v)
+  const ok = !!parcel && Object.keys(problems).length === 0
+  return (
+    <View className="gap-3 rounded-xl bg-paper p-4">
+      <TextField label={`Gewicht (verpackt) ${label}`} value={v.weight} onChange={(weight) => setV({ ...v, weight: digits6(weight) })} keyboardType="number-pad" suffix="g" shown={false} />
+      <View className="flex-row gap-2">
+        <TextField label={`Länge ${label}`} hideLabel placeholder="Länge" value={v.l} onChange={(l) => setV({ ...v, l: digits6(l) })} keyboardType="number-pad" suffix="cm" className="flex-1" shown={false} />
+        <TextField label={`Breite ${label}`} hideLabel placeholder="Breite" value={v.b} onChange={(b) => setV({ ...v, b: digits6(b) })} keyboardType="number-pad" suffix="cm" className="flex-1" shown={false} />
+        <TextField label={`Höhe ${label}`} hideLabel placeholder="Höhe" value={v.h} onChange={(h) => setV({ ...v, h: digits6(h) })} keyboardType="number-pad" suffix="cm" className="flex-1" shown={false} />
+      </View>
+      {!ok && <Problem text={problems.weightG ?? problems['sizeCm.0'] ?? problems['sizeCm.1'] ?? problems['sizeCm.2'] ?? 'Bitte Gewicht und alle Maße angeben.'} />}
+      <View className="flex-row justify-end gap-3">
+        <Button variant="outline" onPress={onCancel} className="h-11 rounded-lg border-linen px-4">
+          <Text className="text-sm font-semibold text-ink">Abbrechen</Text>
+        </Button>
+        <Button variant="brand" disabled={!ok} onPress={() => parcel && onDone(parcel)} className="h-11 rounded-lg px-4">
+          <Text className="text-sm font-semibold">Übernehmen</Text>
+        </Button>
+      </View>
     </View>
   )
 }
@@ -811,12 +849,26 @@ function reviewRows(product: Product, shop: ProductShop) {
       ? [{ ok: !missingSteps.has('alkohol'), text: product.alcohol ? `Enthält Alkohol (${AGE_LABEL})` : product.alcohol === false ? 'Ohne Alkohol' : 'Angabe zu Alkohol fehlt', step: 'alkohol' as StepSlug }]
       : []),
     ...(needsFoodInfo(product.category) ? [{ ok: !missingSteps.has('lebensmittel'), text: 'Angaben zu Lebensmitteln', step: 'lebensmittel' as StepSlug }] : []),
-    {
-      ok: product.priceCents !== null && !missing.some((m) => m.text === 'Preis'),
-      text: `Preis: ${product.priceCents !== null ? formatEuro(product.priceCents) : 'fehlt'}${base ? ` · ${base}` : ''}`,
-      step: 'preis',
-    },
-    { ok: product.stock !== null, text: `Bestand: ${product.stock ?? 'fehlt'}`, step: 'preis' },
+    ...(usesVariants(product)
+      ? [
+          {
+            ok: !missingSteps.has('merkmale') && !missingSteps.has('varianten'),
+            text: product.variants.length ? `${variantsWord(product.variants.length)} (${activeVariants(product).length} aktiv)` : 'Varianten fehlen',
+            step: (missingSteps.has('merkmale') || !product.variants.length ? 'merkmale' : 'varianten') as StepSlug,
+          },
+          // Each row on its own: a missing stock does not mark the price (and the other way round)
+          { ok: activeVariants(product).length > 0 && activeVariants(product).every((v) => priceInRange(v.priceCents)), text: `Preis: ${rangeText(product) ?? 'fehlt'}`, step: 'varianten' as StepSlug },
+          { ok: activeVariants(product).length > 0 && activeVariants(product).every((v) => v.stock !== null), text: `Bestand gesamt: ${productStock(product) ?? 0}`, step: 'varianten' as StepSlug },
+        ]
+      : [
+          {
+            ok: product.priceCents !== null && !missing.some((m) => m.text === 'Preis'),
+            text: `Preis: ${product.priceCents !== null ? formatEuro(product.priceCents) : 'fehlt'}${base ? ` · ${base}` : ''}`,
+            step: 'preis' as StepSlug,
+          },
+          { ok: product.stock !== null, text: `Bestand: ${product.stock ?? 'fehlt'}`, step: 'preis' as StepSlug },
+          ...(product.hasVariants === false ? [{ ok: true, text: 'Keine Varianten', step: 'ausfuehrungen' as StepSlug }] : []),
+        ]),
     ...(shop.shipEnabled
       ? [
           {
@@ -897,7 +949,12 @@ export function ProductCard({ product }: { product: Product }) {
         <Text numberOfLines={1} className="text-sm text-pebble">
           {categoryName(product.category)}
         </Text>
-        {product.priceCents !== null && <Text className="text-base font-semibold text-ink">{formatEuro(product.priceCents)}</Text>}
+        {fromPriceText(product) !== null && (
+          <Text className="text-base font-semibold text-ink">
+            {fromPriceText(product)}
+            {usesVariants(product) ? <Text className="text-sm font-normal text-pebble"> · {variantsWord(product.variants.length)}</Text> : null}
+          </Text>
+        )}
       </View>
     </View>
   )
@@ -908,7 +965,7 @@ function DoneStep({ product, register }: StepProps) {
   useStep(register, { values: null, ready: true, submit: leaveFlow })
   const heading = shop.published ? 'Dein Produkt ist online' : 'Dein Produkt ist bereit'
   const text = shop.published
-    ? `${product?.name ?? 'Dein Produkt'} ist jetzt auf LOKALY sichtbar. Wie geht es weiter?`
+    ? `${product?.name ?? 'Dein Produkt'} ist jetzt auf LOKALY sichtbar${product && usesVariants(product) ? ` und in ${variantsWord(activeVariants(product).length)} bestellbar` : ''}. Wie geht es weiter?`
     : 'Sichtbar wird es, sobald dein Laden veröffentlicht ist. Wie geht es weiter?'
   return (
     <View className="items-center pt-12">

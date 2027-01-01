@@ -13,7 +13,7 @@ export default function ProductScreen() {
       id={id}
       render={(product) => {
         if (!product) return <Redirect href="/produkte" />
-        if (product.status === 'entwurf') return <Redirect href={flowHref(resumeStep(product, shop), product.id)} />
+        if (product.status === 'entwurf') return <Redirect href={flowHref(resumeStep(product, shop, product.hasVariants ?? null), product.id)} />
         return <ProductOverview product={product} />
       }}
     />

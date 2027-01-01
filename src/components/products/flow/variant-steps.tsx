@@ -32,6 +32,7 @@ import {
   priceInRange,
   PHOTOS_ONE_OPTION,
   recommendation,
+  SKU_MAX,
   skuSuggestion,
   skuText,
   suggestedPrice,
@@ -58,6 +59,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -68,6 +70,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils'
 import { useWheelCount } from '../product-list'
 import { useFlow } from './flow-context'
+import { newVariants } from './new-variants'
 import { FORM_ID, type StepProps } from './flow'
 import { ChoiceTiles, Problem } from './steps'
 import { ProductHeading, Split, useBubble } from './ui'
@@ -289,7 +292,9 @@ export function OptionsStep({ product, complete, setReady }: StepProps) {
               <li key={o.id} className="flex items-center gap-3 border-b border-[#ebebeb] py-[22px] motion-safe:animate-fade-in">
                 <div className="min-w-0 flex-1">
                   <p className="text-lg font-semibold text-ink">{o.name}</p>
-                  <p className="mt-1.5 text-[15px] text-pebble">{o.values.map((v) => v.name).join(' · ')}</p>
+                  <p className="mt-1.5 text-[15px] text-pebble">
+                    <span className="font-medium text-ink">{o.values.length === 1 ? '1 Wert' : `${o.values.length} Werte`}</span> · {o.values.map((v) => v.name).join(' · ')}
+                  </p>
                   {o.photos && (
                     <div className="mt-2 flex gap-1.5" aria-label="Fotos der Werte">
                       {o.values
@@ -743,6 +748,10 @@ function VariantsTable({ product, complete, setReady }: StepProps & { product: P
   const [bulkPrice, setBulkPrice] = React.useState('')
   const [bulkStock, setBulkStock] = React.useState('')
   const [tried, setTried] = React.useState(false)
+  // Read after the first render: the server does not know the browser's session
+  const [fresh, setFresh] = React.useState<Set<string>>(() => new Set())
+  React.useEffect(() => setFresh(newVariants(product.id)), [product.id])
+  const newMark = (id: string) => (fresh.has(id) ? <Badge variant="secondary" className="ml-2 shrink-0 rounded-full px-2 py-0 text-xs font-semibold">neu</Badge> : null)
 
   const liveOptions = React.useMemo(
     () => product.options.map((o) => ({ ...o, values: o.values.map((v) => ({ ...v, surchargeCents: parseSigned(surcharges[v.id] ?? '') })) })),
@@ -839,12 +848,13 @@ function VariantsTable({ product, complete, setReady }: StepProps & { product: P
       <p className="mt-2.5 hidden text-sm text-pebble [@media(hover:hover)]:block">Tipp: Über einem Bestandsfeld scrollen ändert die Zahl (mit Shift in 10er-Schritten).</p>
 
       <Collapsible className="mt-[22px] border-y border-[#ebebeb] py-[18px]">
-        <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {/* A fixed id (the area exists once per page): generated ids differed between server and browser */}
+        <CollapsibleTrigger aria-controls="varianten-schneller" className="group flex w-full items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <span className="text-base font-semibold text-ink">Preise und Bestand schneller festlegen</span>
           <span className="text-sm text-pebble">Aufpreise, Werte für alle</span>
           <ChevronDown className="ml-auto h-5 w-5 text-ink transition-transform [transition-duration:200ms] group-data-[state=open]:rotate-180" aria-hidden="true" />
         </CollapsibleTrigger>
-        <CollapsibleContent className="space-y-5 pt-5">
+        <CollapsibleContent id="varianten-schneller" className="space-y-5 pt-5">
           {product.options.map((o) => (
             <div key={o.id}>
               <p className="text-[15px] font-semibold text-ink">Aufpreis je {o.name}</p>
@@ -915,8 +925,11 @@ function VariantsTable({ product, complete, setReady }: StepProps & { product: P
                 return (
                   <TableRow key={v.id} className={cn('border-t border-[#ebebeb] hover:bg-transparent', !d.active && 'opacity-50')}>
                     <TableCell className="max-w-[220px] py-3.5 pl-0 pr-2 text-[15px] font-medium text-ink">
-                      <span className="block truncate" title={variantLabel(product.options, v.valueIds)}>
-                        {labelOf(v)}
+                      <span className="flex items-center">
+                        <span className="truncate" title={variantLabel(product.options, v.valueIds)}>
+                          {labelOf(v)}
+                        </span>
+                        {newMark(v.id)}
                       </span>
                       {problem && <span className="mt-1 block text-xs font-medium text-destructive">{problem}</span>}
                     </TableCell>
@@ -944,7 +957,7 @@ function VariantsTable({ product, complete, setReady }: StepProps & { product: P
                         onChange={(e) => set(v.id, { sku: e.target.value })}
                         placeholder={skuPlaceholder(v)}
                         aria-label={`Artikelnummer ${variantLabel(product.options, v.valueIds)}`}
-                        maxLength={48}
+                        maxLength={SKU_MAX}
                         className={cn(field, 'w-[150px] uppercase placeholder:normal-case placeholder:text-mist')}
                       />
                     </TableCell>
@@ -979,7 +992,10 @@ function VariantsTable({ product, complete, setReady }: StepProps & { product: P
                 return (
                   <li key={v.id} className={cn('rounded-2xl border border-[#ebebeb] p-4 transition-opacity', !d.active && 'opacity-60')}>
                     <div className="flex items-center gap-3">
-                      <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{labelOf(v)}</p>
+                      <p className="flex min-w-0 flex-1 items-center text-[15px] font-semibold text-ink">
+                        <span className="truncate">{labelOf(v)}</span>
+                        {newMark(v.id)}
+                      </p>
                       <Switch checked={d.active} onCheckedChange={(on) => set(v.id, { active: on })} aria-label={`${variantLabel(product.options, v.valueIds)} aktiv`} className="data-[state=checked]:bg-ink" />
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-3">
@@ -999,13 +1015,14 @@ function VariantsTable({ product, complete, setReady }: StepProps & { product: P
                             onChange={(e) => set(v.id, { quantity: e.target.value })}
                             inputMode="decimal"
                             placeholder={product.quantity ? decimalInput(product.quantity.amount) : ''}
+                            aria-label={`Füllmenge ${variantLabel(product.options, v.valueIds)}`}
                             className={cn(field, 'mt-1 w-full')}
                           />
                         </label>
                       )}
                       <label className={cn('text-xs font-semibold text-ink', !withQuantity && 'col-span-2')}>
                         Artikelnummer
-                        <Input value={d.sku} onChange={(e) => set(v.id, { sku: e.target.value })} placeholder={skuPlaceholder(v)} maxLength={48} className={cn(field, 'mt-1 w-full uppercase placeholder:normal-case placeholder:text-mist')} />
+                        <Input value={d.sku} onChange={(e) => set(v.id, { sku: e.target.value })} placeholder={skuPlaceholder(v)} maxLength={SKU_MAX} aria-label={`Artikelnummer ${variantLabel(product.options, v.valueIds)}`} className={cn(field, 'mt-1 w-full uppercase placeholder:normal-case placeholder:text-mist')} />
                       </label>
                     </div>
                     {problem && <p className="mt-2 text-xs font-medium text-destructive">{problem}</p>}

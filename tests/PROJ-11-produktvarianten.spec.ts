@@ -379,7 +379,7 @@ test('Foto je Wert: aus den Produktfotos wählen; ein zweites Attribut fragt nac
   await dialog.getByRole('radiogroup', { name: 'Foto für Klein' }).getByRole('radio', { name: 'Foto 1' }).click()
   await dialog.getByRole('button', { name: 'Übernehmen' }).click()
   const ask = page.getByRole('alertdialog')
-  await expect(ask).toContainText('Fotos kannst du den Werten eines Merkmals zuordnen, z. B. der Farbe.')
+  await expect(ask).toContainText('Fotos kannst du den Werten eines Attributs zuordnen, z. B. der Farbe.')
   await ask.getByRole('button', { name: 'Wechseln' }).click()
   await expect(card('Farbe').getByLabel('Fotos der Werte')).toHaveCount(0)
   await expect(card('Größe').getByLabel('Fotos der Werte').getByRole('img')).toHaveCount(1)
@@ -456,9 +456,9 @@ test('Tabelle: ohne Bestand markiert und „Weiter“ aus; alle aus → „Minde
   expect(shown.variants.some((v) => v.id === off.id)).toBe(false)
 })
 
-test('Artikelnummer: Vorschlag aus Name und Werten im Feld; dieselbe Nummer in einem anderen Produkt des Ladens wird abgelehnt', async ({ page, isMobile }) => {
-  // BUG-9: am Handy heißt das Feld nur „Artikelnummer“ (ohne Variante)
-  const sku = () => (isMobile ? page.getByRole('listitem').filter({ has: page.getByRole('switch', { name: 'Blau · Klein aktiv' }) }).getByLabel('Artikelnummer') : field(page, 'Artikelnummer Blau · Klein'))
+test('Artikelnummer: Vorschlag aus Name und Werten im Feld; dieselbe Nummer in einem anderen Produkt des Ladens wird abgelehnt', async ({ page }) => {
+  // Phone and computer: the field is named with the variant (BUG-9, fixed)
+  const sku = () => field(page, 'Artikelnummer Blau · Klein')
   const s = await makeSeller('sku')
   const first = await seedVariants(s, 'Tasse Nummer', { sku: true })
   const second = await seedVariants(s, 'Becher Nummer', { draft: true })
@@ -506,9 +506,7 @@ test('Lebensmittel: Spalte Füllmenge mit der Füllmenge des Produkts; Grundprei
 
 // --- Versand ---------------------------------------------------------------------------------------
 
-test('BUG-7: Versand: Standard-Paket für alle, eigenes Paket je Variante mit eigener DHL-Stufe, „Standard-Paket verwenden“ lässt sich speichern (Computer)', async ({ page, isMobile }) => {
-  test.fail() // „Standard-Paket verwenden“ allein schaltet „Speichern“ im Editor nicht frei
-  test.skip(isMobile, '„Standard-Paket verwenden“ fehlt am Handy (siehe BUG)')
+test('Versand: Standard-Paket für alle, eigenes Paket je Variante mit eigener DHL-Stufe, „Standard-Paket verwenden“ lässt sich speichern', async ({ page }) => {
   const s = await makeSeller('paket', { ship: true })
   const p = await seedVariants(s, 'Becher Paket', { ship: true })
   await signIn(page, s.email, `${LIST}/${p.id}/versand`)
@@ -598,6 +596,8 @@ test('Editor: neuer Wert bei veröffentlichtem Produkt → neue Varianten mit Be
   await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click()
   await page.getByRole('button', { name: 'Speichern' }).click()
   await expect.poll(async () => (await variantRows(p.id)).length, { timeout: 30_000 }).toBe(6)
+  // Saving returns to the overview; wait for it before opening the next page
+  await expect(heading(page, 'Produkt bearbeiten')).toBeVisible({ timeout: 30_000 })
   expect((await variantRows(p.id)).filter((v) => v.stock === 0)).toHaveLength(2)
   expect((await productRow(p.id)).status).toBe('online')
 
@@ -617,17 +617,15 @@ test('Editor: neuer Wert bei veröffentlichtem Produkt → neue Varianten mit Be
   expect((await variantRows(p.id)).every((v) => v.stock === null)).toBe(true)
 })
 
-// BUG-2 (/qa 2027-01-01): im Editor gibt es für ein Produkt mit Varianten keinen Weg zur Frage
-// „mehrere Ausführungen?“ (test.fail meldet sich, sobald behoben)
-test('BUG-2: Editor: auf „Nein, nur eine Ausführung“ umstellen fragt nach, entfernt die Varianten und fragt Preis und Bestand neu', async ({ page }) => {
-  test.fail()
+test('Editor: auf „Nein, nur eine Ausführung“ umstellen fragt nach, entfernt die Varianten und fragt Preis und Bestand neu', async ({ page }) => {
   test.setTimeout(120_000)
   const s = await makeSeller('umstellen')
   const p = await seedVariants(s, 'Becher Umstellen')
   await signIn(page, s.email, `${LIST}/${p.id}`)
   await expect(heading(page, 'Produkt bearbeiten')).toBeVisible({ timeout: 60_000 })
   await page.getByRole('link', { name: /^Varianten/ }).click()
-  await page.getByRole('link', { name: /Nein, nur eine Ausführung|Keine Varianten|Varianten entfernen/ }).or(page.getByRole('radio', { name: 'Nein, nur eine Ausführung' })).first().click({ timeout: 15_000 })
+  await expectStep(page, 'Welche Ausführungen gibt es?')
+  await page.getByRole('link', { name: 'Auf eine Ausführung umstellen' }).click()
   await expectStep(page, 'Gibt es dein Produkt in mehreren Ausführungen?')
   await page.getByRole('radio', { name: 'Nein, nur eine Ausführung' }).click()
   await page.getByRole('button', { name: 'Speichern' }).click()
@@ -680,8 +678,7 @@ test('Liste: „4 Varianten“, „ab“-Preis, Gesamtbestand; Bestand je Varian
   await expect(page.getByText('1 Produkt ist ausverkauft.', { exact: false })).toBeVisible({ timeout: 60_000 })
 })
 
-test('BUG-8: Sammelbearbeitung: Preis +10 % ändert Basispreis und jede Variante mit Spanne in der Vorschau; Bestand überspringt Produkte mit Varianten', async ({ page, isMobile }) => {
-  test.fail() // Vorschau zeigt „ab 24,90 € → ab 27,39 €“ statt der Spanne
+test('Sammelbearbeitung: Preis +10 % ändert Basispreis und jede Variante mit Spanne in der Vorschau; Bestand überspringt Produkte mit Varianten', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Auswahl per Kontrollkästchen am Computer')
   const s = await makeSeller('sammel')
   const p = await seedVariants(s, 'Becher Sammel')
@@ -699,9 +696,9 @@ test('BUG-8: Sammelbearbeitung: Preis +10 % ändert Basispreis und jede Variante
   await panel.getByLabel('Um wie viel Prozent?').fill('10')
   await expect(panel.getByLabel('Vorschau')).toContainText('24,90 € – 30,90 €')
   await expect(panel.getByLabel('Vorschau')).toContainText('27,39 € – 33,99 €')
-  await panel.getByRole('button', { name: '1 Preis ändern' }).click()
+  await panel.getByRole('button', { name: 'Preis ändern', exact: true }).click()
   await expect.poll(async () => (await productRow(p.id)).price_cents, { timeout: 30_000 }).toBe(2739)
-  expect((await variantRows(p.id)).map((v) => v.price_cents).sort()).toEqual([2739, 2739, 3399, 3399])
+  await expect.poll(async () => (await variantRows(p.id)).map((v) => v.price_cents).sort(), { timeout: 30_000 }).toEqual([2739, 2739, 3399, 3399])
   await toast(page).getByRole('button', { name: 'Rückgängig' }).click()
   await expect.poll(async () => (await variantRows(p.id)).map((v) => v.price_cents).sort(), { timeout: 30_000 }).toEqual([2490, 2490, 3090, 3090])
 })
@@ -761,10 +758,9 @@ test('Breiten 375, 768, 1440 px: Attribute, Tabelle, Versand und Liste ohne seit
   }
 })
 
-// --- Bekannte Fehler aus /qa 2027-01-01 (test.fail: meldet sich, sobald behoben) ------------------
+// --- Behobene Fehler aus /qa 2027-01-01 ------------------------------------------------------------
 
-test('BUG-3: „Überprüfen“ zeigt beim Preis kein „fehlt“, wenn nur der Bestand einer Variante fehlt', async ({ page }) => {
-  test.fail()
+test('Überprüfen (BUG-3): beim Preis kein „fehlt“, wenn nur der Bestand einer Variante fehlt', async ({ page }) => {
   const s = await makeSeller('pruefen')
   let p = await seedBase(s, 'Vase Prüfen', { priceCents: 4900 })
   p = ok(await s.api.save(p.id, 'ausfuehrungen', { hasVariants: true }, p))
@@ -777,8 +773,7 @@ test('BUG-3: „Überprüfen“ zeigt beim Preis kein „fehlt“, wenn nur der 
   await expect(priceRow.filter({ hasText: 'fehlt' })).toHaveCount(0, { timeout: 5_000 })
 })
 
-test('BUG-4: am Handy lässt sich ein eigenes Paket mit „Standard-Paket verwenden“ entfernen', async ({ page, isMobile }) => {
-  test.fail()
+test('Versand am Handy (BUG-4): ein eigenes Paket lässt sich mit „Standard-Paket verwenden“ entfernen', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Breite wird im Computer-Browser umgestellt')
   const s = await makeSeller('paket-handy', { ship: true })
   let p = await seedVariants(s, 'Becher Handy', { ship: true })
@@ -792,21 +787,35 @@ test('BUG-4: am Handy lässt sich ein eigenes Paket mit „Standard-Paket verwen
   await expect(row.getByRole('button', { name: 'Standard-Paket verwenden' })).toBeVisible({ timeout: 5_000 })
 })
 
-test('BUG-5: neue Varianten eines veröffentlichten Produkts sind in der Tabelle als „neu“ markiert', async ({ page }) => {
-  test.fail()
+test('Editor (BUG-5): neue Varianten eines veröffentlichten Produkts sind in der Tabelle als „neu“ markiert, bis sie gespeichert ist', async ({ page }) => {
   const s = await makeSeller('neu-markiert')
-  let p = await seedVariants(s, 'Becher Markiert')
-  const opts2 = p.options.map((o) => ({ id: o.id, name: o.name, photos: o.photos, values: o.values.map((v) => ({ id: v.id, name: v.name, imageId: v.imageId })) as { id: string | null; name: string; imageId: string | null }[] }))
-  opts2[0].values.push({ id: null, name: 'Grün', imageId: null })
-  p = ok(await s.api.save(p.id, 'merkmale', { options: opts2 }, p))
-  await signIn(page, s.email, `${LIST}/${p.id}/variantentabelle`)
+  const p = await seedVariants(s, 'Becher Markiert')
+  await signIn(page, s.email, `${LIST}/${p.id}/varianten`)
+  await expectStep(page, 'Welche Ausführungen gibt es?')
+  await page.getByRole('list', { name: 'Deine Attribute' }).getByRole('listitem').filter({ hasText: /^Farbe/ }).getByRole('button', { name: 'Bearbeiten' }).click()
+  const own = page.getByRole('dialog').getByLabel('Eigener Wert, mit Enter hinzufügen')
+  await own.fill('Grün')
+  await own.press('Enter')
+  await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click()
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect.poll(async () => (await variantRows(p.id)).length, { timeout: 30_000 }).toBe(6)
+  // Saving returns to the overview; wait for it before opening the next page
+  await expect(heading(page, 'Produkt bearbeiten')).toBeVisible({ timeout: 30_000 })
+  await page.goto(`${SHOP}${LIST}/${p.id}/variantentabelle`)
   await expectStep(page, 'Lege Preis und Bestand fest')
-  await expect(page.getByText('Farbe: Grün', { exact: true }).locator('visible=true')).toBeVisible()
-  await expect(page.getByText('neu', { exact: true }).locator('visible=true').first()).toBeVisible({ timeout: 5_000 })
+  const marks = page.getByText('neu', { exact: true }).locator('visible=true')
+  await expect(marks).toHaveCount(2)
+  await field(page, 'Bestand Grün · Klein').fill('7')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect.poll(async () => (await variantRows(p.id)).some((v) => v.stock === 7), { timeout: 30_000 }).toBe(true)
+  await expect(heading(page, 'Produkt bearbeiten')).toBeVisible({ timeout: 30_000 })
+  await page.goto(`${SHOP}${LIST}/${p.id}/variantentabelle`)
+  await expectStep(page, 'Lege Preis und Bestand fest')
+  await expect(page.getByText('Farbe: Grün', { exact: false }).locator('visible=true').first()).toBeVisible()
+  await expect(marks).toHaveCount(0)
 })
 
-test('BUG-6: die Tabellen-Seite lädt ohne Fehlermeldung in der Browser-Konsole (Hydration)', async ({ page }) => {
-  test.fixme(true, 'tritt nur manchmal auf (Radix-IDs) – nach der Behebung einschalten')
+test('Tabelle (BUG-6): die Seite lädt ohne Fehlermeldung in der Browser-Konsole (Hydration)', async ({ page }) => {
   const s = await makeSeller('konsole')
   const p = await seedVariants(s, 'Becher Konsole', { draft: true })
   await signIn(page, s.email)
