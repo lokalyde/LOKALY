@@ -1,6 +1,6 @@
 # PROJ-10: Produktverwaltung
 
-## Status: Approved
+## Status: Deployed
 **Created:** 2026-12-28
 **Last Updated:** 2026-12-29
 
@@ -749,4 +749,21 @@ Ergänzungen an Vorhandenem
 - **Hinweis:** Die App hat das neue Design noch nicht (eigener Schritt); der DHL-Preisabruf (PROJ-8) sollte beobachtet werden
 
 ## Deployment
-_To be added by /deploy_
+**Umgebung:** Testumgebung (Website; die App hat das neue Design noch nicht)
+**Deployed:** 2027-01-01
+**Shop:** https://test.lokaly.de/mein-laden/produkte
+**Backend:** Supabase-Projekt „LOKALY Test“ (`qtmkqdovskvviccecucg`)
+**Commit:** `cd07f71` auf `main` (Vercel baut jeden Push auf `main` automatisch)
+
+**Vor der Bereitstellung geprüft**
+- `npm run build` ohne Fehler; `npm run lint` 0 Fehler (2 alte Warnungen).
+- QA bestanden (Approved, 3. Durchlauf 2027-01-01), keine Critical/High-Bugs.
+- Keine Geheimnisse in den neuen Commits; keine neuen Umgebungsvariablen (neues Paket `lenis` ohne Schlüssel).
+- Migrationen `products` und `product_tags` im Testprojekt eingespielt.
+- Mitgeliefert: sanftes Scrollen auf der ganzen Website und die gleitende Linie im Hauptmenü (PROJ-52-Bereich).
+
+**Nach der Bereitstellung geprüft**
+- Test-Seite angemeldet als Test-Verkäufer:in: Produktliste im neuen Design („Deine Produkte“ 32 px, Status-Etiketten ohne Punkt), sanftes Scrollen aktiv, „Produkt einstellen“ öffnet „Stelle dein Produkt ein“.
+- Browser-Konsole: nur `favicon.ico` 404 (älter, harmlos). Vercel-Funktionslogs nicht eingesehen (kein Zugang von hier).
+
+**Offen:** App im neuen Design; Low-Bugs BUG-3, 4, 5, 6, 11, 13; DHL-Preisabruf (PROJ-8) scheitert seit 29.12. mit 504.
