@@ -4,7 +4,7 @@ import * as React from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Check, ClipboardCheck, Images, Package, PanelLeftClose, PanelLeftOpen, Truck, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Check, ClipboardCheck, Images, Layers, Package, PanelLeftClose, PanelLeftOpen, Truck, type LucideIcon } from 'lucide-react'
 import {
   categoryName,
   flowSections,
@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils'
 import { editorHref, PRODUCTS_PATH } from '../paths'
 import { useFlow } from './flow-context'
 import { FlowStepContent } from './steps'
+import { variantsWord } from '@shared/products/variants'
 
 export const FORM_ID = 'produkt-schritt'
 
@@ -46,6 +47,7 @@ export interface StepProps {
 const SECTION_ICONS: Record<FlowSection, LucideIcon> = {
   fotos: Images,
   produktdaten: Package,
+  varianten: Layers,
   versand: Truck,
   ueberpruefen: ClipboardCheck,
 }
@@ -96,7 +98,9 @@ export function Flow({ slug, initialProduct }: { slug: StepSlug; initialProduct:
   }, [slug])
 
   const category = product?.category ?? null
-  const previous = previousStep(slug, category, shop)
+  // PROJ-11: the website knows variants, so the section is always there (null = not answered yet)
+  const variants = product?.hasVariants ?? null
+  const previous = previousStep(slug, category, shop, variants)
   const isStart = slug === 'start'
   const isDone = slug === 'fertig'
   const isReview = slug === 'ueberpruefen'
@@ -120,7 +124,7 @@ export function Flow({ slug, initialProduct }: { slug: StepSlug; initialProduct:
     }
     setProduct(result.value)
     if (exiting.current) return leave()
-    const next = isReview ? 'fertig' : nextStep(slug, result.value.category, shop)
+    const next = isReview ? 'fertig' : nextStep(slug, result.value.category, shop, result.value.hasVariants ?? null)
     if (next) go(next, slug, result.value.id)
   }
 
@@ -136,7 +140,7 @@ export function Flow({ slug, initialProduct }: { slug: StepSlug; initialProduct:
   }
 
   const props: StepProps = { product, complete, busy, setReady, setHasAnswer, setError }
-  const position = sectionPosition(slug, shop)
+  const position = sectionPosition(slug, shop, variants)
 
   return (
     <div className={cn('relative min-h-0 flex-1 overflow-hidden bg-snow', inSteps && 'lg:bg-[#0d0d0d]')}>
@@ -263,12 +267,12 @@ function useRail(): [boolean, (open: boolean) => void] {
 /** One segment per section; the current one fills step by step (prototype "prg"). */
 function Progress({ slug, product }: { slug: StepSlug; product: Product | null }) {
   const { shop } = useFlow()
-  const sections = flowSections(shop)
-  const steps = flowSteps(product?.category ?? null, shop)
+  const sections = flowSections(shop, product?.hasVariants ?? null)
+  const steps = flowSteps(product?.category ?? null, shop, product?.hasVariants ?? null)
   const current = steps.find((s) => s.slug === slug)?.section
   const currentIndex = sections.findIndex((s) => s.id === current)
   return (
-    <div aria-hidden="true" className={cn('absolute inset-x-0 top-0 grid h-1.5 gap-1.5 px-6', sections.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
+    <div aria-hidden="true" className={cn('absolute inset-x-0 top-0 grid h-1.5 gap-1.5 px-6', sections.length === 5 ? 'grid-cols-5' : sections.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
       {sections.map((section, k) => {
         const own = steps.filter((s) => s.section === section.id)
         const j = own.findIndex((s) => s.slug === slug)
@@ -339,7 +343,7 @@ function SectionRail({
   busy: boolean
 }) {
   const { shop, go } = useFlow()
-  const steps = flowSteps(product?.category ?? null, shop)
+  const steps = flowSteps(product?.category ?? null, shop, product?.hasVariants ?? null)
   const index = (s: string | null | undefined) => steps.findIndex((x) => x.slug === s)
   const reached = Math.max(index(slug), index(product?.lastStep))
   const currentSection = steps[index(slug)]?.section
@@ -349,6 +353,7 @@ function SectionRail({
   const summary: Partial<Record<FlowSection, string>> = {
     fotos: product?.images.length ? `${product.images.length} ${product.images.length === 1 ? 'Foto' : 'Fotos'}` : undefined,
     produktdaten: product?.name ? `${product.name}${product.category ? ` · ${categoryName(product.category)}` : ''}` : undefined,
+    varianten: product?.hasVariants ? variantsWord(product.variants.length) : product?.hasVariants === false ? 'Keine Varianten' : undefined,
     versand: product?.weightG ? 'Gewicht und Maße' : undefined,
   }
 
@@ -370,7 +375,7 @@ function SectionRail({
 
       <nav aria-label="Abschnitte" className="my-auto">
         <ol className="flex flex-col gap-2">
-          {flowSections(shop).map((section) => {
+          {flowSections(shop, product?.hasVariants ?? null).map((section) => {
             const first = steps.find((s) => s.section === section.id)
             const firstIndex = first ? index(first.slug) : -1
             const reachable = firstIndex >= 0 && firstIndex <= reached

@@ -15,6 +15,6 @@ export default async function ProductEditorAreaPage({ params }: { params: Promis
   const { id, bereich } = await params
   const product = await loadEditedProduct(id)
   const shop = await readOwnShop(await createClient())
-  if (!isEditorArea(bereich) || shop.kind !== 'ok' || !editorAreas(product, productShopOf(shop.shop)).includes(bereich)) redirect(editorHref(id))
+  if (!isEditorArea(bereich) || shop.kind !== 'ok' || !editorAreas(product, productShopOf(shop.shop), true).includes(bereich)) redirect(editorHref(id))
   return <ProductEditorArea product={product} area={bereich} />
 }

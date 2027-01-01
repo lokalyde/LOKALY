@@ -23,6 +23,7 @@ import {
   WEIGHT_MAX_G,
   type StepSlug,
 } from './product'
+import { DUPLICATE_OPTION, NEEDS_ACTIVE, OPTION_NAME_MAX, OPTIONS_MAX, SKU_MAX, TOO_MANY_OPTIONS, TOO_MANY_VARIANTS, VALUE_NAME_MAX, VALUES_MAX, VARIANTS_MAX, VARIANTS_MIN } from './variants'
 
 /**
  * PROJ-10: Rules for saving one page of "Produkt einstellen" or one area of the product
@@ -133,10 +134,98 @@ const whole = (max: number, what: string) =>
     .min(1, `Bitte gib ${what} an.`)
     .max(max, `${what[0].toUpperCase()}${what.slice(1)} ist zu groß.`)
 
-export const shippingSchema = z.object({
+const parcel = {
   weightG: whole(WEIGHT_MAX_G, 'das Gewicht'),
   sizeCm: z.tuple([whole(SIDE_MAX_CM, 'die Länge'), whole(SIDE_MAX_CM, 'die Breite'), whole(SIDE_MAX_CM, 'die Höhe')]),
+}
+
+const uuid = z.string().uuid()
+
+export const shippingSchema = z.object({
+  ...parcel,
+  /** PROJ-11: variants with their own parcel (all others use the standard parcel above) */
+  variantParcels: z
+    .array(z.object({ id: uuid, ...parcel }))
+    .max(VARIANTS_MAX)
+    .refine((list) => new Set(list.map((v) => v.id)).size === list.length, 'Jede Variante nur einmal.')
+    .optional(),
 })
+
+// --- PROJ-11: variants -----------------------------------------------------------------------------
+
+const variantName = (max: number, what: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, `Bitte gib ${what} ein.`)
+    .max(max, `Höchstens ${max} Zeichen.`)
+    .regex(/^[^<>#\p{Cc}]+$/u, 'Bitte ohne #, spitze Klammern und Steuerzeichen.')
+
+const lower = (t: string) => t.toLocaleLowerCase('de-DE')
+
+export const hasVariantsSchema = z.object({
+  hasVariants: z.boolean({ error: 'Bitte wähle eine Antwort.' }),
+})
+
+/** Options with their values; new ones without id. The database makes the variants from them. */
+export const optionsSchema = z
+  .object({
+    options: z
+      .array(
+        z.object({
+          id: uuid.nullable(),
+          name: variantName(OPTION_NAME_MAX, 'einen Namen für das Attribut'),
+          photos: z.boolean(),
+          values: z
+            .array(z.object({ id: uuid.nullable(), name: variantName(VALUE_NAME_MAX, 'einen Wert'), imageId: uuid.nullable() }))
+            .min(1, 'Jedes Attribut braucht mindestens einen Wert.')
+            .max(VALUES_MAX, `Höchstens ${VALUES_MAX} Werte pro Attribut.`),
+        }),
+      )
+      .min(1, 'Lege mindestens ein Attribut an.')
+      .max(OPTIONS_MAX, TOO_MANY_OPTIONS),
+  })
+  .superRefine(({ options }, ctx) => {
+    const names = options.map((o) => lower(o.name.trim()))
+    names.forEach((n, i) => names.indexOf(n) !== i && ctx.addIssue({ code: 'custom', path: ['options', i, 'name'], message: DUPLICATE_OPTION }))
+    options.forEach((o, i) => {
+      const values = o.values.map((v) => lower(v.name.trim()))
+      values.forEach((v, j) => values.indexOf(v) !== j && ctx.addIssue({ code: 'custom', path: ['options', i, 'values', j, 'name'], message: 'Diesen Wert gibt es schon.' }))
+      if (!o.photos && o.values.some((v) => v.imageId)) ctx.addIssue({ code: 'custom', path: ['options', i, 'photos'], message: 'Fotos gehören zu den Werten eines Attributs.' })
+    })
+    if (options.filter((o) => o.photos).length > 1) ctx.addIssue({ code: 'custom', path: ['options'], message: 'Fotos kannst du den Werten eines Attributs zuordnen.' })
+    const count = options.reduce((n, o) => n * o.values.length, 1)
+    if (count < VARIANTS_MIN) ctx.addIssue({ code: 'custom', path: ['options'], message: 'Dein Produkt braucht mindestens 2 Varianten. Gib einem Attribut mindestens 2 Werte.' })
+    if (count > VARIANTS_MAX) ctx.addIssue({ code: 'custom', path: ['options'], message: TOO_MANY_VARIANTS })
+  })
+
+const cents = z.number().int('Bitte gib einen Preis ein, z. B. 24,90.')
+
+/** Price, stock, SKU, active and fill quantity of every variant, plus the surcharges of the values. */
+export const variantsTableSchema = z
+  .object({
+    surcharges: z.array(z.object({ valueId: uuid, cents: cents.min(-PRICE_MAX_CENTS).max(PRICE_MAX_CENTS).nullable() })).max(OPTIONS_MAX * VALUES_MAX),
+    variants: z
+      .array(
+        z.object({
+          id: uuid,
+          /** null = follows base price + surcharges */
+          priceCents: cents.min(PRICE_MIN_CENTS, `Der Preis muss mindestens ${euroText(PRICE_MIN_CENTS)} € sein.`).max(PRICE_MAX_CENTS, `Der Preis darf höchstens ${euroText(PRICE_MAX_CENTS)} € sein.`).nullable(),
+          stock: z.number().int('Bitte gib den Bestand als ganze Zahl an.').min(STOCK_MIN, 'Der Bestand kann nicht negativ sein.').max(STOCK_MAX, `Höchstens ${STOCK_MAX.toLocaleString('de-DE')}.`).nullable(),
+          sku: z.string().trim().max(SKU_MAX, `Höchstens ${SKU_MAX} Zeichen.`).regex(/^[A-Za-z0-9ÄÖÜäöüß._\/-]*$/, 'Nur Buchstaben, Ziffern, Punkt, Strich und Schrägstrich.'),
+          active: z.boolean(),
+          quantityAmount: z.number().positive('Bitte gib die Füllmenge an.').max(100_000).nullable(),
+        }),
+      )
+      .min(VARIANTS_MIN)
+      .max(VARIANTS_MAX),
+  })
+  .superRefine(({ variants }, ctx) => {
+    if (!variants.some((v) => v.active)) ctx.addIssue({ code: 'custom', path: ['variants'], message: NEEDS_ACTIVE })
+    variants.forEach((v, i) => v.active && v.stock === null && ctx.addIssue({ code: 'custom', path: ['variants', i, 'stock'], message: 'Bitte gib den Bestand an.' }))
+    const skus = variants.map((v) => lower(v.sku.trim()))
+    skus.forEach((s, i) => s && skus.indexOf(s) !== i && ctx.addIssue({ code: 'custom', path: ['variants', i, 'sku'], message: 'Diese Artikelnummer kommt doppelt vor.' }))
+  })
 
 /** The pages and editor areas that save values (photos save on their own). */
 export const stepSchemas = {
@@ -148,6 +237,9 @@ export const stepSchemas = {
   material: materialSchema,
   tags: tagsSchema,
   preis: priceSchema,
+  ausfuehrungen: hasVariantsSchema,
+  merkmale: optionsSchema,
+  varianten: variantsTableSchema,
   versand: shippingSchema,
 } satisfies Partial<Record<StepSlug, z.ZodType>>
 

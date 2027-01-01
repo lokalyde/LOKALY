@@ -1,5 +1,5 @@
 import { FAILED_MESSAGE, LOCKED_MESSAGE, type Shop } from '../shop-editor/shop'
-import { PHOTOS_MAX, UNITS, type Product, type ProductShop, type ProductStatus, type Quantity, type Unit } from './product'
+import { PHOTOS_MAX, UNITS, type Product, type ProductShop, type ProductStatus, type Quantity, type Unit, type Variant, type VariantOption } from './product'
 
 /**
  * PROJ-10: What the database functions product_* answer, turned into the types of
@@ -34,7 +34,38 @@ export interface ProductRow {
   updated_at: string
   /** In order; the first is the title photo */
   images: { id: string; storage_path: string }[] | null
+  /** PROJ-11 (missing before the variants were built) */
+  has_variants?: boolean | null
+  options?: OptionRow[] | null
+  variants?: VariantRow[] | null
 }
+
+/** PROJ-11: an option with its values, in order */
+export interface OptionRow {
+  id: string
+  name: string
+  photos: boolean
+  values: { id: string; name: string; surcharge_cents: number | null; image_id: string | null }[] | null
+}
+
+/** PROJ-11: a variant (not deleted); value_ids one per option, in the order of the options */
+export interface VariantRow {
+  id: string
+  value_ids: string[]
+  price_cents: number | null
+  price_custom: boolean
+  stock: number | null
+  sku: string | null
+  active: boolean
+  quantity_amount: number | string | null
+  weight_g: number | null
+  length_cm: number | null
+  width_cm: number | null
+  height_cm: number | null
+}
+
+const sidesOf = (l: number | null, w: number | null, h: number | null): [number, number, number] | null =>
+  typeof l === 'number' && typeof w === 'number' && typeof h === 'number' ? [l, w, h] : null
 
 /** product_list() → the own products, newest first (also for a locked shop, to look at) */
 export type ProductListRow = ProductRow[]
@@ -68,6 +99,29 @@ export function productFromRow(row: ProductRow, urlFor: (path: string) => string
     weightG: row.weight_g,
     sizeCm: sides.every((s): s is number => typeof s === 'number') ? (sides as [number, number, number]) : null,
     images: (row.images ?? []).slice(0, PHOTOS_MAX).map((i) => ({ id: i.id, path: i.storage_path, url: urlFor(i.storage_path) })),
+    hasVariants: row.has_variants ?? null,
+    options: (row.options ?? []).map(
+      (o): VariantOption => ({
+        id: o.id,
+        name: o.name,
+        photos: o.photos,
+        values: (o.values ?? []).map((v) => ({ id: v.id, name: v.name, surchargeCents: v.surcharge_cents, imageId: v.image_id })),
+      }),
+    ),
+    variants: (row.variants ?? []).map(
+      (v): Variant => ({
+        id: v.id,
+        valueIds: v.value_ids,
+        priceCents: v.price_cents,
+        priceCustom: v.price_custom,
+        stock: v.stock,
+        sku: v.sku ?? '',
+        active: v.active,
+        quantityAmount: num(v.quantity_amount),
+        weightG: v.weight_g,
+        sizeCm: sidesOf(v.length_cm, v.width_cm, v.height_cm),
+      }),
+    ),
     lastStep: row.last_step,
     firstPublishedAt: row.first_published_at,
     updatedAt: row.updated_at,
@@ -115,7 +169,17 @@ export function stepBase(product: Product, step: string): Record<string, unknown
     case 'preis':
       return { priceCents: product.priceCents, stock: product.stock }
     case 'versand':
-      return { weightG: product.weightG, sizeCm: product.sizeCm }
+      return {
+        weightG: product.weightG,
+        sizeCm: product.sizeCm,
+        variantParcels: product.variants.filter((v) => v.weightG !== null).map((v) => ({ id: v.id, weightG: v.weightG, sizeCm: v.sizeCm })),
+      }
+    case 'ausfuehrungen':
+      return { hasVariants: product.hasVariants }
+    case 'merkmale':
+      return { options: product.options }
+    case 'varianten':
+      return { variants: product.variants }
     default:
       return null
   }
@@ -168,6 +232,8 @@ export function productErrorResult(word: string | null, product?: Product): Prod
       return { ok: false, code: 'regel', message: 'Ein veröffentlichtes Produkt braucht mindestens ein Foto.', product }
     case 'required':
       return { ok: false, code: 'regel', message: 'Bei einem veröffentlichten Produkt kann diese Angabe nicht leer sein.', product }
+    case 'sku_taken':
+      return { ok: false, code: 'regel', message: 'Eine dieser Artikelnummern gibt es in deinem Laden schon. Bitte wähle eine andere.', product }
     case 'missing':
       return { ok: false, code: 'regel', message: 'Zum Veröffentlichen fehlen noch Angaben. Schau in die Liste oben.', product }
     default:

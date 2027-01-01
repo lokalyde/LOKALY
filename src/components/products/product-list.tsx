@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArrowRight,
+  ChevronDown,
   ChevronRight,
   CloudOff,
   Copy,
@@ -36,12 +37,15 @@ import {
   shownStatus,
   STATUS_LABEL,
   STOCK_MAX,
+  productStock,
+  soldOutVariants,
+  usesVariants,
   type Product,
   type ProductShop,
   type ShownStatus,
 } from '@shared/products/product'
+import { fromPriceText, orderedVariants, variantLabel, variantsWord } from '@shared/products/variants'
 import { LOCKED_MESSAGE } from '@shared/shop-editor/shop'
-import { formatEuro } from '@shared/shop-editor/shipping'
 import { SpotlightButton } from '@/components/auth/spotlight-button'
 import { FadeImage } from '@/components/fade-image'
 import { LoadingDots } from '@/components/loading-dots'
@@ -63,7 +67,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Toaster } from '@/components/ui/sonner'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { bulkEditProducts, deleteProduct, duplicateProduct, setProductHidden, setProductStock } from '@/lib/products/actions'
+import { bulkEditProducts, deleteProduct, duplicateProduct, setProductHidden, setProductStock, setVariantStock } from '@/lib/products/actions'
 import { BulkPanel } from './bulk-panel'
 import { useRowSwipe } from './use-row-swipe'
 import { useStickyBelowHeader } from '@/hooks/use-sticky-below-header'
@@ -244,6 +248,16 @@ export function ProductList({ products: initial, shop, locked, loadFailed }: { p
         product,
         async () => {
           const result = await setProductStock(product.id, stock)
+          if (result.ok) replace(result.value)
+          return result
+        },
+        `Bestand auf ${stock} gesetzt.`,
+      ),
+    onVariantStock: (variantId, stock) =>
+      run(
+        product,
+        async () => {
+          const result = await setVariantStock(product.id, variantId, stock)
           if (result.ok) replace(result.value)
           return result
         },
@@ -831,6 +845,8 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 interface RowActions {
   onStock: (stock: number) => void
+  /** PROJ-11: stock of one variant */
+  onVariantStock: (variantId: string, stock: number) => void
   onHidden: (hidden: boolean) => void
   onDuplicate: () => void
   onDelete: () => void
@@ -873,7 +889,9 @@ function Cover({ product, sizes, className }: { product: Product; sizes: string;
   )
 }
 
-const priceText = (p: Product) => (p.priceCents !== null ? formatEuro(p.priceCents) : 'Ohne Preis')
+const priceText = (p: Product) => fromPriceText(p) ?? 'Ohne Preis'
+/** €/kg only without variants (each variant has its own, see the editor) */
+const basePriceOf = (p: Product) => (usesVariants(p) ? null : basePriceText(p.priceCents, p.quantity))
 
 interface RowProps extends ItemProps {
   shop: ProductShop | null
@@ -905,7 +923,7 @@ function shippingCell(product: Product, shop: ProductShop | null) {
 const SWIPE_BUTTON = 76
 
 function ProductRow({ index, product, status, needsShipping, locked, busy, shop, table, picked, onToggle, swipeOpen, onSwipeOpen, ...actions }: RowProps) {
-  const base = basePriceText(product.priceCents, product.quantity)
+  const base = basePriceOf(product)
   const draft = product.status === 'entwurf'
   const href = locked ? null : openHref(product)
   const cell = (column: Column) => columnClass(column, table.lg, table.xl)
@@ -980,6 +998,7 @@ function ProductRow({ index, product, status, needsShipping, locked, busy, shop,
               <StatusMark status={status} needsShipping={needsShipping} />
             </span>
             {product.alcohol && <span className="rounded-full bg-paper px-2.5 py-0.5 text-xs font-semibold text-ink group-hover:bg-snow">{AGE_LABEL}</span>}
+            <VariantNote product={product} />
           </span>
         </span>
       </RowLink>
@@ -989,7 +1008,13 @@ function ProductRow({ index, product, status, needsShipping, locked, busy, shop,
         {base && <span className="block text-xs">{base}</span>}
       </span>
       <span className={cell('bestand')}>
-        {draft ? <span className="hidden text-[15px] text-pebble md:inline">–</span> : <StockField value={product.stock ?? 0} disabled={locked || busy} onSave={actions.onStock} name={product.name} />}
+        {draft ? (
+          <span className="hidden text-[15px] text-pebble md:inline">–</span>
+        ) : usesVariants(product) ? (
+          <VariantStock product={product} disabled={locked || busy} onSave={actions.onVariantStock} />
+        ) : (
+          <StockField value={product.stock ?? 0} disabled={locked || busy} onSave={actions.onStock} name={product.name} />
+        )}
       </span>
       <span className={cell('status')}>
         <StatusMark status={status} needsShipping={needsShipping} />
@@ -1035,7 +1060,7 @@ function ProductRow({ index, product, status, needsShipping, locked, busy, shop,
 }
 
 function ProductTile({ index, product, status, needsShipping, locked, busy, ...actions }: ItemProps) {
-  const base = basePriceText(product.priceCents, product.quantity)
+  const base = basePriceOf(product)
   const href = locked ? null : openHref(product)
   const body = (
     <>
@@ -1052,7 +1077,8 @@ function ProductTile({ index, product, status, needsShipping, locked, busy, ...a
         {base && <span className="text-pebble"> · {base}</span>}
       </span>
       <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        {product.status !== 'entwurf' && <span className="text-pebble">{(product.stock ?? 0).toLocaleString('de-DE')} Stück</span>}
+        {product.status !== 'entwurf' && <span className="text-pebble">{(productStock(product) ?? 0).toLocaleString('de-DE')} Stück</span>}
+        <VariantNote product={product} />
         {product.alcohol && <span className="rounded-full bg-paper px-2 py-0.5 font-semibold text-ink">{AGE_LABEL}</span>}
         {needsShipping && <span className="font-medium text-destructive">Versandangaben fehlen</span>}
       </span>
@@ -1190,6 +1216,56 @@ function StockField({ value, disabled, onSave, name }: { value: number; disabled
         className="h-9 w-12 cursor-ns-resize rounded-lg border-mist bg-transparent px-1 text-center tabular-nums sm:w-14"
       />
     </div>
+  )
+}
+
+/** PROJ-11: "12 Varianten" and, when some are sold out, "2 Varianten ausverkauft". */
+function VariantNote({ product }: { product: Product }) {
+  if (!usesVariants(product) || !product.variants.length) return null
+  const soldOut = product.status === 'entwurf' ? 0 : soldOutVariants(product)
+  return (
+    <span className="text-xs text-pebble">
+      {variantsWord(product.variants.length)}
+      {soldOut > 0 && <span className="font-medium text-ink"> · {variantsWord(soldOut)} ausverkauft</span>}
+    </span>
+  )
+}
+
+/**
+ * PROJ-11: With variants the list shows the total; a click opens the stock of each active
+ * variant (typing and the mouse wheel, saved right away as in the list).
+ */
+function VariantStock({ product, disabled, onSave }: { product: Product; disabled: boolean; onSave: (variantId: string, stock: number) => void }) {
+  const total = productStock(product) ?? 0
+  const list = orderedVariants(product).filter((v) => v.active)
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={`Bestand je Variante von ${product.name}: ${total} insgesamt`}
+          className="inline-flex h-9 min-w-12 items-center justify-center gap-1 rounded-lg border border-mist px-2 text-[15px] tabular-nums text-ink transition-colors hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 data-[state=open]:border-ink sm:min-w-14"
+        >
+          {total.toLocaleString('de-DE')}
+          <ChevronDown className="h-3.5 w-3.5 text-pebble" aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="max-h-[360px] w-[300px] overflow-y-auto rounded-xl p-2">
+        <p className="px-2 pb-1 pt-1 text-xs font-semibold text-pebble">Bestand je Variante</p>
+        <ul>
+          {list.map((v) => (
+            <li key={v.id} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-paper">
+              <span className={cn('min-w-0 flex-1 truncate text-sm', v.stock === 0 ? 'font-medium text-ink' : 'text-ink')} title={variantLabel(product.options, v.valueIds)}>
+                {variantLabel(product.options, v.valueIds)}
+                {v.stock === 0 && <span className="block text-xs font-normal text-pebble">Ausverkauft</span>}
+              </span>
+              <StockField value={v.stock ?? 0} disabled={disabled} onSave={(stock) => onSave(v.id, stock)} name={variantLabel(product.options, v.valueIds)} />
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
   )
 }
 

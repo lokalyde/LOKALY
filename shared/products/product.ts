@@ -118,6 +118,44 @@ export interface ProductImage {
   path: string
 }
 
+/** PROJ-11: one value of an option ("Blau" of "Farbe") */
+export interface VariantValue {
+  id: string
+  name: string
+  /** Added to the base price for every variant with this value (may be negative); null = none */
+  surchargeCents: number | null
+  /** One of the product's photos, shown when customers choose this value */
+  imageId: string | null
+}
+
+/** PROJ-11: an option ("Farbe", "Größe") with its values, in order */
+export interface VariantOption {
+  id: string
+  name: string
+  /** Photos belong to the values of this option (at most one option per product) */
+  photos: boolean
+  values: VariantValue[]
+}
+
+/** PROJ-11: one combination of values, with its own price, stock and parcel */
+export interface Variant {
+  id: string
+  /** One value per option, in the order of the options */
+  valueIds: string[]
+  /** The price customers pay; follows base price + surcharges unless typed in (priceCustom) */
+  priceCents: number | null
+  priceCustom: boolean
+  /** null = not given yet (new variant of a draft) */
+  stock: number | null
+  sku: string
+  active: boolean
+  /** Fill quantity in the product's unit; null = the product's */
+  quantityAmount: number | null
+  /** Own parcel; null = the product's (standard) parcel */
+  weightG: number | null
+  sizeCm: [number, number, number] | null
+}
+
 export interface Product {
   id: string
   status: ProductStatus
@@ -141,6 +179,11 @@ export interface Product {
   sizeCm: [number, number, number] | null
   /** In order; the first is the title photo */
   images: ProductImage[]
+  /** PROJ-11: null = not asked yet (counts as "no variants"); with variants, priceCents is the base price */
+  hasVariants: boolean | null
+  options: VariantOption[]
+  /** Not deleted variants, in the order of the combinations */
+  variants: Variant[]
   /** Last page reached in "Produkt einstellen" (to continue a draft) */
   lastStep: string | null
   firstPublishedAt: string | null
@@ -171,11 +214,29 @@ export const STATUS_LABEL: Record<ShownStatus, string> = {
 
 export const READY_HINT = 'Sichtbar, sobald dein Laden veröffentlicht ist'
 
-export function shownStatus(product: Pick<Product, 'status' | 'stock'>, shopPublished: boolean): ShownStatus {
+type StockOf = Pick<Product, 'stock'> & Partial<Pick<Product, 'hasVariants' | 'variants'>>
+
+/** PROJ-11: whether the product is sold in variants (null = not asked = no). */
+export const usesVariants = (p: Partial<Pick<Product, 'hasVariants'>>) => p.hasVariants === true
+
+/** The variants customers can buy. */
+export const activeVariants = (p: Partial<Pick<Product, 'hasVariants' | 'variants'>>) => (usesVariants(p) ? (p.variants ?? []).filter((v) => v.active) : [])
+
+/** Pieces in stock: the product's, or with variants the sum of the active variants. */
+export function productStock(p: StockOf): number | null {
+  if (!usesVariants(p)) return p.stock
+  const list = activeVariants(p)
+  return list.length ? list.reduce((sum, v) => sum + (v.stock ?? 0), 0) : 0
+}
+
+/** PROJ-11: active variants with stock 0 (list: "2 Varianten ausverkauft"). */
+export const soldOutVariants = (p: Partial<Pick<Product, 'hasVariants' | 'variants'>>) => activeVariants(p).filter((v) => v.stock === 0).length
+
+export function shownStatus(product: Pick<Product, 'status'> & StockOf, shopPublished: boolean): ShownStatus {
   if (product.status === 'entwurf') return 'entwurf'
   if (product.status === 'ausgeblendet') return 'ausgeblendet'
   if (!shopPublished) return 'bereit'
-  if (product.stock === 0) return 'ausverkauft'
+  if (productStock(product) === 0) return 'ausverkauft'
   return 'online'
 }
 
@@ -213,11 +274,12 @@ export const tierText = (tier: ShippingTier) => `${tier.name} · ${formatEuro(ti
 
 // --- Pages of "Produkt einstellen" ------------------------------------------------------------------
 
-export type FlowSection = 'fotos' | 'produktdaten' | 'versand' | 'ueberpruefen'
+export type FlowSection = 'fotos' | 'produktdaten' | 'varianten' | 'versand' | 'ueberpruefen'
 
 export const FLOW_SECTIONS: { id: FlowSection; title: string }[] = [
   { id: 'fotos', title: 'Fotos' },
   { id: 'produktdaten', title: 'Produktdaten' },
+  { id: 'varianten', title: 'Varianten' },
   { id: 'versand', title: 'Versand' },
   { id: 'ueberpruefen', title: 'Überprüfen' },
 ]
@@ -234,6 +296,9 @@ export type StepSlug =
   | 'material'
   | 'tags'
   | 'preis'
+  | 'ausfuehrungen'
+  | 'merkmale'
+  | 'varianten'
   | 'versand'
   | 'ueberpruefen'
   | 'fertig'
@@ -257,6 +322,9 @@ const ALL_STEPS: FlowStep[] = [
   { slug: 'material', section: 'produktdaten', optional: true },
   { slug: 'preis', section: 'produktdaten' },
   { slug: 'tags', section: 'produktdaten', optional: true },
+  { slug: 'ausfuehrungen', section: 'varianten' },
+  { slug: 'merkmale', section: 'varianten' },
+  { slug: 'varianten', section: 'varianten' },
   { slug: 'versand', section: 'versand' },
   { slug: 'ueberpruefen', section: 'ueberpruefen' },
   { slug: 'fertig', section: null },
@@ -264,35 +332,45 @@ const ALL_STEPS: FlowStep[] = [
 
 export const isStepSlug = (slug: string): slug is StepSlug => ALL_STEPS.some((s) => s.slug === slug)
 
-/** The pages this product goes through (depending on category and the shop's shipping). */
-export function flowSteps(category: string | null, shop: Pick<ProductShop, 'shipEnabled'>): FlowStep[] {
+/**
+ * PROJ-11: Whether the section "Varianten" is shown. `undefined` leaves it out (a surface that
+ * does not know variants yet, e.g. an older app); otherwise the product's answer: null/false
+ * shows only the question, true also options and table.
+ */
+export type VariantsShown = boolean | null | undefined
+
+/** The pages this product goes through (depending on category, variants and the shop's shipping). */
+export function flowSteps(category: string | null, shop: Pick<ProductShop, 'shipEnabled'>, variants?: VariantsShown): FlowStep[] {
   return ALL_STEPS.filter((s) => {
     if (s.slug === 'alkohol') return asksAlcohol(category)
     if (s.slug === 'lebensmittel') return needsFoodInfo(category)
     if (s.slug === 'fuellmenge') return asksCosmeticQuantity(category)
+    if (s.slug === 'ausfuehrungen') return variants !== undefined
+    if (s.slug === 'merkmale' || s.slug === 'varianten') return variants === true
     if (s.slug === 'versand') return shop.shipEnabled
     return true
   })
 }
 
-export const flowSections = (shop: Pick<ProductShop, 'shipEnabled'>) => FLOW_SECTIONS.filter((s) => s.id !== 'versand' || shop.shipEnabled)
+export const flowSections = (shop: Pick<ProductShop, 'shipEnabled'>, variants?: VariantsShown) =>
+  FLOW_SECTIONS.filter((s) => (s.id !== 'versand' || shop.shipEnabled) && (s.id !== 'varianten' || variants !== undefined))
 
-export function nextStep(slug: StepSlug, category: string | null, shop: Pick<ProductShop, 'shipEnabled'>): StepSlug | null {
-  const steps = flowSteps(category, shop)
+export function nextStep(slug: StepSlug, category: string | null, shop: Pick<ProductShop, 'shipEnabled'>, variants?: VariantsShown): StepSlug | null {
+  const steps = flowSteps(category, shop, variants)
   const i = steps.findIndex((s) => s.slug === slug)
   return i >= 0 && i < steps.length - 1 ? steps[i + 1].slug : null
 }
 
-export function previousStep(slug: StepSlug, category: string | null, shop: Pick<ProductShop, 'shipEnabled'>): StepSlug | null {
-  const steps = flowSteps(category, shop)
+export function previousStep(slug: StepSlug, category: string | null, shop: Pick<ProductShop, 'shipEnabled'>, variants?: VariantsShown): StepSlug | null {
+  const steps = flowSteps(category, shop, variants)
   const i = steps.findIndex((s) => s.slug === slug)
   return i > 0 ? steps[i - 1].slug : null
 }
 
 /** "Schritt 2 von 4" counts the sections (as in the prototype). */
-export function sectionPosition(slug: StepSlug, shop: Pick<ProductShop, 'shipEnabled'>): { index: number; count: number; title: string } | null {
+export function sectionPosition(slug: StepSlug, shop: Pick<ProductShop, 'shipEnabled'>, variants?: VariantsShown): { index: number; count: number; title: string } | null {
   const step = ALL_STEPS.find((s) => s.slug === slug)
-  const sections = flowSections(shop)
+  const sections = flowSections(shop, variants)
   const index = sections.findIndex((s) => s.id === step?.section)
   return index >= 0 ? { index: index + 1, count: sections.length, title: sections[index].title } : null
 }
@@ -322,13 +400,26 @@ export function missingForPublish(product: Product, shop: Pick<ProductShop, 'shi
     if (food.length) missing.push({ step: 'lebensmittel', text: `Angaben zu Lebensmitteln (${food.join(', ')})` })
   }
   if (product.priceCents === null || product.priceCents < PRICE_MIN_CENTS || product.priceCents > PRICE_MAX_CENTS) missing.push({ step: 'preis', text: 'Preis' })
-  if (product.stock === null) missing.push({ step: 'preis', text: 'Bestand' })
+  if (usesVariants(product)) missing.push(...variantsMissing(product))
+  else if (product.stock === null) missing.push({ step: 'preis', text: 'Bestand' })
   if (shop.shipEnabled) {
     const shipping = productShipping(product, shop)
     if (shipping.kind === 'keine-angaben') missing.push({ step: 'versand', text: 'Gewicht und Maße für den Versand' })
     else if (shipping.kind === 'zu-gross' && !shop.pickupEnabled) missing.push({ step: 'versand', text: 'Versand nicht möglich: zu groß für DHL' })
+    else if (!shop.pickupEnabled && activeVariants(product).some((v) => v.weightG && v.sizeCm && productShipping({ ...v, alcohol: product.alcohol }, shop).kind === 'zu-gross'))
+      missing.push({ step: 'versand', text: 'Versand nicht möglich: eine Variante ist zu groß für DHL' })
   }
   return missing
+}
+
+/** PROJ-11: what the variants still need (at least 2, one active, price and stock for each active one). */
+function variantsMissing(p: Product): ProductMissing[] {
+  if (p.variants.length < 2) return [{ step: 'merkmale', text: 'Ausführungen (mindestens 2 Varianten)' }]
+  const active = p.variants.filter((v) => v.active)
+  if (!active.length) return [{ step: 'varianten', text: 'Mindestens eine aktive Variante' }]
+  const open = active.filter((v) => v.stock === null || v.priceCents === null || v.priceCents < PRICE_MIN_CENTS || v.priceCents > PRICE_MAX_CENTS).length
+  if (open) return [{ step: 'varianten', text: `Preis und Bestand für ${open} ${open === 1 ? 'Variante' : 'Varianten'}` }]
+  return []
 }
 
 function foodProblems(p: Product): string[] {
@@ -341,8 +432,8 @@ function foodProblems(p: Product): string[] {
 }
 
 /** The first page where something is still missing (to continue a draft). */
-export function resumeStep(product: Product, shop: Pick<ProductShop, 'shipEnabled' | 'pickupEnabled' | 'rates' | 'warensendung'>): StepSlug {
-  const steps = flowSteps(product.category, shop)
+export function resumeStep(product: Product, shop: Pick<ProductShop, 'shipEnabled' | 'pickupEnabled' | 'rates' | 'warensendung'>, variants?: VariantsShown): StepSlug {
+  const steps = flowSteps(product.category, shop, variants)
   const missing = new Set(missingForPublish(product, shop).map((m) => m.step))
   const first = steps.find((s) => missing.has(s.slug))
   if (first) return first.slug === 'fotos' && product.images.length ? 'galerie' : first.slug
@@ -389,10 +480,10 @@ export interface ProductTotals {
 }
 
 /** "Produkte online" and "Stück im Bestand" at the top of the list. */
-export function productTotals(products: Pick<Product, 'status' | 'stock'>[]): ProductTotals {
+export function productTotals(products: (Pick<Product, 'status'> & StockOf)[]): ProductTotals {
   return {
     online: products.filter((p) => p.status === 'online').length,
-    stock: products.filter((p) => p.status !== 'entwurf').reduce((sum, p) => sum + (p.stock ?? 0), 0),
+    stock: products.filter((p) => p.status !== 'entwurf').reduce((sum, p) => sum + (productStock(p) ?? 0), 0),
   }
 }
 

@@ -17,5 +17,5 @@ export default async function ProductFlowEntry({ searchParams }: { searchParams:
   const [loaded, shop] = await Promise.all([readOwnProduct(supabase, id), readOwnShop(supabase)])
   if (loaded.kind !== 'ok' || shop.kind !== 'ok') redirect(PRODUCTS_PATH)
   if (loaded.product.status !== 'entwurf') redirect(editorHref(id))
-  redirect(stepHref(resumeStep(loaded.product, productShopOf(shop.shop)), id))
+  redirect(stepHref(resumeStep(loaded.product, productShopOf(shop.shop), loaded.product.hasVariants ?? null), id))
 }

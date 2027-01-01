@@ -34,6 +34,9 @@ import {
   tagText,
   TAGS_MAX,
   tierText,
+  activeVariants,
+  productStock,
+  usesVariants,
   TOO_BIG_NO_PICKUP_TEXT,
   TOO_BIG_TEXT,
   UNITS,
@@ -43,6 +46,7 @@ import {
   type Unit,
 } from '@shared/products/product'
 import { stepProblems, type SavingStep } from '@shared/products/schemas'
+import { fromPriceText, orderedVariants, rangeText, variantLabel, variantsWord } from '@shared/products/variants'
 import { euroInput, formatEuro } from '@shared/shop-editor/shipping'
 import { CharCount } from '@/components/seller-application/fields'
 import { FadeImage } from '@/components/fade-image'
@@ -65,6 +69,7 @@ import { useFlow } from './flow-context'
 import { FORM_ID, type StepProps } from './flow'
 import { ParcelCube, parcelText, ShippingWizard, type Parcel } from './shipping-wizard'
 import { ProductHeading, Split, TiltCard, useAutoGrow, useBubble } from './ui'
+import { HasVariantsStep, OptionsStep, VariantsTableStep } from './variant-steps'
 
 /** PROJ-10: The pages of "Produkt einstellen". Each page is a form; "Weiter" submits it. */
 export function FlowStepContent({ slug, ...props }: StepProps & { slug: StepSlug }) {
@@ -91,6 +96,12 @@ export function FlowStepContent({ slug, ...props }: StepProps & { slug: StepSlug
       return <PriceStep {...props} />
     case 'tags':
       return <TagsStep {...props} />
+    case 'ausfuehrungen':
+      return <HasVariantsStep {...props} />
+    case 'merkmale':
+      return <OptionsStep {...props} />
+    case 'varianten':
+      return <VariantsTableStep {...props} />
     case 'versand':
       return <ShippingStep {...props} />
     case 'ueberpruefen':
@@ -108,7 +119,7 @@ function useReady(step: SavingStep, values: unknown, setReady: (ready: boolean) 
   return problems
 }
 
-function Problem({ text }: { text?: string }) {
+export function Problem({ text }: { text?: string }) {
   if (!text) return null
   return (
     <p className="text-sm font-medium text-destructive motion-safe:animate-fade-in" role="alert">
@@ -434,7 +445,7 @@ function NameStep({ product, complete, setReady }: StepProps) {
   )
 }
 
-const tile =
+export const tile =
   'relative h-auto min-h-[92px] flex-col [&_svg]:size-7 items-start justify-between gap-3 whitespace-normal rounded-xl border border-linen bg-snow p-4 text-left text-[15px] font-medium text-ink shadow-none transition-[border-color,box-shadow,background-color,transform] [transition-duration:150ms] hover:border-ink hover:bg-snow hover:text-ink active:scale-[0.98] data-[state=on]:border-ink data-[state=on]:bg-paper data-[state=on]:text-ink data-[state=on]:shadow-[inset_0_0_0_1px_#222222]'
 
 function CategoryStep({ product, complete, setReady }: StepProps) {
@@ -497,7 +508,7 @@ function CategoryStep({ product, complete, setReady }: StepProps) {
   )
 }
 
-function ChoiceTiles({ value, onChange, options, label }: { value: boolean | null; onChange: (v: boolean) => void; options: [string, boolean][]; label: string }) {
+export function ChoiceTiles({ value, onChange, options, label }: { value: boolean | null; onChange: (v: boolean) => void; options: [string, boolean][]; label: string }) {
   return (
     <div className="grid gap-3" role="radiogroup" aria-label={label}>
       {options.map(([text, v]) => (
@@ -783,9 +794,11 @@ export function StockStepper({ value, onChange, label = 'Bestand (Stück)', disa
 function PriceStep({ product, complete, setReady }: StepProps) {
   const [price, setPrice] = React.useState(euroInput(product?.priceCents ?? null))
   const [stock, setStock] = React.useState(String(product?.stock ?? STOCK_DEFAULT))
+  // PROJ-11: with variants this is the base price; the stock belongs to each variant.
+  const variants = !!product && usesVariants(product)
   const [tried, setTried] = React.useState(false)
   const priceCents = parsePrice(price)
-  const values = { priceCents: priceCents ?? Number.NaN, stock: stock === '' ? Number.NaN : Number(stock) }
+  const values = { priceCents: priceCents ?? Number.NaN, stock: variants ? (product?.stock ?? STOCK_DEFAULT) : stock === '' ? Number.NaN : Number(stock) }
   const problems = useReady('preis', values, setReady)
   const base = basePriceText(Number.isFinite(values.priceCents) ? values.priceCents : null, product?.quantity ?? null)
   return (
@@ -798,10 +811,13 @@ function PriceStep({ product, complete, setReady }: StepProps) {
         if (!Object.keys(problems).length) void complete(values)
       }}
     >
-      <Split title="Was kostet dein Produkt?" text="Der Preis ist der Endpreis inklusive Umsatzsteuer.">
+      <Split
+        title={variants ? 'Was ist der Basispreis?' : 'Was kostet dein Produkt?'}
+        text={variants ? 'Aus dem Basispreis und den Aufpreisen ergibt sich der Preis jeder Variante. Preise sind Endpreise inklusive Umsatzsteuer.' : 'Der Preis ist der Endpreis inklusive Umsatzsteuer.'}
+      >
         <div className="flex items-baseline gap-2 border-b-2 border-ink pb-1 focus-within:border-ink">
           <Input
-            aria-label="Preis"
+            aria-label={variants ? 'Basispreis' : 'Preis'}
             value={price}
             onChange={(e) => setPrice(e.target.value)}
             inputMode="decimal"
@@ -816,12 +832,14 @@ function PriceStep({ product, complete, setReady }: StepProps) {
         </div>
         <div className="mt-2 min-h-5">
           {(tried || price.length > 0) && <Problem text={problems.priceCents} />}
-          {base && <p className="text-sm text-pebble">Grundpreis: {base}</p>}
+          {base && !variants && <p className="text-sm text-pebble">Grundpreis: {base}</p>}
         </div>
-        <div className="mt-6">
-          <StockStepper value={stock} onChange={setStock} />
-          {(tried || stock === '') && <Problem text={problems.stock} />}
-        </div>
+        {!variants && (
+          <div className="mt-6">
+            <StockStepper value={stock} onChange={setStock} />
+            {(tried || stock === '') && <Problem text={problems.stock} />}
+          </div>
+        )}
       </Split>
     </form>
   )
@@ -923,9 +941,17 @@ function ShippingStep({ product, complete, setReady }: StepProps) {
   const { shop, editing } = useFlow()
   const [parcel, setParcel] = React.useState<Parcel | null>(() => parcelOf(product))
   const [open, setOpen] = React.useState(false)
-  const result = parcel ? productShipping({ weightG: parcel.weightG, sizeCm: parcel.sizeCm, alcohol: product?.alcohol ?? null }, shop) : null
+  // PROJ-11: variants that need their own parcel (all others use the standard parcel)
+  const variants = product && usesVariants(product) ? orderedVariants(product) : []
+  const [own, setOwn] = React.useState<Record<string, Parcel>>(() =>
+    Object.fromEntries(variants.filter((v) => v.weightG && v.sizeCm).map((v) => [v.id, { weightG: v.weightG as number, sizeCm: v.sizeCm as [number, number, number] }])),
+  )
+  const [openFor, setOpenFor] = React.useState<string | null>(null)
+  const alcohol = product?.alcohol ?? null
+  const result = parcel ? productShipping({ weightG: parcel.weightG, sizeCm: parcel.sizeCm, alcohol }, shop) : null
   const tooBig = result?.kind === 'zu-gross'
-  const ready = !!parcel && !(tooBig && !shop.pickupEnabled)
+  const ownTooBig = Object.entries(own).some(([id, p]) => variants.find((v) => v.id === id)?.active && productShipping({ ...p, alcohol }, shop).kind === 'zu-gross')
+  const ready = !!parcel && !(tooBig && !shop.pickupEnabled) && !(ownTooBig && !shop.pickupEnabled)
   React.useEffect(() => setReady(ready), [ready, setReady])
 
   // The first time, the questions open by themselves (prototype).
@@ -938,13 +964,33 @@ function ShippingStep({ product, complete, setReady }: StepProps) {
   }, [editing, product])
 
   if (!product) return null
+  const values = {
+    ...(parcel ?? {}),
+    ...(variants.length ? { variantParcels: Object.entries(own).map(([id, p]) => ({ id, weightG: p.weightG, sizeCm: p.sizeCm })) } : {}),
+  }
+  const shippingLine = (p: Parcel) => {
+    const r = productShipping({ ...p, alcohol }, shop)
+    if (r.kind === 'stufe') return tierText(r.tier)
+    if (r.kind === 'zu-gross') return shop.pickupEnabled ? 'Zu groß für DHL · nur zur Abholung bestellbar' : 'Zu groß für DHL'
+    return NO_PRICE_TEXT
+  }
+  const editedVariant = openFor ? variants.find((v) => v.id === openFor) : undefined
   return (
-    <form id={FORM_ID} noValidate onSubmit={(e) => (e.preventDefault(), ready && parcel && void complete(parcel))}>
-      <Split title="Wie wird es verschickt?" text="Gib Maße und Gewicht des fertig verpackten Pakets an. Daraus ergibt sich die DHL-Versandgröße.">
+    <form id={FORM_ID} noValidate onSubmit={(e) => (e.preventDefault(), ready && parcel && void complete(values))}>
+      <Split
+        long={variants.length > 0}
+        title="Wie wird es verschickt?"
+        text={
+          variants.length
+            ? 'Gib Maße und Gewicht des fertig verpackten Standard-Pakets an. Braucht eine Variante ein anderes Paket, gibst du es darunter an.'
+            : 'Gib Maße und Gewicht des fertig verpackten Pakets an. Daraus ergibt sich die DHL-Versandgröße.'
+        }
+      >
         {parcel ? (
           <div className="overflow-hidden rounded-2xl border border-linen motion-safe:animate-fade-in">
             <ParcelCube cm={parcel.sizeCm} size={84} className="h-[130px] bg-paper" />
             <div className="space-y-3 p-4" aria-live="polite">
+              {variants.length > 0 && <p className="text-xs font-semibold uppercase tracking-[0.06em] text-pebble">Standard-Paket</p>}
               <p className="text-base font-semibold tabular-nums text-ink">{parcelText(parcel)}</p>
               {result?.kind === 'stufe' && (
                 <div>
@@ -968,8 +1014,57 @@ function ShippingStep({ product, complete, setReady }: StepProps) {
             <Package className="h-5 w-5" aria-hidden="true" /> Maße und DHL-Größe wählen
           </Button>
         )}
+        {parcel && variants.length > 0 && (
+          <div className="mt-8">
+            <h2 className="text-base font-semibold text-ink">Alle Varianten nutzen dieses Paket. Weicht eine Variante ab?</h2>
+            <ul className="mt-2">
+              {variants.map((v) => {
+                const mine = own[v.id]
+                return (
+                  <li key={v.id} className={cn('flex items-center gap-3 border-b border-[#ebebeb] py-3.5', !v.active && 'opacity-50')}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-medium text-ink">{variantLabel(product.options, v.valueIds)}</span>
+                      <span className="block truncate text-sm text-pebble">{mine ? `Eigenes Paket · ${parcelText(mine)} · ${shippingLine(mine)}` : `Standard-Paket · ${shippingLine(parcel)}`}</span>
+                    </span>
+                    {mine && (
+                      <button
+                        type="button"
+                        onClick={() => setOwn((m) => Object.fromEntries(Object.entries(m).filter(([id]) => id !== v.id)))}
+                        className="hidden rounded-md px-1 py-2 text-sm text-pebble underline underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:block"
+                      >
+                        Standard-Paket verwenden
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setOpenFor(v.id)}
+                      className="shrink-0 rounded-md px-2 py-2 text-sm font-semibold text-ink underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {mine ? 'Ändern' : 'Eigenes Paket'}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            {ownTooBig && !shop.pickupEnabled && <Problem text={TOO_BIG_NO_PICKUP_TEXT} />}
+          </div>
+        )}
       </Split>
       <ShippingWizard open={open} onOpenChange={setOpen} product={product} shop={shop} initial={parcel} onDone={setParcel} />
+      {editedVariant && (
+        <ShippingWizard
+          key={editedVariant.id}
+          open
+          onOpenChange={(o) => !o && setOpenFor(null)}
+          product={product}
+          shop={shop}
+          initial={own[editedVariant.id] ?? parcel}
+          onDone={(p) => {
+            setOwn((m) => ({ ...m, [editedVariant.id]: p }))
+            setOpenFor(null)
+          }}
+        />
+      )}
     </form>
   )
 }
@@ -993,12 +1088,25 @@ function ReviewStep({ product, complete, setReady }: StepProps) {
     { ok: !missingSteps.has('kategorie'), text: `Kategorie: ${categoryName(product.category) || 'fehlt'}`, step: 'kategorie' },
     ...(asksAlcohol(product.category) ? [{ ok: !missingSteps.has('alkohol'), text: product.alcohol ? `Enthält Alkohol (${AGE_LABEL})` : product.alcohol === false ? 'Ohne Alkohol' : 'Angabe zu Alkohol fehlt', step: 'alkohol' as StepSlug }] : []),
     ...(needsFoodInfo(product.category) ? [{ ok: !missingSteps.has('lebensmittel'), text: 'Angaben zu Lebensmitteln', step: 'lebensmittel' as StepSlug }] : []),
-    {
-      ok: product.priceCents !== null && !missing.some((m) => m.text === 'Preis'),
-      text: `Preis: ${product.priceCents !== null ? formatEuro(product.priceCents) : 'fehlt'}${base ? ` · ${base}` : ''}`,
-      step: 'preis',
-    },
-    { ok: product.stock !== null, text: `Bestand: ${product.stock ?? 'fehlt'}`, step: 'preis' },
+    ...(usesVariants(product)
+      ? [
+          {
+            ok: !missingSteps.has('merkmale') && !missingSteps.has('varianten'),
+            text: product.variants.length ? `${variantsWord(product.variants.length)} (${activeVariants(product).length} aktiv)` : 'Varianten fehlen',
+            step: (missingSteps.has('merkmale') || !product.variants.length ? 'merkmale' : 'varianten') as StepSlug,
+          },
+          { ok: !missingSteps.has('varianten') && rangeText(product) !== null, text: `Preis: ${rangeText(product) ?? 'fehlt'}`, step: 'varianten' as StepSlug },
+          { ok: !missingSteps.has('varianten'), text: `Bestand gesamt: ${productStock(product) ?? 0}`, step: 'varianten' as StepSlug },
+        ]
+      : [
+          {
+            ok: product.priceCents !== null && !missing.some((m) => m.text === 'Preis'),
+            text: `Preis: ${product.priceCents !== null ? formatEuro(product.priceCents) : 'fehlt'}${base ? ` · ${base}` : ''}`,
+            step: 'preis' as StepSlug,
+          },
+          { ok: product.stock !== null, text: `Bestand: ${product.stock ?? 'fehlt'}`, step: 'preis' as StepSlug },
+          ...(product.hasVariants === false ? [{ ok: true, text: 'Keine Varianten', step: 'ausfuehrungen' as StepSlug }] : []),
+        ]),
     { ok: true, text: product.tags.length ? `Tags: ${product.tags.map((t) => `#${t}`).join(' ')}` : 'Tags: keine (freiwillig)', step: 'tags' },
     ...(shop.shipEnabled
       ? [
@@ -1064,8 +1172,13 @@ export function ProductCard({ product }: { product: Product }) {
         {product.alcohol && <span className="absolute left-2.5 top-2.5 rounded-full bg-snow px-2.5 py-1 text-xs font-semibold text-ink">{AGE_LABEL}</span>}
       </div>
       <p className="truncate text-base font-semibold text-ink">{product.name || 'Dein Produkt'}</p>
-      {product.category && <p className="-mt-1 truncate text-sm text-pebble">{categoryName(product.category)}</p>}
-      {product.priceCents !== null && <p className="text-base font-semibold text-ink">{formatEuro(product.priceCents)}</p>}
+      {product.category && (
+        <p className="-mt-1 truncate text-sm text-pebble">
+          {categoryName(product.category)}
+          {usesVariants(product) && product.variants.length > 0 && ` · ${variantsWord(product.variants.length)}`}
+        </p>
+      )}
+      {fromPriceText(product) && <p className="text-base font-semibold text-ink">{fromPriceText(product)}</p>}
     </div>
   )
 }
@@ -1074,9 +1187,10 @@ function DoneStep({ product }: StepProps) {
   const router = useRouter()
   const { shop, reset } = useFlow()
   const heading = shop.published ? 'Dein Produkt ist online' : 'Dein Produkt ist bereit'
+  const count = product ? activeVariants(product).length : 0
   const text = shop.published
-    ? `${product?.name ?? 'Dein Produkt'} ist jetzt auf LOKALY sichtbar. Wie geht es weiter?`
-    : 'Sichtbar wird es, sobald dein Laden veröffentlicht ist. Wie geht es weiter?'
+    ? `${product?.name ?? 'Dein Produkt'} ist jetzt auf LOKALY sichtbar${count ? ` und in ${variantsWord(count)} bestellbar` : ''}. Wie geht es weiter?`
+    : `Sichtbar${count ? ` und in ${variantsWord(count)} bestellbar` : ''} wird es, sobald dein Laden veröffentlicht ist. Wie geht es weiter?`
   return (
     <div className="mx-auto max-w-[520px] pt-8 text-center md:pt-20">
       <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-paper text-ink motion-safe:animate-icon-pop">

@@ -19,6 +19,7 @@ import {
   shownStatus,
   STATUS_LABEL,
   tierText,
+  usesVariants,
   type Product,
   type ProductShop,
   type StepSlug,
@@ -47,7 +48,8 @@ import { useFlow } from '../flow/flow-context'
 import { FlowStepContent } from '../flow/steps'
 import { editorHref, PRODUCTS_PATH, stepHref } from '../paths'
 import { PreviewDialog } from '../product-preview'
-import { AREA_STEP, AREA_TITLE, editorAreas, type EditorArea } from '@shared/products/areas'
+import { areaStep, areaTitle, editorAreas, type EditorArea } from '@shared/products/areas'
+import { fromPriceText, rangeText, variantsWord, variantSummary } from '@shared/products/variants'
 
 /**
  * PROJ-10: Editor of a published (or hidden) product, like "Shop bearbeiten": a list of
@@ -56,7 +58,8 @@ import { AREA_STEP, AREA_TITLE, editorAreas, type EditorArea } from '@shared/pro
  */
 
 /** The step a missing point belongs to, as an area of the editor. */
-const areaOfStep = (step: StepSlug): EditorArea => (step === 'galerie' ? 'fotos' : (step as EditorArea))
+const areaOfStep = (step: StepSlug): EditorArea =>
+  step === 'galerie' ? 'fotos' : step === 'merkmale' || step === 'ausfuehrungen' ? 'varianten' : step === 'varianten' ? 'variantentabelle' : (step as EditorArea)
 
 function summary(area: EditorArea, p: Product, shop: ProductShop): string {
   switch (area) {
@@ -82,7 +85,13 @@ function summary(area: EditorArea, p: Product, shop: ProductShop): string {
       return p.tags.length ? p.tags.map((t) => `#${t}`).join(' ') : 'Keine Tags'
     case 'preis': {
       const price = p.priceCents !== null ? formatEuro(p.priceCents) : 'Ohne Preis'
-      return `${price} · ${p.stock ?? 0} Stück`
+      return usesVariants(p) ? `${price} plus Aufpreise` : `${price} · ${p.stock ?? 0} Stück`
+    }
+    case 'varianten':
+      return usesVariants(p) ? `${p.options.map((o) => o.name).join(', ') || 'Noch keine Attribute'} · ${variantsWord(p.variants.length)}` : 'Keine Varianten'
+    case 'variantentabelle': {
+      const sum = variantSummary(p.variants)
+      return [rangeText(p) ?? 'Ohne Preis', `${sum.stock} Stück`, `${sum.active} aktiv`, ...(sum.soldOut ? [`${sum.soldOut} ausverkauft`] : [])].join(' · ')
     }
     case 'versand': {
       const s = productShipping(p, shop)
@@ -138,9 +147,10 @@ export function ProductOverview({ product: initial, locked }: { product: Product
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[28px] font-medium leading-tight tracking-[-0.02em] text-ink md:text-[32px]">Produkt bearbeiten</h1>
-          {product.priceCents !== null && (
+          {fromPriceText(product) && (
             <p className="mt-2 text-base text-pebble">
-              {formatEuro(product.priceCents)} inkl. USt.{base && ` · ${base}`}
+              {fromPriceText(product)} inkl. USt.{base && !usesVariants(product) && ` · ${base}`}
+              {usesVariants(product) && ` · ${variantsWord(product.variants.length)}`}
             </p>
           )}
         </div>
@@ -160,12 +170,12 @@ export function ProductOverview({ product: initial, locked }: { product: Product
         </p>
       )}
       <ul className="space-y-3">
-        {editorAreas(product, shop).map((area) => {
+        {editorAreas(product, shop, true).map((area) => {
           const content = (
             <>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-base font-medium text-ink">
-                  {AREA_TITLE[area]}
+                  {areaTitle(area, product)}
                   {missingAreas.has(area) && <span className="h-2 w-2 rounded-full bg-destructive" aria-label="Angabe fehlt" />}
                 </span>
                 <span className="mt-0.5 block truncate text-sm text-pebble">{summary(area, product, shop)}</span>
@@ -211,7 +221,7 @@ export function ProductEditorArea({ product: initial, area }: { product: Product
   const [saved, setSaved] = React.useState(false)
   const [leaving, setLeaving] = React.useState(false)
   const overview = editorHref(product.id)
-  const step = AREA_STEP[area]
+  const step = areaStep(area, product)
   const instant = area === 'fotos' || area === 'sichtbarkeit'
 
   // Warn when the tab is closed with unsaved changes.
@@ -236,7 +246,7 @@ export function ProductEditorArea({ product: initial, area }: { product: Product
     setDirty(false)
     // A new category or "Enthält Alkohol" can ask for more: the product waits as a draft
     // until it is complete, and "Produkt einstellen" opens at the missing page.
-    if (result.value.status === 'entwurf') return router.push(stepHref(resumeStep(result.value, shop), result.value.id))
+    if (result.value.status === 'entwurf') return router.push(stepHref(resumeStep(result.value, shop, result.value.hasVariants ?? null), result.value.id))
     setSaved(true)
     router.push(overview)
     router.refresh()

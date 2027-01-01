@@ -1,6 +1,6 @@
 # PROJ-11: Produktvarianten
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2027-01-01
 **Last Updated:** 2027-01-01
 
@@ -314,6 +314,31 @@ Keine neuen Pakete. Alles Nötige ist vorhanden: shadcn/ui, `@dnd-kit/react`, `r
 ### G) Manuelle Schritte für den Gründer
 - Die Datenbank-Änderung mit den neuen Zugriffsregeln bestätigst du wie bisher. Was der Verbindungsweg ablehnt, führst du im SQL-Editor aus.
 - Die Liste der Vorschläge je Kategorie kannst du nach dem ersten Bau ansehen und ergänzen, Programmieren ist dafür nicht nötig.
+
+## Implementation Notes (Frontend, Web) – 2027-01-01
+
+**Gebaut (Web, noch ohne Datenbank-Anschluss):**
+- **Gemeinsame Regeln** `shared/products/variants.ts`: Grenzen (4 Attribute, 20 Werte je Attribut, 2–100 Varianten, Hinweis ab 30, Namen bis 30 Zeichen, Artikelnummer bis 40), Kombinationen, Vorschlagspreis (Basispreis + Aufpreise), „ab“-Preis und Spanne, Füllmenge und Grundpreis je Variante, Vorschlag für Artikelnummern, Vorschläge und Empfehlung nach Kategorie und Stichwörtern (aus dem Prototyp, auf alle Gewerke erweitert). Prüfregeln in `shared/products/schemas.ts` (Seiten `ausfuehrungen`, `merkmale`, `varianten`, Versand mit `variantParcels`). `product.ts`: Typen, Abschnitt „Varianten“, Bestand = Summe der aktiven Varianten, „Ausverkauft“ erst bei allen 0, Pflichtangaben zum Veröffentlichen.
+- **Ablauf** (`flow/variant-steps.tsx`): „Gibt es dein Produkt in mehreren Ausführungen?“; „Welche Ausführungen gibt es?“ mit Empfehlungskarte, „Schnell hinzufügen“, Attribut-Karten (Bearbeiten, Menü mit Fotos zuordnen, Nach oben/unten, Entfernen), Fenster „Attribut hinzufügen/bearbeiten“ (Vorschläge zum Antippen, eigene Werte mit Enter oder Komma, „Alle auswählen“, Liste „Deine Werte“ zum Umbenennen und Sortieren, „Ergibt N Varianten“), Fenster „Fotos zu …“, Vorschau „N Varianten entstehen“ mit Hinweisen; „Lege Preis und Bestand fest“ mit Zusammenfassung, aufklappbarem „Preise und Bestand schneller festlegen“ (Aufpreise, Für alle setzen), Tabelle ab 768 px bzw. Karten am Handy, Gruppen mit „Alle an/aus“, Bestand per Mausrad.
+- **Vorhandene Seiten erweitert:** Preis-Seite wird bei Varianten zu „Was ist der Basispreis?“ ohne Bestand; Versand mit Liste „Weicht eine Variante ab?“ und eigenem Paket je Variante (gleicher Assistent); Überprüfen, Karte, Fertig-Seite und Vorschau (Werte wählbar, Preis, Verfügbarkeit, Foto, Füllmenge wechseln).
+- **Editor:** Bereiche „Varianten“ (fragt zuerst Ja/Nein) und „Preise und Bestand der Varianten“, Preis-Bereich heißt bei Varianten „Basispreis“; Rückfragen bei Umstellen Ja ↔ Nein, beim Entfernen von Werten („N Varianten werden entfernt“) und bei neuen/entfernten Attributen.
+- **Produktliste:** „ab“-Preis, „N Varianten“, „N Varianten ausverkauft“, Gesamtbestand; Klick darauf öffnet den Bestand je aktiver Variante (sofort gespeichert). Sammelbearbeitung: Preis gilt mit derselben Regel für jede Variante (Vorschau als „ab“-Preis, „Rückgängig“ stellt die alten Variantenpreise wieder her), Bestand überspringt Produkte mit Varianten.
+- **App:** unverändert; die gemeinsamen Regeln blenden den Abschnitt „Varianten“ dort aus, bis die App ihn kennt (`flowSteps(…, variants)` ohne dritten Wert, `editorAreas(…, false)`).
+- Unit-Tests `shared/products/variants.test.ts` (15); alle 378 Unit-Tests bestanden; Typprüfung und Lint sauber (Web und App).
+
+**Vertrag für /backend:**
+- Zeilen von `product_list`/`product_state` liefern zusätzlich `has_variants`, `options` (id, name, photos, values: id, name, surcharge_cents, image_id – in Reihenfolge) und `variants` (nicht gelöschte: id, value_ids je Attribut in Reihenfolge, price_cents, price_custom, stock, sku, active, quantity_amount, weight_g, length_cm, width_cm, height_cm).
+- `product_save` mit den Seiten `ausfuehrungen` ({hasVariants}), `merkmale` ({options: id|null, name, photos, values: id|null, name, imageId}) – bildet die Varianten, neue mit Bestand leer (Entwurf) bzw. 0 (veröffentlicht), Preis aus Basispreis + Aufpreisen; neues/entferntes Attribut bildet alle neu und macht ein veröffentlichtes Produkt zum Entwurf –, `varianten` ({surcharges: valueId, cents}, {variants: id, priceCents|null = Vorschlag, stock, sku, active, quantityAmount}) und `versand` mit `variantParcels`. Bei Änderung des Basispreises oder der Aufpreise werden nicht selbst eingetragene Preise neu berechnet.
+- Neu: `product_set_variant_stock(p_variant_id, p_stock)`. Ablehnung doppelter Artikelnummern im Laden als Wort `sku_taken` (Text dafür ist schon eingebaut).
+- `product_publish`, `product_duplicate`, Zählungen (`shop_product_counts`) und `public_product` wie im Tech Design.
+
+**Abweichungen:**
+- „Basispreis“ statt „Grundpreis“ für den Preis, aus dem sich die Varianten ergeben (wie im Prototyp); „Grundpreis“ bleibt der gesetzliche Preis je kg/l.
+- Aufpreise stehen (wie im Prototyp) auf der Tabellen-Seite unter „Preise und Bestand schneller festlegen“, nicht bei den Werten.
+- Artikelnummer: der Vorschlag steht grau im Feld und wird nur gespeichert, wenn die Verkäufer:in etwas einträgt – so können zwei Produkte mit ähnlichem Namen nicht ungewollt dieselbe Nummer bekommen.
+- Werte lassen sich im Fenster „Attribut bearbeiten“ mit Pfeilen sortieren (kein Ziehen).
+
+**Noch nicht prüfbar:** Speichern der neuen Seiten und die Tabelle mit echten Varianten (braucht /backend). Angesehen im Browser (Computer und Handy, nur ansehen): Frage-Seite im Ablauf und im Editor, Attribut-Seite mit Empfehlung, Fenster und Vorschau.
 
 ## QA Test Results
 _To be added by /qa_

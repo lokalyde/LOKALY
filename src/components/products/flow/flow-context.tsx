@@ -71,7 +71,7 @@ export function FlowProvider({ shop, editing = false, children }: { shop: Produc
         router.push(editorHref(id, slug))
         return
       }
-      const steps = flowSteps(product?.category ?? null, shop).map((s) => s.slug)
+      const steps = flowSteps(product?.category ?? null, shop, product?.hasVariants ?? null).map((s) => s.slug)
       setDirection(steps.indexOf(slug) < steps.indexOf(from) ? 'back' : 'forward')
       router.push(stepHref(slug, productId ?? product?.id))
     },

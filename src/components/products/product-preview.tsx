@@ -14,7 +14,9 @@ import {
   quantityText,
   type Product,
   type ProductShop,
+  usesVariants,
 } from '@shared/products/product'
+import { variantBasePriceText, variantQuantity } from '@shared/products/variants'
 import { formatEuro } from '@shared/shop-editor/shipping'
 import { FadeImage } from '@/components/fade-image'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -86,9 +88,26 @@ function ProductPage({ product, shop, device }: { product: Product; shop: Produc
   const [photo, setPhoto] = React.useState(0)
   const [more, setMore] = React.useState(false)
   const wide = device === 'computer'
-  const price = product.priceCents !== null ? formatEuro(product.priceCents) : '–'
-  const base = basePriceText(product.priceCents, product.quantity)
-  const availability = availabilityText(product.stock)
+  // PROJ-11: with variants the values can be chosen; price, availability and photo follow the variant.
+  const variants = usesVariants(product) ? product.variants.filter((v) => v.active) : []
+  const [picked, setPicked] = React.useState<string[]>(() => variants.find((v) => (v.stock ?? 0) > 0)?.valueIds ?? variants[0]?.valueIds ?? [])
+  const variant = variants.length ? variants.find((v) => v.valueIds.every((id, i) => id === picked[i])) : undefined
+  const price = variants.length ? (variant?.priceCents != null ? formatEuro(variant.priceCents) : '–') : product.priceCents !== null ? formatEuro(product.priceCents) : '–'
+  const base = variants.length ? (variant ? variantBasePriceText(product, variant) : null) : basePriceText(product.priceCents, product.quantity)
+  const availability = variants.length ? (variant ? availabilityText(variant.stock ?? 0) : { tone: 'aus' as const, text: 'Diese Variante gibt es nicht' }) : availabilityText(product.stock)
+
+  function pick(optionIndex: number, valueId: string) {
+    const next = [...picked]
+    next[optionIndex] = valueId
+    // Keep the choice possible: if this combination is not offered, take the first that has the value.
+    const exact = variants.find((v) => v.valueIds.every((id, i) => id === next[i]))
+    const chosen = exact?.valueIds ?? variants.find((v) => v.valueIds[optionIndex] === valueId)?.valueIds ?? next
+    setPicked(chosen)
+    const option = product.options[optionIndex]
+    const imageId = option?.photos ? option.values.find((x) => x.id === valueId)?.imageId : null
+    const at = imageId ? product.images.findIndex((img) => img.id === imageId) : -1
+    if (at >= 0) setPhoto(at)
+  }
   const description = product.description.trim() || 'Noch keine Beschreibung hinterlegt.'
   const long = description.length > 280
   const shipping = shop.shipEnabled ? productShipping(product, shop) : null
@@ -104,7 +123,8 @@ function ProductPage({ product, shop, device }: { product: Product; shop: Produc
     ['Kategorie', categoryName(product.category) || '–'],
     ['Material', product.material.trim() || '–'],
   ]
-  if (product.quantity) details.push(['Füllmenge', quantityText(product.quantity)])
+  const quantity = variant ? variantQuantity(product, variant) : product.quantity
+  if (quantity) details.push(['Füllmenge', quantityText(quantity)])
   if (product.ingredients.trim()) details.push(['Zutaten', product.ingredients.trim()])
   if (product.noAllergens) details.push(['Allergene', NO_ALLERGENS_LABEL])
   else if (product.allergens.length) details.push(['Allergene', product.allergens.map(allergenName).join(', ')])
@@ -112,6 +132,37 @@ function ProductPage({ product, shop, device }: { product: Product; shop: Produc
 
   const buy = (
     <div className="space-y-3 rounded-xl border border-linen p-5 shadow-[0_6px_16px_rgba(0,0,0,0.08)]">
+      {variants.length > 0 &&
+        product.options.map((o, i) => (
+          <div key={o.id}>
+            <p className="text-sm font-medium text-ink">
+              {o.name}: <span className="font-normal text-pebble">{o.values.find((v) => v.id === picked[i])?.name ?? 'wählen'}</span>
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {o.values.map((v) => {
+                const offered = variants.filter((x) => x.valueIds[i] === v.id)
+                if (!offered.length) return null
+                const soldOut = offered.every((x) => (x.stock ?? 0) === 0)
+                const on = picked[i] === v.id
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => pick(i, v.id)}
+                    aria-pressed={on}
+                    className={cn(
+                      'h-9 rounded-lg border px-3 text-sm transition-[border-color] [transition-duration:150ms]',
+                      on ? 'border-ink font-medium text-ink shadow-[inset_0_0_0_1px_#222222]' : 'border-linen text-ink hover:border-ink',
+                      soldOut && 'text-pebble line-through',
+                    )}
+                  >
+                    {v.name}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
       <p className="text-[22px] font-semibold text-ink">
         {price} <span className="text-sm font-normal text-pebble">inkl. USt.</span>
       </p>

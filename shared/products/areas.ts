@@ -1,8 +1,21 @@
-import { asksAlcohol, asksCosmeticQuantity, needsFoodInfo, type Product, type ProductShop, type StepSlug } from './product'
+import { asksAlcohol, asksCosmeticQuantity, needsFoodInfo, usesVariants, type Product, type ProductShop, type StepSlug } from './product'
 
 /** PROJ-10: The areas of the product editor (website pages on the server and in the browser, and the app). */
 
-export type EditorArea = 'fotos' | 'name' | 'kategorie' | 'alkohol' | 'lebensmittel' | 'fuellmenge' | 'material' | 'preis' | 'tags' | 'versand' | 'sichtbarkeit'
+export type EditorArea =
+  | 'fotos'
+  | 'name'
+  | 'kategorie'
+  | 'alkohol'
+  | 'lebensmittel'
+  | 'fuellmenge'
+  | 'material'
+  | 'preis'
+  | 'tags'
+  | 'varianten'
+  | 'variantentabelle'
+  | 'versand'
+  | 'sichtbarkeit'
 
 export const AREA_TITLE: Record<EditorArea, string> = {
   fotos: 'Fotos',
@@ -14,6 +27,8 @@ export const AREA_TITLE: Record<EditorArea, string> = {
   material: 'Material',
   preis: 'Preis und Bestand',
   tags: 'Tags',
+  varianten: 'Varianten',
+  variantentabelle: 'Preise und Bestand der Varianten',
   versand: 'Versand',
   sichtbarkeit: 'Sichtbarkeit',
 }
@@ -29,11 +44,25 @@ export const AREA_STEP: Partial<Record<EditorArea, StepSlug>> = {
   material: 'material',
   preis: 'preis',
   tags: 'tags',
+  varianten: 'merkmale',
+  variantentabelle: 'varianten',
   versand: 'versand',
 }
 
-/** The areas this product has (food data only for food, shipping only if the shop ships). */
-export function editorAreas(product: Pick<Product, 'category'>, shop: Pick<ProductShop, 'shipEnabled'>): EditorArea[] {
+/** PROJ-11: the step an area shows for this product ("Varianten" asks first while there are none). */
+export function areaStep(area: EditorArea, product: Pick<Product, 'hasVariants'>): StepSlug | undefined {
+  if (area === 'varianten' && !usesVariants(product)) return 'ausfuehrungen'
+  return AREA_STEP[area]
+}
+
+/** PROJ-11: the title of an area for this product (with variants the price is the "Basispreis" as in the prototype; "Grundpreis" stays the legal price per kg or l). */
+export const areaTitle = (area: EditorArea, product: Pick<Product, 'hasVariants'>) => (area === 'preis' && usesVariants(product) ? 'Basispreis' : AREA_TITLE[area])
+
+/**
+ * The areas this product has (food data only for food, shipping only if the shop ships).
+ * `variants`: the surface knows variants (PROJ-11); an older app leaves them out.
+ */
+export function editorAreas(product: Pick<Product, 'category'> & Partial<Pick<Product, 'hasVariants'>>, shop: Pick<ProductShop, 'shipEnabled'>, variants = false): EditorArea[] {
   const c = product.category
   return [
     'fotos',
@@ -45,6 +74,8 @@ export function editorAreas(product: Pick<Product, 'category'>, shop: Pick<Produ
     ...(!needsFoodInfo(c) ? (['material'] as const) : []),
     'preis',
     'tags',
+    ...(variants ? (['varianten'] as const) : []),
+    ...(variants && usesVariants(product) ? (['variantentabelle'] as const) : []),
     ...(shop.shipEnabled ? (['versand'] as const) : []),
     'sichtbarkeit',
   ]

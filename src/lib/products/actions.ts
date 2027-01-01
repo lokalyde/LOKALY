@@ -1,9 +1,10 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { bulkChangeSchema, bulkIdsSchema, bulkSkip, newPrice, newStock, newTags, valuesOf, type BulkChange, type BulkResult } from '@shared/products/bulk'
+import { bulkChangeSchema, bulkIdsSchema, bulkSkip, newPrice, newStock, newTags, valuesOf, variantPricesAfter, type BulkChange, type BulkResult } from '@shared/products/bulk'
+import { tableValues } from '@shared/products/variants'
 import { productsApi, readOwnProducts } from '@shared/products/client'
-import type { Product } from '@shared/products/product'
+import { usesVariants, type Product } from '@shared/products/product'
 import type { ProductResult } from '@shared/products/state'
 import { createClient } from '@/lib/supabase/server'
 
@@ -52,6 +53,10 @@ export async function setProductStock(productId: string, stock: number): Promise
   return (await api()).setStock(productId, stock)
 }
 
+export async function setVariantStock(productId: string, variantId: string, stock: number): Promise<ProductResult> {
+  return (await api()).setVariantStock(productId, variantId, stock)
+}
+
 export async function duplicateProduct(product: Product): Promise<ProductResult> {
   return (await api()).duplicate(product)
 }
@@ -97,6 +102,11 @@ export async function bulkEditProducts(ids: string[], change: BulkChange): Promi
     switch (change.kind) {
       case 'preis':
         done = await step(await a.save(productId, 'preis', { priceCents: newPrice(product.priceCents, change.rule), stock: product.stock ?? 1 }, product))
+        // PROJ-11: the same rule for every variant (they keep the new prices as typed in)
+        if (done.ok && usesVariants(product)) {
+          const prices = new Map(variantPricesAfter(product, change.rule).map((v) => [v.id, v.priceCents]))
+          done = await step(await a.save(productId, 'varianten', tableValues(now, prices), now))
+        }
         break
       case 'bestand':
         done = await step(await a.setStock(productId, newStock(product.stock, change.rule)))
@@ -115,6 +125,10 @@ export async function bulkEditProducts(ids: string[], change: BulkChange): Promi
         done = { ok: true, value: now }
         if (v.priceCents !== undefined && v.priceCents !== null && v.priceCents !== now.priceCents)
           done = await step(await a.save(productId, 'preis', { priceCents: v.priceCents, stock: now.stock ?? 1 }, now))
+        if (done.ok && v.variantPrices?.length && usesVariants(now)) {
+          const prices = new Map(v.variantPrices.map((x) => [x.id, x.custom ? x.priceCents : null]))
+          done = await step(await a.save(productId, 'varianten', tableValues(now, prices), now))
+        }
         if (done.ok && v.stock !== undefined && v.stock !== now.stock && now.status !== 'entwurf') done = await step(await a.setStock(productId, v.stock))
         if (done.ok && v.hidden !== undefined && now.status !== 'entwurf' && v.hidden !== (now.status === 'ausgeblendet')) done = await step(await a.setHidden(productId, v.hidden))
         if (done.ok && v.tags !== undefined) done = await step(await a.save(productId, 'tags', { tags: v.tags }, now))

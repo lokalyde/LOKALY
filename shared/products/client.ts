@@ -31,6 +31,8 @@ import {
  *   product_reorder_images(p_id, p_ids)
  *   product_publish(p_id), product_set_hidden(p_id, p_hidden), product_set_stock(p_id, p_stock)
  *   product_duplicate(p_id, p_paths)                 → new id (p_paths: copies of the photos, in order)
+ *   PROJ-11: product_save steps 'ausfuehrungen', 'merkmale', 'varianten' (and 'versand' with variantParcels),
+ *            product_set_variant_stock(p_variant_id, p_stock); rows carry has_variants, options, variants
  *   product_delete(p_id)
  * Refusals are raised as words (P0001): gesperrt, not_found, conflict, invalid, invalid_file,
  * photos_full, needs_photo, required, missing.
@@ -234,6 +236,12 @@ export function productsApi(supabase: EditorClient, { newId, onChanged }: Produc
     async setStock(productId: string, stock: number): Promise<ProductResult> {
       if (!Number.isInteger(stock) || stock < STOCK_MIN || stock > STOCK_MAX) return productErrorResult('invalid')
       return change(productId, () => rpc('product_set_stock', { p_id: productId, p_stock: stock }))
+    },
+
+    /** PROJ-11: stock of one variant (list), right away. */
+    async setVariantStock(productId: string, variantId: string, stock: number): Promise<ProductResult> {
+      if (!id.safeParse(variantId).success || !Number.isInteger(stock) || stock < STOCK_MIN || stock > STOCK_MAX) return productErrorResult('invalid')
+      return change(productId, () => rpc('product_set_variant_stock', { p_variant_id: variantId, p_stock: stock }))
     },
 
     /** A draft "Kopie von …" with copies of all photos; answers the new product. */

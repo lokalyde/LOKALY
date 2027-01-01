@@ -88,6 +88,10 @@ function summary(area: EditorArea, p: Product, shop: ProductShop): string {
     }
     case 'sichtbarkeit':
       return STATUS_LABEL[shownStatus(p, shop.published)]
+    // PROJ-11: the app shows variants only after its own update (editorAreas without variants)
+    case 'varianten':
+    case 'variantentabelle':
+      return ''
   }
 }
 

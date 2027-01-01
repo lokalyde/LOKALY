@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { PRICE_MAX_CENTS, PRICE_MIN_CENTS, STOCK_MAX, TAG_MAX, TAGS_MAX, tagText, type Product } from './product'
+import { PRICE_MAX_CENTS, PRICE_MIN_CENTS, STOCK_MAX, TAG_MAX, TAGS_MAX, tagText, usesVariants, type Product } from './product'
+import { fromPriceText, priceRange } from './variants'
 
 /**
  * PROJ-10: Changing several products at once from the list (Airbnb "2 Inserate bearbeiten",
@@ -38,6 +39,8 @@ export interface TagsRule {
 export interface BulkValues {
   id: string
   priceCents?: number | null
+  /** PROJ-11: prices of the variants before (custom = typed in, otherwise base price + surcharges) */
+  variantPrices?: { id: string; priceCents: number | null; custom: boolean }[]
   stock?: number
   hidden?: boolean
   tags?: string[]
@@ -95,6 +98,7 @@ export function bulkSkip(product: Product, change: BulkChange): string | null {
     case 'preis':
       return newPrice(product.priceCents, change.rule) === null ? 'Noch ohne Preis' : null
     case 'bestand':
+      if (usesVariants(product)) return 'Varianten: Bestand je Variante ändern'
       return draft(product) ? 'Entwurf: Bestand beim Einstellen festlegen' : null
     case 'sichtbarkeit':
       if (draft(product)) return 'Entwurf: erst fertig einstellen'
@@ -111,7 +115,7 @@ export function bulkChanges(product: Product, change: BulkChange): boolean {
   if (bulkSkip(product, change)) return false
   switch (change.kind) {
     case 'preis':
-      return newPrice(product.priceCents, change.rule) !== product.priceCents
+      return newPrice(product.priceCents, change.rule) !== product.priceCents || variantPricesAfter(product, change.rule).some((v, i) => v.priceCents !== product.variants[i].priceCents)
     case 'bestand':
       return newStock(product.stock, change.rule) !== product.stock
     case 'tags': {
@@ -127,7 +131,11 @@ export function bulkChanges(product: Product, change: BulkChange): boolean {
 export function valuesOf(product: Product, change: BulkChange): BulkValues {
   switch (change.kind) {
     case 'preis':
-      return { id: product.id, priceCents: product.priceCents }
+      return {
+        id: product.id,
+        priceCents: product.priceCents,
+        ...(usesVariants(product) ? { variantPrices: product.variants.map((v) => ({ id: v.id, priceCents: v.priceCents, custom: v.priceCustom })) } : {}),
+      }
     case 'bestand':
       return { id: product.id, stock: product.stock ?? 0 }
     case 'sichtbarkeit':
@@ -137,6 +145,26 @@ export function valuesOf(product: Product, change: BulkChange): BulkValues {
     default:
       return { id: product.id }
   }
+}
+
+/**
+ * PROJ-11: every variant's price after a price rule (the same rule as the base price, spec);
+ * the variants then keep these prices as typed in. Variants without price stay as they are.
+ */
+export function variantPricesAfter(product: Product, rule: PriceRule): { id: string; priceCents: number | null }[] {
+  if (!usesVariants(product)) return []
+  return product.variants.map((v) => ({ id: v.id, priceCents: v.priceCents === null ? null : newPrice(v.priceCents, rule) }))
+}
+
+/** "ab 12,00 €" now and after the rule (bulk preview of a product with variants). */
+export function priceTextAfter(product: Product, rule: PriceRule): [string, string] {
+  const after = variantPricesAfter(product, rule)
+  const next = {
+    ...product,
+    priceCents: newPrice(product.priceCents, rule),
+    variants: product.variants.map((v, i) => ({ ...v, priceCents: after[i]?.priceCents ?? v.priceCents })),
+  }
+  return [fromPriceText(product) ?? 'ohne Preis', priceRange(next) ? (fromPriceText(next) ?? '') : 'ohne Preis']
 }
 
 const id = z.string().uuid()
@@ -172,6 +200,7 @@ export const bulkChangeSchema: z.ZodType<BulkChange> = z.discriminatedUnion('kin
         z.object({
           id,
           priceCents: cents.nullable().optional(),
+          variantPrices: z.array(z.object({ id, priceCents: cents.nullable(), custom: z.boolean() })).max(100).optional(),
           stock: z.number().int().min(0).max(STOCK_MAX).optional(),
           hidden: z.boolean().optional(),
           tags: tagList.optional(),

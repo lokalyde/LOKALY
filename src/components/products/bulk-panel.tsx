@@ -7,6 +7,7 @@ import {
   bulkSkip,
   newPrice,
   newStock,
+  priceTextAfter,
   newTags,
   productCount,
   type BulkChange,
@@ -15,6 +16,8 @@ import {
 } from '@shared/products/bulk'
 import { parsePrice, STOCK_MAX, TAGS_MAX, tagText, type Product } from '@shared/products/product'
 import { formatEuro } from '@shared/shop-editor/shipping'
+import { usesVariants } from '@shared/products/product'
+import { fromPriceText } from '@shared/products/variants'
 import { FadeImage } from '@/components/fade-image'
 import { LoadingDots } from '@/components/loading-dots'
 import {
@@ -85,7 +88,7 @@ export function BulkPanel({ products, busy, onApply, onClear }: BulkPanelProps) 
     )
 
   const entries: { page: Exclude<Page, 'menu'>; hint: string }[] = [
-    { page: 'preis', hint: summary(products, (p) => (p.priceCents === null ? null : formatEuro(p.priceCents)), 'Ohne Preis') },
+    { page: 'preis', hint: summary(products, (p) => fromPriceText(p), 'Ohne Preis') },
     { page: 'bestand', hint: summary(products, (p) => (p.status === 'entwurf' ? null : `${p.stock ?? 0} Stück`), 'Entwürfe') },
     { page: 'sichtbarkeit', hint: summary(products, (p) => (p.status === 'entwurf' ? 'Entwurf' : p.status === 'ausgeblendet' ? 'Ausgeblendet' : 'Online'), '') },
     { page: 'tags', hint: summary(products, (p) => (p.tags.length ? p.tags.map((t) => `#${t}`).join(' ') : 'Keine Tags'), '') },
@@ -315,7 +318,7 @@ function PricePage({ products, busy, onApply, onCancel }: PageProps) {
           </>
         )}
 
-        <Preview products={products} change={change} show={(p) => [euro(p.priceCents), euro(change && change.kind === 'preis' ? newPrice(p.priceCents, change.rule) : null)]} />
+        <Preview products={products} change={change} show={(p) => (change && change.kind === 'preis' && usesVariants(p) ? priceTextAfter(p, change.rule) : [euro(p.priceCents), euro(change && change.kind === 'preis' ? newPrice(p.priceCents, change.rule) : null)])} />
       </div>
       <Footer busy={busy} disabled={!change || changing === 0} label={changing > 1 ? `${changing} Preise ändern` : 'Preis ändern'} onCancel={onCancel} onSave={() => change && onApply(change)} />
     </>
