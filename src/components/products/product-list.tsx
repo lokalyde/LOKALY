@@ -86,7 +86,18 @@ type Filter = 'alle' | ShownStatus
 
 const VIEW_KEY = 'lokaly-produkte-ansicht'
 
-/** Status marks: the word on a light frosted pill (no colour dot, 2026-12-31). */
+/**
+ * Status marks: a coloured dot before the word, as in the Airbnb listings table (2027-01-01;
+ * replaces the frosted pill without dot from 2026-12-31). On photo tiles the dot sits in the pill.
+ */
+const STATUS_DOT: Record<ShownStatus, string> = {
+  online: 'bg-[#008a05]',
+  bereit: 'bg-tealy',
+  entwurf: 'bg-[#e07912]',
+  ausverkauft: 'bg-destructive',
+  ausgeblendet: 'bg-[#b0b0b0]',
+}
+const Dot = ({ status }: { status: ShownStatus }) => <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', STATUS_DOT[status])} aria-hidden="true" />
 const STATUS_PILL = 'inline-flex w-fit items-center rounded-full px-2.5 py-1 text-[13px] font-medium leading-none text-ink backdrop-blur-md backdrop-saturate-150'
 
 const FILTER_ORDER: ShownStatus[] = ['online', 'bereit', 'entwurf', 'ausverkauft', 'ausgeblendet']
@@ -865,7 +876,8 @@ interface ItemProps extends RowActions {
 function StatusMark({ status, needsShipping }: { status: ShownStatus; needsShipping: boolean }) {
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
-      <span className={cn(STATUS_PILL, 'bg-ink/[0.06]')} title={status === 'bereit' ? READY_HINT : undefined}>
+      <span className="inline-flex w-fit items-center gap-2 text-sm text-ink" title={status === 'bereit' ? READY_HINT : undefined}>
+        <Dot status={status} />
         {STATUS_LABEL[status]}
       </span>
       {needsShipping && <span className="text-xs font-medium text-destructive">Versandangaben fehlen</span>}
@@ -1066,7 +1078,8 @@ function ProductTile({ index, product, status, needsShipping, locked, busy, ...a
     <>
       <span className="relative block">
         <Cover product={product} sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, 50vw" className="aspect-square w-full rounded-[24px]" />
-        <span className={cn(STATUS_PILL, 'absolute left-3 top-3 bg-white/65 px-3 py-1.5')}>
+        <span className={cn(STATUS_PILL, 'absolute left-3 top-3 gap-1.5 bg-white/65 px-3 py-1.5')}>
+          <Dot status={status} />
           {STATUS_LABEL[status]}
         </span>
       </span>

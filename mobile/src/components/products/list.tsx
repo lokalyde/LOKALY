@@ -43,12 +43,13 @@ import { RoundButton } from './steps'
  * Duplizieren · Löschen. A locked shop sees the list only to look at.
  */
 
-const STATUS_STYLE: Record<ShownStatus, { box: string; text: string }> = {
-  entwurf: { box: 'bg-paper', text: 'text-pebble' },
-  online: { box: 'bg-ink', text: 'text-snow' },
-  bereit: { box: 'bg-paper', text: 'text-ink' },
-  ausverkauft: { box: 'bg-destructive/10', text: 'text-destructive' },
-  ausgeblendet: { box: 'bg-paper', text: 'text-pebble' },
+/** Status: a coloured dot before the word, as on the website (design system, 2027-01-01). */
+const STATUS_DOT: Record<ShownStatus, string> = {
+  online: 'bg-[#008a05]',
+  bereit: 'bg-tealy',
+  entwurf: 'bg-[#e07912]',
+  ausverkauft: 'bg-destructive',
+  ausgeblendet: 'bg-[#b0b0b0]',
 }
 
 /** Drafts continue in "Produkt einstellen" where something is missing; others open the editor. */
@@ -268,7 +269,6 @@ function ProductRow({
   const cover = product.images[0]
   const base = basePriceText(product.priceCents, product.quantity)
   const draft = product.status === 'entwurf'
-  const style = STATUS_STYLE[status]
   return (
     <View className={cn('gap-3 py-4', !first && 'border-t border-linen')}>
       <View className="flex-row items-center gap-3">
@@ -295,8 +295,9 @@ function ProductRow({
               {variants ? ` · ${variantsWord(product.variants.length)}` : base ? ` · ${base}` : ''}
             </Text>
             <View className="flex-row flex-wrap items-center gap-1.5">
-              <View className={cn('rounded-full px-2.5 py-0.5', style.box)}>
-                <Text className={cn('text-xs font-semibold', style.text)}>{STATUS_LABEL[status]}</Text>
+              <View className="flex-row items-center gap-1.5">
+                <View className={cn('h-2.5 w-2.5 rounded-full', STATUS_DOT[status])} />
+                <Text className="text-sm text-ink">{STATUS_LABEL[status]}</Text>
               </View>
               {product.alcohol && (
                 <View className="rounded-full bg-paper px-2.5 py-0.5">

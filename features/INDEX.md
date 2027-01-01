@@ -27,7 +27,7 @@
 | PROJ-8 | Versand- und Abholoptionen pro Shop | Händler legt fest: Versand, Abholung oder beides, inkl. Versandkosten | P0 | PROJ-7 | Deployed | [Spec](PROJ-8-versand-und-abholung.md) | 2026-12-07 |
 | PROJ-9 | Auszahlungen einrichten (Stripe Connect) | Verkäufer:in richtet Auszahlungen eingebettet in LOKALY ein (Identität, Firma, IBAN); Veröffentlichen erst danach; Guthaben, Auszahlungen, Rhythmus | P0 | PROJ-5, PROJ-6, PROJ-7 | Deployed | [Spec](PROJ-9-auszahlungen-einrichten.md) | 2026-12-07 |
 | PROJ-10 | Produktverwaltung | Produkte mit Fotos (auch per Handykamera), Preis, Beschreibung, Kategorie, Bestand; Kennzeichnung alkoholischer Getränke (Altersprüfung) | P0 | PROJ-7, PROJ-8, PROJ-52 | Deployed | [Spec](PROJ-10-produktverwaltung.md) | 2026-12-07 |
-| PROJ-11 | Produktvarianten | Merkmale wie Farbe/Größe mit eigenem Preis, Bestand, Foto je Wert und Paket je Variante | P0 | PROJ-10 | In Review | [Spec](PROJ-11-produktvarianten.md) | 2026-12-07 |
+| PROJ-11 | Produktvarianten | Merkmale wie Farbe/Größe mit eigenem Preis, Bestand, Foto je Wert und Paket je Variante | P0 | PROJ-10 | Approved | [Spec](PROJ-11-produktvarianten.md) | 2026-12-07 |
 | PROJ-12 | Öffentliche Produktseite | Produktdetailseite für Kund:innen (Fotos, Preis, Varianten wählen, Verfügbarkeit, Versand/Abholung, Verkäufer:in), nur veröffentlichte Läden; Web und App | P0 | PROJ-6, PROJ-10, PROJ-11 | Planned | [Spec](PROJ-12-oeffentliche-produktseite.md) | 2026-12-07 |
 | PROJ-13 | Startseite, Suche, Kategorien und Filter | Suche nach Produkten/Händlern, Filter Ort, Abholung möglich, Preis | P0 | PROJ-12 | Roadmap | – | 2026-12-07 |
 | PROJ-14 | Warenkorb | Produkte/Varianten sammeln, Liefer-/Abholwahl pro Händler | P0 | PROJ-8, PROJ-11 | Roadmap | – | 2026-12-07 |

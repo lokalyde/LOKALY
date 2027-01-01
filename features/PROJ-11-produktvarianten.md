@@ -1,6 +1,6 @@
 # PROJ-11: Produktvarianten
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2027-01-01
 **Last Updated:** 2027-01-01
 
@@ -385,6 +385,58 @@ Keine neuen Pakete. Alles Nötige ist vorhanden: shadcn/ui, `@dnd-kit/react`, `r
 **Tests:** Web `tests/PROJ-11-produktvarianten.spec.ts`: die Tests der behobenen Fehler sind normale Tests. App `tests/app/PROJ-11-produktvarianten.spec.ts` (neu, 2 Abläufe). Stand 2027-01-01: Web 45 bestanden, 3 übersprungen (nur Computer); App 37 von 37 bestanden. Die PROJ-10-Tests (Web und App) beantworten die neue Frage.
 
 ## QA Test Results
+
+### Zweite Runde (nach der Fehlerbehebung 78c8454) – 2027-01-01
+
+**Browser:** Chrome (Computer) und Safari auf dem iPhone (WebKit); App über Expo Web (Handy-Größe). Firefox nicht installiert.
+
+**Ergebnis der Fehler aus Runde 1:** alle 11 behoben und geprüft (BUG-1 bis BUG-11, siehe unten). Die Tests dazu sind jetzt normale Tests.
+
+**Automatische Tests**
+- `npm test`: 390 bestanden, 56 übersprungen (neu: `shared/products/areas.test.ts` für `areaAllowed`, Bereiche und Titel; `src/components/products/flow/new-variants.test.ts` für die „neu“-Markierung inkl. kaputter Daten und ohne Speicher). Mit `DB_TESTS=1`: alle Datenbank-Tests bestanden.
+- PROJ-11 Web (Chrome und Safari): 45 bestanden, 3 übersprungen (nur Computer).
+- Alle Web-Tests (446): 377 bestanden, 53 übersprungen, 9 fehlgeschlagen, 7 nicht gelaufen. Nach Wiederholung bestehen 6 der 9 (Wackler bei hoher Rechnerlast: PROJ-9 Breiten, PROJ-10 Tags und Liste, PROJ-11 Tabelle und Artikelnummer in Safari, PROJ-7 Highlights). **3 bleiben, alle außerhalb von PROJ-11** (kein Commit seit der ersten QA hat Anmeldung oder Konto geändert):
+  - PROJ-2 „Zwei-Faktor ausschalten“: Der Test sucht „Ausschalten“, in den Kontoeinstellungen heißt der Knopf inzwischen „Bearbeiten“ (PROJ-53). Test veraltet.
+  - PROJ-4 „Konto ohne Admin-Rolle“ (Safari): bleibt auf der Anmeldeseite ohne Hinweis „kein-zugang“.
+  - PROJ-5 „Konto löschen“ (Safari): Nach dem Löschen landet man auf „Anmelden“ statt auf der Startseite mit Bestätigung (die Seite lädt neu, bevor die Weiterleitung greift; gehört zu PROJ-53).
+  - Empfehlung: in `/qa PROJ-53` prüfen und beheben.
+- Alle App-Tests (37): bestanden (3 erst im zweiten Lauf; der erste Lauf litt unter einem fremden Chrome-Prozess mit fast 3 Prozessorkernen Last).
+- Lint: keine Fehler (2 alte Warnungen in `setting-rows.tsx` und `use-toast.ts`). Typprüfung Web und App: sauber.
+
+**Sicherheit:** Seit der ersten QA keine Änderung an Datenbank, Zugriffsregeln oder Schnittstellen (geprüft per `git diff 57f4bdf..HEAD`). Die App nutzt dieselben geprüften Funktionen wie das Web. Die „neu“-Markierung speichert nur Varianten-IDs im Browser-Sitzungsspeicher bzw. im Speicher der App. Ergebnis der ersten Runde gilt weiter: bestanden.
+
+**Außerdem in dieser Runde geprüft:** Status-Punkte in der Produktliste (Web und App, Designänderung vom 2027-01-01): Online grün, Bereit Tealy, Entwurf orange, Ausverkauft rot, Ausgeblendet grau; bei 390 und 1440 px und in der App angesehen.
+
+**Neue Funde (alle niedrig)**
+
+#### BUG-12: Zweiter neuer Wert vor dem Speichern der Tabelle nimmt den ersten Varianten die „neu“-Markierung
+- **Severity:** Low
+- **Schritte:** 1. Veröffentlichtes Produkt: Wert „Grün“ hinzufügen, speichern. 2. Ohne die Tabelle zu speichern, Wert „Rot“ hinzufügen, speichern. 3. Tabelle öffnen.
+- **Erwartet:** Grün- und Rot-Varianten sind „neu“.
+- **Tatsächlich:** Nur die Rot-Varianten (die Merkliste wird ersetzt statt ergänzt; Web und App). Unit-Test hält das Verhalten fest.
+- **Priorität:** Nice to have
+
+#### BUG-13: App-Liste zählt „Bereit“-Produkte als „online“
+- **Severity:** Low (schon in PROJ-10 so, Web und App nutzen `productTotals`)
+- **Tatsächlich:** Laden nicht veröffentlicht: Kopf zeigt „1 online“, die Zeile „Bereit“.
+- **Priorität:** Nice to have
+
+#### BUG-14: App-Liste: „12 insgesamt“ und „1 Variante ausverkauft“ brechen eng um
+- **Severity:** Low (Optik)
+- **Priorität:** Nice to have
+
+#### BUG-15: App-Liste: Bestand je Variante mit Plus/Minus-Knöpfen
+- **Severity:** Low
+- **Tatsächlich:** Die Zahlenfelder der App haben „−“ und „+“ (wie der Bestand ohne Varianten in der App seit PROJ-10). Der Gründer hatte entschieden: „Der Bestand soll keinen plus- und minus-button haben.“ Im Web ist das so umgesetzt.
+- **Priorität:** Mit dem Gründer klären (gilt die Entscheidung auch für die App?)
+
+#### BUG-16: App: „Zurück“ auf „Überprüfen“ führt zur Liste, wenn der Entwurf direkt dort geöffnet wurde
+- **Severity:** Low (schon in PROJ-10 so)
+- **Priorität:** Nice to have
+
+**Summary Runde 2:** Alle Akzeptanzkriterien bestanden (auch Web und App). Bugs offen: 5, alle niedrig (0 kritisch, 0 hoch, 0 mittel). Sicherheit bestanden. **Bereit für die Veröffentlichung: JA.**
+
+### Erste Runde
 
 **Getestet:** 2027-01-01
 **App-URL:** http://localhost:3000 (Testprojekt `qtmkqdovskvviccecucg`)

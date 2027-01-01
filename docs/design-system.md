@@ -287,6 +287,7 @@ Vorbild: Airbnb-Gastgeber-Bereich („Heute“, „Kalender“), Hilfe-Center, K
 - **Filter als graue Pillen:** 40 px hoch, Cloud, 14 px/600, Hover Linen; gesetzter Filter dunkel (Ink, weißer Text). Filter wirken **sofort** (kein „Filtern“-Knopf); „Zurücksetzen“ erscheint als unterstrichener Textlink, sobald ein Filter gesetzt ist.
 - **Leerzustand:** auf Weiß, mittig. Großes Symbol in einem zarten Kreis (Paper, 80–112 px), Titel in Medium (26–32 px/500), darunter 16–18 px Pebble, schmal (max. ca. 370 px), optional ein grauer Knopf (Cloud, 8 px Radius, 16 px/600).
 - **Aufgaben-/Hinweiskarten:** weiß, 12 px Radius, sehr weicher Schatten `0 2px 10px rgba(0,0,0,0.08)`, links ein Symbol-Kästchen (Paper, 64 px) mit schwarzem Zähler-Kreis oben links, rechts kleine graue Zeile (Bereich), fetter Titel, farbige Statuszeile. Sie stehen nebeneinander in einem schmalen Paper-Band ganz oben.
+- **Status in Listen (Produkte):** ENTSCHIEDEN 2027-01-01 → farbiger Punkt (10 px) vor dem Wort, ohne Pille, wie die Status-Spalte bei Airbnb: Online grün `#008a05`, Bereit Tealy, Entwurf orange `#e07912`, Ausverkauft rot (destructive), Ausgeblendet grau `#b0b0b0`. Auf Foto-Kacheln sitzt der Punkt in der hellen Pille. Ersetzt die Pille ohne Punkt vom 2026-12-31.
 - **Tabellen:** ohne Kasten und Hintergrund, Spaltenköpfe Pebble 14 px/500, nur feine Linen-Trennlinien.
 
 ### Don't
