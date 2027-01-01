@@ -1,6 +1,6 @@
 # PROJ-11: Produktvarianten
 
-## Status: Planned
+## Status: Architected
 **Created:** 2027-01-01
 **Last Updated:** 2027-01-01
 
@@ -168,13 +168,152 @@ Die Seite „Was kostet dein Produkt?“ bleibt: Bei einem Produkt mit Varianten
 ### Technical Decisions
 | Decision | Rationale | Date |
 |----------|-----------|------|
-| _To be added by /architecture_ | | |
+| Drei neue Tabellen: Merkmale, Werte, Varianten; Produkt bekommt „hat Varianten“ | Feste Kennung je Variante für Warenkorb, Bestellungen und Kasse (PROJ-14/15/16/34) | 2027-01-01 |
+| Varianten werden als gelöscht markiert statt entfernt | Bestellungen auf entfernte Varianten bleiben lesbar (beantwortet die offene Frage technisch vor) | 2027-01-01 |
+| Preis je Variante immer gespeichert + Kennzeichen „selbst eingetragen“; Aufpreis-/Grundpreis-Änderung rechnet nur nicht selbst eingetragene neu | Checkout und Kasse lesen einen festen Preis; Aufpreise bleiben bequem | 2027-01-01 |
+| Vorhandener Produktpreis = Grundpreis, Füllmenge und Paket des Produkts = Standard; Variante speichert nur Abweichungen (leer = Standard) | Keine doppelten Angaben; Produkte ohne Varianten bleiben unverändert | 2027-01-01 |
+| Merkmale und Tabelle werden je als Ganzes gespeichert (mit Kennungen und Stand beim Öffnen), die Datenbank bildet die Varianten | Keine halbfertigen Zwischenstände; Umbenennen behält Preis, Bestand, Foto; „inzwischen geändert“ wie PROJ-10 | 2027-01-01 |
+| Artikelnummer eindeutig je Laden unter nicht gelöschten Varianten (ohne Groß-/Kleinschreibung) | Produktregel der Spec; später eindeutig für Kasse und Bestellungen | 2027-01-01 |
+| Vorschläge für Merkmale als feste Liste je Kategorie in `shared/products` | Schnell, kostenlos, gleich in Web und App; keine Datenbank nötig | 2027-01-01 |
+| Neue kleine Funktion „Bestand einer Variante setzen“; Sammelbearbeitung erweitert die vorhandene Server-Aktion | Schnelles Ändern in der Liste wie beim Produktbestand; keine neue Sammel-Funktion in der Datenbank | 2027-01-01 |
+| Handy: Karten je Variante statt Tabelle | Tabelle mit bis zu 7 Spalten passt nicht auf 375 px | 2027-01-01 |
+| Keine neuen Pakete | Vorhandene Bausteine (shadcn/ui, dnd-kit, react-native-sortables, DHL-Rechenregel) reichen | 2027-01-01 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Überblick
+Varianten bauen auf dem vorhandenen Produkt aus PROJ-10 auf. Das Produkt bekommt einen Schalter „hat Varianten“. Merkmale, Werte und Varianten liegen in **drei neuen, kleinen Tabellen** direkt am Produkt. Wie in PROJ-10 ändern Web und App sie nur über **Datenbank-Funktionen**, die alle Regeln prüfen (Grenzen, Pflichtangaben, Inhaber:in, Sperre). Die Prüfregeln und die Vorschläge für Merkmale stehen in der gemeinsamen Datei für Web und App (`shared/products`). So gelten überall dieselben Grenzen und Texte. Gespeichert wird die ganze Varianten-Seite auf einmal. Einzelne Werte und Varianten behalten dabei ihre Kennung: Umbenennen verliert nichts, und spätere Bestellungen können sich auf eine Variante beziehen.
+
+### A) Bildschirme und Bausteine
+
+```
+Ablauf „Produkt einstellen“ (Web /mein-laden/produkte/<id>/einstellen, App Vollbild)
++-- Seitenleiste: Fotos · Produktdaten · Varianten (neu) · Versand · Überprüfen
++-- Seite „Was kostet dein Produkt?“ (vorhanden)
+|   bei Varianten: Titel „Grundpreis“, kein Bestandsfeld
++-- Seite „Gibt es dein Produkt in mehreren Ausführungen?“ (neu)
+|   +-- zwei Auswahlkarten (Nein / Ja)
++-- Seite „Welche Ausführungen gibt es?“ (neu)
+|   +-- Empfehlungskarte („Passt, weil …“, „Empfehlung übernehmen“)
+|   +-- Schnell-Vorschläge („＋ Farbe“, „＋ Größe“ …)
+|   +-- Merkmal-Karten (Name, Werte als Chips, „Ergibt N Varianten“, Menü)
+|   |   +-- je Wert: Aufpreis (optional), „Foto wählen“ (Auswahl aus den Produktfotos)
+|   +-- Fenster „Attribut hinzufügen/bearbeiten“ (Name, Werte, Vorschläge zum Antippen)
+|   +-- Vorschau „N Varianten entstehen“ (+ Hinweis ab 30, Sperre über 100)
++-- Seite „Lege Preis und Bestand fest“ (neu)
+|   +-- Leiste „Für alle setzen“ (Preis, Bestand, Anwenden)
+|   +-- Tabelle (ab 768 px) bzw. Karten je Variante (Handy):
+|   |   Variante · Preis · Bestand · [Füllmenge + Grundpreis] · Artikelnummer · Aktiv
+|   |   gruppiert nach dem ersten Merkmal mit „Alle an/aus“
+|   +-- Zusammenfassung („N Varianten · N aktiv · Preisspanne · Bestand · ⚠ ohne Bestand“)
++-- Seite „Wie wird es verschickt?“ (vorhanden, erweitert)
+|   +-- Standard-Paket (vorhandener Assistent)
+|   +-- Liste „Weicht eine Variante ab?“ → je Variante „Eigenes Paket“ mit demselben Assistenten
++-- Überprüfen, Vorschau, Fertig (vorhanden, erweitert)
+    +-- Checkliste „N Varianten (N aktiv)“, Preis „ab …“
+    +-- Vorschau: Werte antippen, Preis, Bestand und Foto wechseln
+
+Editor „Produkt bearbeiten“ (/mein-laden/produkte/<id>/varianten, App Reiter „Produkte“)
++-- neue Karte „Varianten“ in der Kartenliste mit Kurzfassung und Warnpunkt
++-- Bereich: dieselben Bausteine wie im Ablauf (Merkmale + Tabelle), „Speichern“
++-- Rückfragen: „N Varianten werden entfernt“, „Alle Varianten werden neu gebildet“,
+    Umstellen Ja ↔ Nein
+
+Produktliste (/mein-laden/produkte, vorhanden, erweitert)
++-- Zeile/Kachel: „N Varianten“, „ab …“, Gesamtbestand, „N Varianten ausverkauft“
++-- Bestand antippen → kleines Fenster mit Zahlenfeld je aktiver Variante
++-- Sammelbearbeitung: Preis wirkt auf alle Varianten, Bestand überspringt mit Grund
+```
+
+**Wiederverwendet:** Seitenrahmen, Fußleiste und Seitenleiste des Ablaufs, Auswahlkarten, Chips, Versand-Assistent mit DHL-Rechenregel (PROJ-8), Zahlenfeld für den Bestand aus der Liste, Rückfrage-Fenster, Hinweis „inzwischen geändert“, Ziehen zum Sortieren (Web `@dnd-kit/react`, App `react-native-sortables`), shadcn-Bausteine (Dialog, Popover, Switch, Table, Tooltip).
+
+### B) Daten
+
+**Produkt** (vorhanden, ergänzt)
+- neu: „hat Varianten“ (ja/nein, anfangs leer = noch nicht gefragt)
+- Bei Varianten ist der vorhandene Preis der **Grundpreis**. Der vorhandene Bestand wird dann nicht genutzt.
+- Füllmenge und Paket des Produkts sind bei Varianten der **Standard**, den die Varianten übernehmen.
+
+**Merkmal** (neu, höchstens 4 je Produkt)
+- Produkt, Name (1–30), Reihenfolge
+- Kennzeichen „Fotos hängen an diesem Merkmal“ (höchstens ein Merkmal je Produkt)
+
+**Wert** (neu)
+- Merkmal, Name (1–30, im Merkmal eindeutig ohne Rücksicht auf Groß-/Kleinschreibung), Reihenfolge
+- Aufpreis in Cent (darf negativ sein, freiwillig)
+- Foto (Verweis auf ein Produktfoto, freiwillig; wird das Foto entfernt, wird das Feld leer)
+
+**Variante** (neu, höchstens 100 je Produkt)
+- Produkt, Kombination (je Merkmal genau ein Wert), aktiv ja/nein, „gelöscht am“
+- Preis in Cent, immer ausgefüllt, plus Kennzeichen „Preis selbst eingetragen“
+- Bestand (0–9.999)
+- Artikelnummer (freiwillig, bis 40 Zeichen, eindeutig im Laden unter den nicht gelöschten Varianten)
+- Füllmenge (nur bei Kategorien mit Füllmenge; leer = die des Produkts)
+- eigenes Paket: Gewicht und Maße (alle leer = Standard-Paket)
+- angelegt/geändert am
+
+**Berechnet, nicht gespeichert:** Vorschlagspreis (Grundpreis + Aufpreise), Grundpreis je Variante (€/kg bzw. €/l), DHL-Stufe je Variante, Preisspanne, Gesamtbestand, „N ausverkauft“, „Ausverkauft“ für das ganze Produkt.
+
+**Vorschläge für Merkmale und Werte:** feste Liste je Kategorie (und passend zum Material) in der gemeinsamen Datei für Web und App, nicht in der Datenbank.
+
+**Öffentliche Leseschnittstelle** (vorhanden, erweitert für PROJ-12): liefert zusätzlich Merkmale, Werte und nur die **aktiven, nicht gelöschten** Varianten mit Preis, Verfügbarkeit und Foto je Wert. Artikelnummern und Pakete bleiben intern.
+
+### C) Abläufe
+1. **„Nein, nur eine Ausführung“:** Das Produkt speichert „hat Varianten: nein“. Alles läuft wie in PROJ-10.
+2. **„Ja, mit Varianten“:** Das Produkt speichert „ja“. Die nächste Seite zeigt die Empfehlung aus der festen Liste.
+3. **Merkmale speichern („Weiter“):** Das Gerät schickt die ganze Liste der Merkmale und Werte mit ihren Kennungen (neue ohne) und den Stand beim Öffnen. Die Datenbank:
+   - prüft die Grenzen,
+   - legt für neue Kombinationen Varianten an (Bestand 0, Vorschlagspreis, aktiv),
+   - markiert Varianten entfernter Werte als gelöscht,
+   - bildet bei einem neuen oder entfernten Merkmal alle Varianten neu (die alten werden als gelöscht markiert).
+
+   Die Rückfragen dazu stellt das Gerät vorher.
+4. **Tabelle speichern:** Preise, Bestände, Artikelnummern, Füllmengen und „aktiv“ aller Varianten gehen in einem Aufruf hin. Die Datenbank prüft alles und meldet doppelte Artikelnummern je Zeile zurück.
+5. **Aufpreis oder Grundpreis ändern:** Die Datenbank rechnet alle Varianten ohne „Preis selbst eingetragen“ neu.
+6. **Pakete je Variante:** werden mit der Versand-Seite gespeichert. Leere Maße bedeuten Standard-Paket.
+7. **Veröffentlichen:** Die vorhandene Prüfung „vollständig“ verlangt bei Varianten:
+   - mindestens 2 Varianten, davon mindestens eine aktiv,
+   - bei jeder aktiven Variante Preis und Bestand,
+   - bei Lebensmitteln und Getränken eine Füllmenge je aktiver Variante,
+   - eine passende DHL-Größe je aktiver Variante, wenn der Laden nur Versand anbietet.
+8. **Bestand in der Liste:** eine neue kleine Funktion „Bestand einer Variante setzen“, sofort wirksam, wie der Produktbestand.
+9. **Sammelbearbeitung:** Die vorhandene Server-Aktion rechnet „Preis“ auch für alle Varianten (gemeinsame Rechenregel), überspringt bei „Bestand“ Produkte mit Varianten und merkt sich für „Rückgängig“ die alten Variantenpreise.
+10. **Duplizieren:** Die vorhandene Funktion kopiert Merkmale, Werte (mit Zuordnung zu den kopierten Fotos), Varianten mit Bestand 1 und ohne Artikelnummer sowie die eigenen Pakete.
+11. **Umstellen Ja → Nein im Editor:** Alle Varianten werden als gelöscht markiert, Merkmale und Werte entfernt. Preis und Bestand des Produkts sind danach wieder Pflicht.
+12. **Zahlen für „Heute“ und die Liste:** Die vorhandene Zählung „ausverkauft“ zählt ein Produkt mit Varianten erst, wenn alle aktiven Varianten 0 haben.
+13. **Sperre und Löschen:** Die vorhandenen Prüfungen gelten unverändert. Ein gelöschtes Produkt nimmt seine Varianten mit (unsichtbar für alle).
+
+### D) Technische Entscheidungen (warum)
+- **Eigene Tabellen statt einer langen Liste im Produkt:** Warenkorb, Bestellungen und Kasse (PROJ-14/15/16/34) brauchen später eine feste Kennung je Variante, auf die sie zeigen und deren Bestand sie verringern können. Das geht sauber nur mit eigenen Einträgen.
+- **Gelöscht markieren statt entfernen:** wie beim Produkt. Eine Bestellung auf „Blau · Groß“ bleibt lesbar, auch wenn die Verkäufer:in „Blau“ später entfernt.
+- **Preis je Variante immer gespeichert:** Kasse und Checkout lesen einen festen Preis und rechnen nichts nach. Das Kennzeichen „selbst eingetragen“ sorgt dafür, dass Aufpreis-Änderungen nur die Vorschläge anpassen.
+- **Ganze Seite auf einmal speichern:** Die Verkäufer:in baut Merkmale in Ruhe um, und die Datenbank bildet die Varianten in einem Schritt. So entstehen keine halbfertigen Zwischenstände, etwa wenn die Verbindung abbricht.
+- **Grenzen an drei Stellen (Gerät, gemeinsame Datei, Datenbank):** wie in PROJ-10. Das Gerät zeigt sofort Hinweise, die Datenbank verhindert Umgehen.
+- **Vorschläge als feste Liste:** zum Start ohne Datenbank und ohne KI. Sie sind schnell, kostenlos und lassen sich leicht pflegen. Vorschläge aus ähnlichen Produkten folgen später (siehe Open Questions).
+- **Handy: Karten statt Tabelle:** Fünf bis sieben Spalten passen nicht auf 375 px. Jede Variante wird eine kompakte Karte mit denselben Feldern.
+- **Neue Tabellen mit eigenen Zugriffsregeln:** Die Inhaber:in liest nur ihre eigenen Merkmale, Werte und Varianten, Admins lesen alle. Ändern geht nur über die Datenbank-Funktionen. Kund:innen lesen nur über die Leseschnittstelle. **Diese neuen Zugriffsregeln brauchen deine Zustimmung**, bestehende Regeln ändern sich nicht.
+
+### E) Pakete
+Keine neuen Pakete. Alles Nötige ist vorhanden: shadcn/ui, `@dnd-kit/react`, `react-native-sortables` und die DHL-Rechenregel aus PROJ-8.
+
+### F) Arbeitspakete
+1. **/frontend (Web):**
+   - die drei neuen Seiten im Ablauf, Grundpreis-Seite, Versand mit Abweichungen, Überprüfen und Vorschau
+   - Karte und Bereich „Varianten“ im Editor
+   - Produktliste mit Bestand je Variante, Sammelbearbeitung
+2. **/frontend (App):** dieselben Seiten, der Editor-Bereich und die Liste in Expo
+3. **/backend:**
+   - drei Tabellen mit Zugriffsregeln (**braucht deine Zustimmung**)
+   - Speichern von Merkmalen und Tabelle, Bestand je Variante
+   - erweiterte Prüfung „vollständig“, Duplizieren, Zählungen und Leseschnittstelle
+   - gemeinsame Regeln und Vorschläge in `shared/products` mit Tests
+
+### G) Manuelle Schritte für den Gründer
+- Die Datenbank-Änderung mit den neuen Zugriffsregeln bestätigst du wie bisher. Was der Verbindungsweg ablehnt, führst du im SQL-Editor aus.
+- Die Liste der Vorschläge je Kategorie kannst du nach dem ersten Bau ansehen und ergänzen, Programmieren ist dafür nicht nötig.
 
 ## QA Test Results
 _To be added by /qa_
