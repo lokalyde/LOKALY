@@ -1,6 +1,6 @@
 # PROJ-11: Produktvarianten
 
-## Status: Approved
+## Status: Deployed
 **Created:** 2027-01-01
 **Last Updated:** 2027-01-01
 
@@ -641,4 +641,21 @@ Keine neuen Pakete. Alles Nötige ist vorhanden: shadcn/ui, `@dnd-kit/react`, `r
 - **Empfehlung:** Erst BUG-1 (App), dann BUG-2, BUG-4 und BUG-7 beheben; danach `/qa` erneut
 
 ## Deployment
-_To be added by /deploy_
+**Umgebung:** Testumgebung (Website); die App-Änderungen stecken im Code und kommen mit dem nächsten App-Build
+**Deployed:** 2027-01-01
+**Shop:** https://test.lokaly.de/mein-laden/produkte
+**Backend:** Supabase-Projekt „LOKALY Test“ (`qtmkqdovskvviccecucg`)
+**Commit:** `bd3a35c` auf `main` (Vercel baut jeden Push auf `main` automatisch)
+
+**Vor der Bereitstellung geprüft**
+- `npm run build` ohne Fehler; `npm run lint` 0 Fehler (2 alte Warnungen).
+- QA bestanden (Approved, 2. Runde 2027-01-01), keine Critical/High-Bugs.
+- Keine Geheimnisse in den neuen Commits; keine neuen Umgebungsvariablen.
+- Migrationen `product_variants`, `product_variants_fix_loops`, `product_variants_sku_check_first` im Testprojekt eingespielt.
+- Mitgeliefert: Status-Punkte in der Produktliste (Web und App), Spec PROJ-12.
+
+**Nach der Bereitstellung geprüft**
+- test.lokaly.de angemeldet als Test-Verkäufer:in, 1440 und 390 px: Produktliste mit Status-Punkten, Produkt mit Varianten zeigt „ab 2,50 €“ und „2 Varianten“; keine fehlgeschlagenen Anfragen.
+- Vercel-Funktionslogs nicht eingesehen (kein Zugang von hier; `gh` ist auf diesem Rechner nicht installiert).
+
+**Offen:** Low-Bugs BUG-12 bis BUG-16; Entscheidung zu Plus/Minus beim Bestand in der App (BUG-15); drei Web-Tests außerhalb von PROJ-11 (PROJ-2, 4, 5 → `/qa PROJ-53`); DHL-Preisabruf (PROJ-8) prüfen.
