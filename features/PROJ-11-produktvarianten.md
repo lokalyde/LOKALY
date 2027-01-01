@@ -340,6 +340,26 @@ Keine neuen Pakete. Alles Nötige ist vorhanden: shadcn/ui, `@dnd-kit/react`, `r
 
 **Noch nicht prüfbar:** Speichern der neuen Seiten und die Tabelle mit echten Varianten (braucht /backend). Angesehen im Browser (Computer und Handy, nur ansehen): Frage-Seite im Ablauf und im Editor, Attribut-Seite mit Empfehlung, Fenster und Vorschau.
 
+## Implementation Notes (Backend) – 2027-01-01
+
+**Migration:** `supabase/migrations/20270101100000_product_variants.sql`, eingespielt im Test-Projekt (in drei Schritten: Grundlage, Korrektur der Listen-Schleifen, Artikelnummern zuerst prüfen; die Datei enthält den Endstand).
+
+**Daten:**
+- `products.has_variants` (null = nicht gefragt, false = eine Ausführung, true = Varianten; dann ist `price_cents` der Basispreis und `stock` ungenutzt).
+- `product_options` (höchstens 4, Reihenfolge, `photos` = Werte tragen Fotos), `product_option_values` (höchstens 20 je Attribut, Reihenfolge, Aufpreis, Foto; wird das Foto gelöscht, bleibt der Wert ohne Foto), `product_variants` (`value_ids` je Attribut in Reihenfolge, Preis immer gespeichert + `price_custom`, Bestand, Artikelnummer, aktiv, Füllmenge, eigenes Paket, `deleted_at`).
+- Eindeutig: dieselbe Kombination nur einmal je Produkt; Artikelnummer nur einmal je Laden (ohne Groß/Klein, nur nicht gelöschte Varianten). Dafür steht `shop_id` auch an der Variante.
+- Zugriffsregeln (vom Gründer freigegeben 2027-01-01): Lesen nur Verkäufer:in mit aktivem Zugang und Admins; Schreiben nur über die `product_*`-Funktionen.
+
+**Funktionen:**
+- `product_row`/`product_step_values` liefern die Varianten in den Formen von `ProductRow` bzw. `stepBase` (Konflikterkennung auch für die neuen Seiten und das Paket je Variante). Geräte ohne `variantParcels` (ältere App) speichern den Versand weiter ohne Konflikt und ohne die Pakete der Varianten zu ändern.
+- `product_save`: neue Seiten `ausfuehrungen`, `merkmale`, `varianten`; `versand` mit `variantParcels`; `preis` rechnet Vorschlagspreise neu. „Keine Varianten mehr“ markiert die Varianten als gelöscht und macht ein veröffentlichtes Produkt zum Entwurf auf der Preis-Seite. Neuer Wert bei veröffentlichtem Produkt: Bestand 0; neues/entferntes Attribut: alle neu mit leerem Bestand, Entwurf. Umsortieren behält die Varianten. Fällt ein Vorschlagspreis unter 0,50 €, bleibt er leer; bei veröffentlichten Produkten wird das abgelehnt (`required`).
+- `product_complete` prüft die Varianten wie `variantsMissing`; neu `product_set_variant_stock`; `product_duplicate` kopiert Attribute, Werte (mit den Foto-Kopien), Varianten (Bestand 1, ohne Artikelnummer) und eigene Pakete; `product_delete` markiert die Varianten mit; `shop_product_counts` zählt „ausverkauft“ erst, wenn keine aktive Variante Bestand hat; `public_product` zeigt Attribute und aktive Varianten ohne Artikelnummer, Aufpreis und Paket.
+- Artikelnummern werden vor dem Schreiben gegen den Laden geprüft (`sku_taken`) und innerhalb des Produkts erst geleert, damit zwei Varianten ihre Nummern tauschen können.
+
+**Tests:** `src/lib/products/variants.db.test.ts` (11 Tests, Testprojekt, `DB_TESTS=1`): Bilden, Tabelle, Preisregeln, Konflikte, Prüfungen in der Datenbank, Artikelnummern, Veröffentlichen und Ausverkauft-Zählung, Änderungen an veröffentlichten Produkten, Abschalten, Pakete, Kopieren, öffentliche Sicht und Zugriff. PROJ-10-Tests (14) laufen weiter. Supabase-Hinweise: nichts Neues.
+
+**Offen für später:** Die App (Expo) blendet Varianten noch aus (Gating in `flowSteps`), Umbau folgt. Gleichzeitiges Speichern derselben Artikelnummer in zwei Produkten im selben Augenblick wird von der Datenbank sicher verhindert, zeigt dann aber nur „Das hat nicht geklappt“.
+
 ## QA Test Results
 _To be added by /qa_
 
