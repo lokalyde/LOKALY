@@ -1,6 +1,6 @@
 # PROJ-10: Produktverwaltung
 
-## Status: In Review
+## Status: Approved
 **Created:** 2026-12-28
 **Last Updated:** 2026-12-29
 
@@ -720,6 +720,33 @@ Ergänzungen an Vorhandenem
 - **Security:** Pass (nur Low-Funde: BUG-6, BUG-11)
 - **Production Ready:** nach den Korrekturen keine Critical/High-Fehler mehr offen; für die Freigabe `/qa PROJ-10` einmal in einem ruhigen Lauf bestätigen
 - **Recommendation:** App-Umbau auf das neue Design als eigener Schritt
+
+## QA Test Results – 3. Durchlauf (Bestätigung)
+
+**Tested:** 2027-01-01, 08:10–08:35 Uhr, am Stück (Mac wach; der Lauf in der Nacht davor war ungültig, weil der Mac eingeschlafen war)
+**Stand:** Commit 9e28107
+
+### Automatische Tests
+- **Unit-Tests:** 363 bestanden, 45 übersprungen
+- **PROJ-10 Web Chrome:** 32/33 im Lauf; der eine Fehlschlag („zu groß für DHL“) bestand bei der Wiederholung → BUG-13
+- **PROJ-10 Web Safari (iPhone):** 27/27 (6 nur am Computer)
+- **App PROJ-10:** 4/4
+- **Regression Chrome PROJ-7, 8, 9, 52:** 60/63 (1 nicht gelaufen, weil in einer Gruppe nach einem Fehlschlag)
+  - PROJ-8 „DHL-Preise zuletzt aktualisiert“: scheitert wegen der echten DHL-Störung seit 29.12. („DHL answered 504“), kein Fehler der Website
+  - PROJ-9 „Bildschirmbreiten“: 13–24 px Überlauf bei 375 px direkt nach dem Verkleinern des Fensters; bei 3 Wiederholungen jedes Mal bestanden. Wackeliger Test (Fenster wird in 300 ms von 1280 auf 375 px gesetzt), nicht durch PROJ-10
+
+### Bugs Found (neu)
+
+#### BUG-13: Erste getippte Ziffer im Versand-Drehrad geht gelegentlich verloren
+- **Severity:** Low
+- **Steps to Reproduce:** Versand-Assistent öffnen, „Los geht’s“, sofort „120“ in „Länge“ tippen → selten steht „20“ da (1 von 2 Läufen am 01.01., sonst immer bestanden). Vermutlich geht ein Tastendruck verloren, während der Schritt noch hereinfährt.
+- **Priority:** Fix in next sprint
+
+### Summary
+- **Acceptance Criteria:** alle geänderten Kriterien erfüllt; offen bleiben nur Low-Fehler (BUG-3, 4, 5, 6, 11, 13)
+- **Security:** Pass
+- **Production Ready:** YES – keine Critical- oder High-Fehler offen
+- **Hinweis:** Die App hat das neue Design noch nicht (eigener Schritt); der DHL-Preisabruf (PROJ-8) sollte beobachtet werden
 
 ## Deployment
 _To be added by /deploy_
