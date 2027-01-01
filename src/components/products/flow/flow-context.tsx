@@ -85,8 +85,11 @@ export function FlowProvider({ shop, editing = false, children }: { shop: Produc
   return (
     <FlowContext.Provider value={value}>
       {children}
+      {/* Above the footer, so a notice never covers "Weiter" (QA 2027-01-01) */}
       <Toaster
         position="bottom-center"
+        offset={{ bottom: 104 }}
+        mobileOffset={{ bottom: 96 }}
         toastOptions={{ classNames: { toast: 'group-[.toaster]:rounded-xl group-[.toaster]:border-0 group-[.toaster]:bg-ink group-[.toaster]:text-sm group-[.toaster]:text-snow' } }}
       />
     </FlowContext.Provider>

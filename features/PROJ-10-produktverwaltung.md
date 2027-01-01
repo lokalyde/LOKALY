@@ -1,6 +1,6 @@
 # PROJ-10: Produktverwaltung
 
-## Status: In Progress
+## Status: In Review
 **Created:** 2026-12-28
 **Last Updated:** 2026-12-29
 
@@ -640,6 +640,86 @@ Ergänzungen an Vorhandenem
 - **Security:** Pass (nur fehlende Mengenbremse, Low)
 - **Production Ready:** NO – BUG-7 (Regressions-Suite rot); dazu treffen BUG-1 und BUG-2 den Hauptablauf am Handy
 - **Recommendation:** BUG-7, BUG-1 und BUG-2 beheben, BUG-8 klären, danach `/qa PROJ-10` erneut; App einmal am iPhone mit neuem Entwicklungs-Build prüfen
+
+## QA Test Results – 2. Durchlauf (nach dem Redesign)
+
+**Tested:** 2026-12-31
+**Stand:** Commit 1681aac (Redesign nach Prototyp, Tags, Sammelbearbeitung, Wischen, Foto-Tauschen, sanftes Scrollen auf der ganzen Website, gleitende Linie im Hauptmenü)
+**Browser:** Chrome (Computer), Safari (iPhone 13, WebKit), App-Vorschau im Browser; Firefox nicht eingerichtet und nicht geprüft
+**Bildschirmbreiten:** 375, 768, 1440 px (E2E „Breiten“), dazu Bildschirmfotos 1440 px
+
+### Automatische Tests
+- **Unit-Tests (Vitest):** 363 bestanden, 45 übersprungen (Datenbank-Tests nur mit `DB_TESTS=1`); darin `shared/products/bulk.test.ts` (Preis-, Bestand-, Tag-Regeln der Sammelbearbeitung)
+- **PROJ-10 Web:** Chrome 32/32, Safari 27/27 (5 nur am Computer: Kamera, Seitenleiste, Foto ziehen). Neu: „Foto auf ein anderes ziehen tauscht beide erst beim Loslassen“. BUG-3, BUG-4, BUG-5 weiter als bekannte Fehler markiert (`test.fail`)
+- **Regression Web (Chrome) PROJ-7, 8, 9, 52:** 45/48 im Lauf; einzeln wiederholt 47/48. Übrig: PROJ-8 „Admin-Startseite … DHL-Preise“ – kein Fehler der Website, siehe Hinweis unten
+- **App PROJ-10:** 0/4 – der erste Test scheitert, die drei folgenden laufen danach nicht → BUG-10
+
+### Acceptance Criteria Status (nur was sich seit dem 1. Durchlauf geändert hat)
+- [x] Liste mit Titelbild, Name, Kategorie, Preis, Bestand, Status, neueste zuerst; Kacheln (Radius 24 px), Status als Frost-Etikett ohne Punkt
+- [x] Bestand in der Liste: Zahlenfeld mit Tippen und Mausrad, ohne − / + (bewusst geändert am 2026-12-31; das Kriterium sprach noch von − / +). Bei 0 „Ausverkauft“
+- [x] Aufgaben-Leiste: genau eine Meldung zum zuletzt geänderten Entwurf
+- [x] Ablauf nach Prototyp: Seitenleiste mit Abschnitten, „Schritt X von Y“, „Weiter“ ausgegraut solange etwas fehlt (BUG-1 bleibt behoben), „Überspringen“ auf freiwilligen Seiten inkl. Tags
+- [x] Fotos: Galerie mit Titelbild; Ziehen tauscht zwei Fotos erst beim Loslassen (Rolle Titelbild bleibt während des Ziehens), Menü „Als Titelbild / Nach vorn / Nach hinten / Entfernen“; nach „Fertig“ in der Kamera zur Galerie (BUG-2 bleibt behoben)
+- [x] Tags: bis 10, je 1–24 Zeichen, ohne „#“, keine doppelten (Oberfläche und Datenbank)
+- [x] Sammelbearbeitung: Preis (+10 % auf ,90 mit Vorschau), Rückgängig, Ausblenden überspringt Entwürfe, Löschen fragt nach
+- [ ] „Produkte online“ zählt auch „Bereit“ → BUG-3 (offen)
+- [ ] Fremdes Produkt per Adresse ohne Meldung → BUG-4 (offen)
+- [ ] Editor ohne „Material“ bei Lebensmitteln → BUG-5 (offen)
+- [ ] App im neuen Design (Foto tauschen, Sammelbearbeitung, Prototyp-Layout): noch nicht umgebaut, nicht Teil dieses Durchlaufs
+
+### Security Audit Results (neue Teile)
+- [x] Tags: nur über `product_save` mit Inhaber-Prüfung; Prüfung von Anzahl, Länge, Zeichen und Doppelten in der Datenbank; Anzeige als reiner Text. RLS unverändert
+- [x] Sammelbearbeitung: liest nur eigene Produkte (`readOwnProducts`), jede Änderung läuft über die geprüften `product_*`-Funktionen; fremde IDs landen unter „Nicht mehr vorhanden“
+- [x] Foto-Tauschen speichert über `product_reorder_images` (Inhaber-Prüfung wie bisher)
+- [ ] Eine gebastelte Anfrage „werte“ mit IDs ohne passende Werte bricht die Funktion mit einem Serverfehler ab → BUG-11 (Low, nichts wird geändert)
+- [ ] Keine Mengenbremse → BUG-6 (Low, unverändert offen)
+
+### Bugs Found (neu)
+
+#### BUG-9: Seite scrollt hinter offenem Menü und Fenstern mit
+- **Severity:** Medium (ganze Website)
+- **Steps to Reproduce:**
+  1. Am Computer `/mein-laden/produkte` öffnen, oben rechts „Menü“ anklicken (oder „…“ → „Löschen“)
+  2. Mit der Maus über dem abgedunkelten Bereich das Mausrad drehen
+  3. Expected: Die Seite dahinter bleibt stehen. Actual: Sie scrollt um 500 px mit
+- **Ursache:** Das neue sanfte Scrollen (Lenis) scrollt die Seite selbst und beachtet die Scroll-Sperre der Fenster (shadcn/Radix) nicht. Vor dem sanften Scrollen war die Seite gesperrt.
+- **Screenshot:** `/private/tmp/claude-501/s/138893827978/scratchpad/shots/qa-menu-wheel.png`
+- **Priority:** Fix before deployment
+- **Behoben (2027-01-01):** Das sanfte Scrollen pausiert, solange ein Fenster die Seite sperrt (Radix setzt `data-scroll-locked` an `<body>`). Neuer E2E-Test „BUG-9“ (Menü und Lösch-Rückfrage, danach scrollt die Seite wieder) besteht in Chrome.
+
+#### BUG-10: App-Test „Produkt einstellen“ kennt die neue Seite „Tags“ nicht (App-Suite rot)
+- **Severity:** High (blockiert die Freigabe, weil die Regressions-Suite nicht grün ist; die App selbst verhält sich richtig)
+- **Steps to Reproduce:** `npx playwright test -c playwright.app.config.ts tests/app/PROJ-10-produktverwaltung.spec.ts --workers=1` → nach „Preis“ kommt „Welche Tags passen zu deinem Produkt?“ mit „Überspringen“; der Test erwartet direkt „Alles bereit zum Veröffentlichen?“. Die drei weiteren App-Tests laufen danach nicht.
+- **Fix:** Im Test auf der Tags-Seite „Überspringen“ tippen
+- **Priority:** Fix before deployment
+- **Behoben (2027-01-01):** Der Test tippt auf der Tags-Seite „Überspringen“. App PROJ-10: 4/4 bestanden.
+
+#### BUG-11: Sammelbearbeitung „werte“ mit unpassenden IDs ergibt Serverfehler
+- **Severity:** Low (nur mit gebastelter Anfrage; die Oberfläche schickt immer passende Werte)
+- **Steps to Reproduce:** Server-Funktion `bulkEditProducts([A, B], { kind: 'werte', items: [{ id: A, … }] })` aufrufen → für B ist kein Wert da, der Aufruf bricht ab statt B unter „failed“ zu melden
+- **Priority:** Fix in next sprint
+
+#### BUG-12: Hinweis verdeckt am Handy kurz den Knopf „Weiter“
+- **Severity:** Low
+- **Steps to Reproduce:** Am iPhone auf „Tags“ einen Tag doppelt eingeben („Diesen Tag gibt es schon.“), sofort weiter → der Hinweis liegt einige Sekunden über „Weiter“ der nächsten Seite. Gefunden, weil der Safari-Test daran hängen blieb.
+- **Behoben (2027-01-01):** Hinweise im Ablauf erscheinen über der unteren Leiste (Abstand 104 px, am Handy 96 px). Ablauf-Test Safari und Chrome bestanden.
+
+### Nach den Korrekturen (2027-01-01)
+- Lauf über Nacht: viele Zeitüberschreitungen und „fetch failed“, weil der Rechner stark ausgelastet war (Last 10–13). Einzeln wiederholt: alle Chrome-Tests bestanden, Safari alle bis auf den Ablauf-Test (→ BUG-12, danach bestanden).
+- **PROJ-10 Web:** alle Tests in Chrome und Safari bestanden (aus dem Lauf und den Wiederholungen zusammengesetzt), inkl. neuem Test BUG-9
+- **PROJ-52 (Menü, Heute):** 18/18 Chrome
+- **App PROJ-10:** 4/4
+
+### Hinweise
+- **DHL-Preise (PROJ-8, nicht PROJ-10):** Die tägliche Aktualisierung scheitert seit dem 29.12. mit „DHL answered 504“ (letzter Erfolg 29.12., 09:06 Uhr). Die Admin-Startseite warnt deshalb zu Recht, und der Test „DHL-Preise zuletzt aktualisiert“ scheitert. Läden nutzen weiter die letzten Preise. Bitte im Blick behalten; wenn es anhält, den DHL-Zugang prüfen.
+- **Nicht geprüft:** Firefox; das neue Design auf einem echten iPhone; App-Kamera und Ziehen in der App (neuer Entwicklungs-Build nötig).
+
+### Summary
+- **Acceptance Criteria:** alle geänderten Kriterien erfüllt; offen bleiben BUG-3, BUG-4, BUG-5 aus dem 1. Durchlauf
+- **Bugs:** 4 neu (0 critical, 1 high, 1 medium, 2 low); BUG-9, BUG-10, BUG-12 behoben. Offen nur Low: BUG-3, 4, 5, 6, 11
+- **Security:** Pass (nur Low-Funde: BUG-6, BUG-11)
+- **Production Ready:** nach den Korrekturen keine Critical/High-Fehler mehr offen; für die Freigabe `/qa PROJ-10` einmal in einem ruhigen Lauf bestätigen
+- **Recommendation:** App-Umbau auf das neue Design als eigener Schritt
 
 ## Deployment
 _To be added by /deploy_
